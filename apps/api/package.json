@@ -1,0 +1,47 @@
+{
+  "name": "@elvera/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "NODE_ENV=development node --env-file=.env --watch src/server.js",
+    "start:staging": "NODE_ENV=staging node --env-file=.env.staging src/server.js",
+    "start:prod": "NODE_ENV=production node --env-file=.env.production src/server.js",
+    "migrate": "NODE_ENV=development sequelize-cli db:migrate",
+    "migrate:staging": "NODE_ENV=staging sequelize-cli db:migrate",
+    "migrate:prod": "NODE_ENV=production sequelize-cli db:migrate",
+    "migrate:undo": "sequelize-cli db:migrate:undo",
+    "migrate:make": "sequelize-cli migration:generate --name",
+    "seed": "NODE_ENV=development sequelize-cli db:seed:all",
+    "seed:undo": "sequelize-cli db:seed:undo:all",
+    "test": "NODE_ENV=test node --env-file=.env.test --experimental-vm-modules node_modules/.bin/jest",
+    "test:watch": "npm run test -- --watch"
+  },
+  "dependencies": {
+    "@elvera/shared": "*",
+    "argon2": "^0.41.1",
+    "bullmq": "^5.0.0",
+    "cookie-parser": "^1.4.6",
+    "cors": "^2.8.5",
+    "express": "^4.21.0",
+    "express-async-errors": "^3.1.1",
+    "express-rate-limit": "^7.4.0",
+    "helmet": "^8.0.0",
+    "ioredis": "^5.4.0",
+    "jsonwebtoken": "^9.0.2",
+    "sequelize": "^6.37.0",
+    "mysql2": "^3.11.0",
+    "pino": "^9.4.0",
+    "pino-http": "^10.3.0",
+    "rate-limit-redis": "^4.2.0",
+    "stripe": "^17.0.0",
+    "ulid": "^2.3.0",
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "pino-pretty": "^11.2.0",
+    "sequelize-cli": "^6.6.0",
+    "supertest": "^7.0.0"
+  }
+}

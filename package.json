@@ -1,0 +1,27 @@
+{
+  "name": "elvera",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/api & npm run dev --workspace=apps/web",
+    "build": "npm run build --workspaces",
+    "build:staging": "npm run build:staging --workspace=apps/web",
+    "build:prod": "npm run build:prod --workspace=apps/web",
+    "start:staging": "npm run start:staging --workspace=apps/api",
+    "start:prod": "npm run start:prod --workspace=apps/api",
+    "lint": "eslint . --ext .js,.jsx",
+    "test": "npm run lint && npm run test --workspaces --if-present",
+    "migrate": "npm run migrate --workspace=apps/api",
+    "migrate:staging": "npm run migrate:staging --workspace=apps/api",
+    "migrate:prod": "npm run migrate:prod --workspace=apps/api",
+    "seed": "npm run seed --workspace=apps/api"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

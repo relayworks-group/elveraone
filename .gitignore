@@ -1,0 +1,66 @@
+# Dependencies
+node_modules/
+
+# Environment files — API (contain secrets, NEVER commit)
+apps/api/.env
+apps/api/.env.staging
+apps/api/.env.production
+apps/api/.env.test
+apps/api/.env.local
+apps/api/.env.*.local
+
+# Environment files — Web local only (staging/production are public VITE_* values, safe to commit)
+apps/web/.env
+apps/web/.env.local
+apps/web/.env.*.local
+
+# General env safety net
+.env.local
+.env.*.local
+
+# Build output
+dist/
+build/
+
+# Vite
+apps/web/.vite/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pino-*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Test coverage
+coverage/
+
+# Sentry
+.sentryclirc
+
+# Docker volumes (local dev)
+infra/data/
+
+# Secrets and credentials
+*.pem
+*.key
+credentials.json
+service-account.json
+
+# Knex temp files
+*.sqlite3
+
+# Misc
+.cache/
+tmp/
+temp/
