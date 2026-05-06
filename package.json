@@ -19,7 +19,11 @@
     "migrate": "npm run migrate --workspace=apps/api",
     "migrate:staging": "npm run migrate:staging --workspace=apps/api",
     "migrate:prod": "npm run migrate:prod --workspace=apps/api",
-    "seed": "npm run seed --workspace=apps/api"
+    "seed": "npm run seed --workspace=apps/api",
+    "version:patch": "npm version patch --no-git-tag-version --workspaces --include-workspace-root && npm run version:tag",
+    "version:minor": "npm version minor --no-git-tag-version --workspaces --include-workspace-root && npm run version:tag",
+    "version:major": "npm version major --no-git-tag-version --workspaces --include-workspace-root && npm run version:tag",
+    "version:tag": "git add -A && git commit -m \"chore: bump version to v$(node -p \"require('./package.json').version\")\" && git tag v$(node -p \"require('./package.json').version\")"
   },
   "engines": {
     "node": ">=20.0.0"
