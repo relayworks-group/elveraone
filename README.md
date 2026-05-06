@@ -253,11 +253,38 @@ Key variables that differ per environment:
 
 ## Git Workflow
 
-- `**main`** -- production-ready, tag-driven deploys to production
-- `**develop`** -- integration branch, auto-deploy to staging on merge
+- **`main`** -- production-ready, tag-driven deploys to production
+- **`develop`** -- integration branch, auto-deploy to staging on merge
 - Feature branches off `develop`, squash-merged via PR
 - PRs must pass CI (ESLint, unit tests, integration tests, build) before merge
 - Link the Jira ticket key in PR title or body
+
+## Versioning
+
+This project uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`
+
+- **`0.x.x`** -- pre-launch development phase
+- **`1.0.0`** -- production launch
+- Post-launch: breaking changes bump MAJOR, new features bump MINOR, bug fixes bump PATCH
+
+All version bumps sync across root, `@elvera/api`, `@elvera/web`, and `@elvera/shared`.
+
+| Command | Description |
+|---|---|
+| `npm run version:patch` | Bump patch (0.1.0 → 0.1.1), commit, and tag |
+| `npm run version:minor` | Bump minor (0.1.0 → 0.2.0), commit, and tag |
+| `npm run version:major` | Bump major (0.1.0 → 1.0.0), commit, and tag |
+
+After bumping, update `CHANGELOG.md` with what changed under the new version heading. Tags follow the format `v0.1.0`, `v0.2.0`, etc.
+
+Production deploys are triggered by pushing a tag from `main`:
+
+```bash
+git checkout main
+git merge develop
+npm run version:minor
+git push origin main --tags
+```
 
 ## License
 
