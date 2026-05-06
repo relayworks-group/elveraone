@@ -237,18 +237,18 @@ Copy `.env.example` to `.env` in each app and fill in local values. **Never comm
 Key variables that differ per environment:
 
 
-| Variable                | Local                   | Staging                      | Production                |
-| ----------------------- | ----------------------- | ---------------------------- | ------------------------- |
-| `NODE_ENV`              | `development`           | `staging`                    | `production`              |
-| `DB_HOST`               | `localhost`             | staging DB host              | production DB host        |
-| `DB_NAME`               | `elvera_dev`            | `elvera_staging`             | `elvera_prod`             |
-| `REDIS_HOST`            | `localhost`             | staging Redis host           | production Redis host     |
-| `STRIPE_SECRET_KEY`     | `sk_test_...`           | `sk_test_...`                | `sk_live_...`             |
-| `STRIPE_WEBHOOK_SECRET` | local webhook secret    | staging webhook secret       | production webhook secret |
-| `BASIQ_API_KEY`         | sandbox key             | sandbox key                  | production key            |
-| `S3_BUCKET`             | `elvera-dev`            | `elvera-staging`             | `elvera-prod`             |
-| `EMAIL_API_KEY`         | Mailhog (no key)        | sandbox/test key             | production key            |
-| `CORS_ALLOWLIST`        | `http://localhost:5173` | `https://staging.elvera.com` | `https://app.elvera.com`  |
+| Variable                | Local                   | Staging                         | Production                   |
+| ----------------------- | ----------------------- | ------------------------------- | ---------------------------- |
+| `NODE_ENV`              | `development`           | `staging`                       | `production`                 |
+| `DB_HOST`               | `localhost`             | staging DB host                 | production DB host           |
+| `DB_NAME`               | `elvera_dev`            | `elvera_staging`                | `elvera_prod`                |
+| `REDIS_HOST`            | `localhost`             | staging Redis host              | production Redis host        |
+| `STRIPE_SECRET_KEY`     | `sk_test_...`           | `sk_test_...`                   | `sk_live_...`                |
+| `STRIPE_WEBHOOK_SECRET` | local webhook secret    | staging webhook secret          | production webhook secret    |
+| `BASIQ_API_KEY`         | sandbox key             | sandbox key                     | production key               |
+| `S3_BUCKET`             | `elvera-dev`            | `elvera-staging`                | `elvera-prod`                |
+| `EMAIL_API_KEY`         | Mailhog (no key)        | sandbox/test key                | production key               |
+| `CORS_ALLOWLIST`        | `http://localhost:5173` | `https://staging.elveraone.com` | `https://app.elveraone.com/` |
 
 
 ## Git Workflow
