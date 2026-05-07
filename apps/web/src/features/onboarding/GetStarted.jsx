@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowRight, ArrowLeft, Loader2, CheckCircle2, Sparkles, ArrowRightLeft, Landmark, BookOpen, Check } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 
 // ─── Step indicator ───
 
@@ -237,20 +237,15 @@ function StepDone() {
 
 export function GetStarted() {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
-  const [userName, setUserName] = useState('');
-  const [path, setPath] = useState(null); // 'scratch' | 'migrate'
+  const { user, hasWorkspace } = useAuth();
+  const [path, setPath] = useState(null);
   const [step, setStep] = useState(0);
+  const userName = user?.name?.split(' ')[0] || '';
 
+  // If no workspace, redirect to onboarding
   useEffect(() => {
-    api('/auth/me')
-      .then((res) => {
-        if (res.data.memberships.length === 0) { navigate('/onboarding'); return; }
-        setUserName(res.data.user.name?.split(' ')[0] || '');
-        setLoading(false);
-      })
-      .catch(() => navigate('/login'));
-  }, [navigate]);
+    if (!hasWorkspace) navigate('/onboarding', { replace: true });
+  }, [hasWorkspace, navigate]);
 
   const handleSelectPath = (p) => {
     setPath(p);
@@ -259,14 +254,6 @@ export function GetStarted() {
 
   const totalSteps = path === 'scratch' ? 4 : 3; // welcome + accounts + banking + done  OR  welcome + migrate + done
   const isDone = (path === 'scratch' && step === 3) || (path === 'migrate' && step === 2);
-
-  if (loading) {
-    return (
-      <div className="fixed inset-0 bg-gradient-to-br from-black via-slate-900 to-black flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-      </div>
-    );
-  }
 
   return (
     <div className="fixed inset-0 bg-gradient-to-br from-black via-slate-900 to-black overflow-y-auto">
