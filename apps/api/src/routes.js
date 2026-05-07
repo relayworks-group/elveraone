@@ -1,0 +1,32 @@
+import { Router } from 'express';
+
+const router = Router();
+
+// Public routes (no auth)
+// router.use('/auth', authRoutes);
+// router.use('/public', publicRoutes);
+
+// Protected routes (auth + workspace middleware applied per-module)
+// router.use('/workspaces', workspaceRoutes);
+// router.use('/products', productRoutes);
+// router.use('/storefront', storefrontRoutes);
+// router.use('/orders', orderRoutes);
+// router.use('/invoices', invoiceRoutes);
+// router.use('/accounts', accountRoutes);
+// router.use('/journals', journalRoutes);
+// router.use('/banking', bankRoutes);
+// router.use('/customers', crmRoutes);
+// router.use('/campaigns', campaignRoutes);
+// router.use('/pos', posRoutes);
+// router.use('/expenses', expenseRoutes);
+// router.use('/purchase-orders', purchaseOrderRoutes);
+// router.use('/payroll', payrollRoutes);
+// router.use('/billing', billingRoutes);
+// router.use('/ai', aiRoutes);
+
+// Temporary root route to verify the API is running
+router.get('/', (_req, res) => {
+  res.json({ message: 'Elvera API v1' });
+});
+
+export { router };
