@@ -1,9 +1,10 @@
 import { Router } from 'express';
+import { authRoutes } from './modules/auth/auth.routes.js';
 
 const router = Router();
 
 // Public routes (no auth)
-// router.use('/auth', authRoutes);
+router.use('/auth', authRoutes);
 // router.use('/public', publicRoutes);
 
 // Protected routes (auth + workspace middleware applied per-module)
