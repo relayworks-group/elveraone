@@ -181,7 +181,12 @@ export const authService = {
 
     const updated = await authRepository.markEmailVerified(payload.sub);
     if (!updated) {
-      throw new ValidationError('Verification link is invalid or has already been used');
+      // Could be already verified — check before throwing
+      const user = await authRepository.findById(payload.sub);
+      if (user?.email_verified_at) {
+        return { message: 'Email already verified' };
+      }
+      throw new ValidationError('Verification link is invalid or has expired');
     }
 
     return { message: 'Email verified successfully' };

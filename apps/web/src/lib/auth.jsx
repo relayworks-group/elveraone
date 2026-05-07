@@ -1,28 +1,20 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { api } from './api';
 
 const AuthContext = createContext(null);
 
-/**
- * Single AuthProvider — wraps the entire app.
- * Fetches /auth/me on mount to hydrate user + workspace state.
- *
- * State:
- *   user         — { id, email, name, email_verified_at, current_workspace_id } or null
- *   memberships  — [{ workspace_id, role, workspace: {...} }]
- *   currentWorkspace — { id, name, slug, plan, ... } or null
- *   currentRole  — 'owner' | 'admin' | 'member' | 'viewer' | null
- *   isLoading    — true during initial /me fetch
- *   isAuthenticated — user !== null
- */
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [memberships, setMemberships] = useState([]);
   const [currentWorkspace, setCurrentWorkspace] = useState(null);
   const [currentRole, setCurrentRole] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const hydratingRef = useRef(false);
+  const [hydrating, setHydrating] = useState(false);
 
   const fetchMe = useCallback(async () => {
+    hydratingRef.current = true;
+    setHydrating(true);
     try {
       const res = await api('/auth/me');
       const d = res.data;
@@ -36,6 +28,8 @@ export function AuthProvider({ children }) {
       setCurrentWorkspace(null);
       setCurrentRole(null);
     } finally {
+      hydratingRef.current = false;
+      setHydrating(false);
       setIsLoading(false);
     }
   }, []);
@@ -43,10 +37,11 @@ export function AuthProvider({ children }) {
   useEffect(() => { fetchMe(); }, [fetchMe]);
 
   const login = useCallback(async (credentials) => {
+    // Set hydrating before anything else — prevents ProtectedRoute from
+    // seeing stale hasWorkspace=false and flashing the onboarding page
+    setHydrating(true);
     const res = await api('/auth/login', { method: 'POST', body: credentials });
-    // Hydrate state from login response immediately
     setUser(res.data.user);
-    // Then fetch full /me for memberships
     await fetchMe();
     return res.data;
   }, [fetchMe]);
@@ -54,9 +49,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     try {
       await api('/auth/logout', { method: 'POST' });
-    } catch {
-      // ignore — clear local state regardless
-    }
+    } catch {}
     setUser(null);
     setMemberships([]);
     setCurrentWorkspace(null);
@@ -68,7 +61,7 @@ export function AuthProvider({ children }) {
     memberships,
     currentWorkspace,
     currentRole,
-    isLoading,
+    isLoading: isLoading || hydrating,
     isAuthenticated: user !== null,
     hasWorkspace: memberships.length > 0,
     emailVerified: !!user?.email_verified_at,
