@@ -17,6 +17,50 @@ const USED_RESET_PREFIX = 'used_reset:';
 
 export const authService = {
   /**
+   * Get current user profile with workspace memberships.
+   * Returns user data, list of workspaces with roles, and current workspace context.
+   */
+  async me(userId) {
+    const user = await authRepository.findByIdWithMemberships(userId);
+    if (!user) throw new UnauthorizedError('User not found');
+
+    const memberships = (user.memberships || []).map((m) => ({
+      id: m.id,
+      workspace_id: m.workspace_id,
+      role: m.role,
+      joined_at: m.created_at,
+      workspace: m.Workspace ? {
+        id: m.Workspace.id,
+        name: m.Workspace.name,
+        slug: m.Workspace.slug,
+        plan: m.Workspace.plan,
+        subscription_status: m.Workspace.subscription_status,
+        trial_ends_at: m.Workspace.trial_ends_at,
+      } : null,
+    }));
+
+    // Determine current workspace and role
+    const currentWorkspaceId = user.current_workspace_id;
+    const currentMembership = currentWorkspaceId
+      ? memberships.find((m) => m.workspace_id === currentWorkspaceId)
+      : memberships[0] || null;
+
+    return {
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        email_verified_at: user.email_verified_at,
+        current_workspace_id: currentWorkspaceId,
+        created_at: user.created_at,
+      },
+      memberships,
+      current_workspace: currentMembership?.workspace || null,
+      current_role: currentMembership?.role || null,
+    };
+  },
+
+  /**
    * Register a new user. Hashes password, creates user row,
    * sends verification email with a signed JWT link.
    */

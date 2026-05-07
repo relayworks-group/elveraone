@@ -34,6 +34,11 @@ const ACCESS_COOKIE_OPTIONS = {
 };
 
 export const authController = {
+  async me(req, res) {
+    const result = await authService.me(req.userId);
+    res.json({ data: result });
+  },
+
   async register(req, res) {
     const user = await authService.register(req.body);
     res.status(201).json({
