@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { validate } from '../../middleware/validate.js';
-import { CreateWorkspaceSchema, InviteMemberSchema, ChangeRoleSchema, AcceptInviteSchema } from '@elvera/shared';
+import { CreateWorkspaceSchema, InviteMemberSchema, ChangeRoleSchema, AcceptInviteSchema, UpdateBusinessSettingsSchema } from '@elvera/shared';
 import { workspaceController } from './workspace.controller.js';
 
 const workspaceRoutes = Router();
@@ -14,6 +14,9 @@ workspaceRoutes.post('/invites/accept', validate({ body: AcceptInviteSchema }), 
 workspaceRoutes.post('/:id/switch', workspaceController.switchWorkspace);
 
 // Workspace context resolved by authorize middleware (X-Workspace-Id header)
+workspaceRoutes.get('/business-settings', workspaceController.getBusinessSettings);
+workspaceRoutes.patch('/business-settings', validate({ body: UpdateBusinessSettingsSchema }), workspaceController.updateBusinessSettings);
+
 workspaceRoutes.get('/members', workspaceController.listMembers);
 workspaceRoutes.post('/members/invite', validate({ body: InviteMemberSchema }), workspaceController.invite);
 workspaceRoutes.patch('/members/:memberId/role', validate({ body: ChangeRoleSchema }), workspaceController.changeRole);
