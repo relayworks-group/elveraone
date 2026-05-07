@@ -35,6 +35,11 @@ const User = sequelize.define('User', {
     allowNull: true,
     defaultValue: null,
   },
+  platform_role: {
+    type: DataTypes.ENUM('user', 'platform_admin'),
+    allowNull: false,
+    defaultValue: 'user',
+  },
 }, {
   tableName: 'users',
   underscored: true,
