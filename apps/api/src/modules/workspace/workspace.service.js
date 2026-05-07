@@ -41,6 +41,27 @@ export const workspaceService = {
     return workspaceRepository.findById(result.id);
   },
 
+  // ─── Business Settings ───
+
+  async getBusinessSettings(workspaceId) {
+    const settings = await workspaceRepository.getBusinessSettings(workspaceId);
+    if (!settings) throw new NotFoundError('Business settings');
+    return settings;
+  },
+
+  async updateBusinessSettings(workspaceId, data) {
+    const settings = await workspaceRepository.getBusinessSettings(workspaceId);
+    if (!settings) throw new NotFoundError('Business settings');
+
+    // Also sync workspace.name if business_name changed
+    if (data.business_name && data.business_name !== settings.business_name) {
+      await db.Workspace.update({ name: data.business_name }, { where: { id: workspaceId } });
+    }
+
+    await workspaceRepository.updateBusinessSettings(workspaceId, data);
+    return workspaceRepository.getBusinessSettings(workspaceId);
+  },
+
   async switchWorkspace(userId, workspaceId) {
     const workspace = await workspaceRepository.findById(workspaceId);
     if (!workspace) throw new NotFoundError('Workspace');

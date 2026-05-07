@@ -16,6 +16,18 @@ export const workspaceController = {
     res.json({ data: workspaces });
   },
 
+  // ─── Business Settings ───
+
+  async getBusinessSettings(req, res) {
+    const settings = await workspaceService.getBusinessSettings(req.workspaceId);
+    res.json({ data: settings });
+  },
+
+  async updateBusinessSettings(req, res) {
+    const settings = await workspaceService.updateBusinessSettings(req.workspaceId, req.body);
+    res.json({ data: settings });
+  },
+
   // ─── Members ───
 
   async listMembers(req, res) {

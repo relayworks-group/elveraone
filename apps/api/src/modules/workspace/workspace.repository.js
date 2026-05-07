@@ -46,6 +46,19 @@ export const workspaceRepository = {
     });
   },
 
+  // ─── Business Settings ───
+
+  async getBusinessSettings(workspaceId) {
+    return BusinessSettings.findOne({ where: { workspace_id: workspaceId } });
+  },
+
+  async updateBusinessSettings(workspaceId, data) {
+    const [count] = await BusinessSettings.update(data, {
+      where: { workspace_id: workspaceId },
+    });
+    return count > 0;
+  },
+
   // ─── Members ───
 
   async listMembers(workspaceId) {
