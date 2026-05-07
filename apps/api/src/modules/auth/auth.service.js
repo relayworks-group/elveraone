@@ -2,13 +2,18 @@ import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
 import { config } from '../../lib/config.js';
 import { generateId } from '../../lib/ids.js';
+import { redis } from '../../lib/redis.js';
 import { ConflictError, UnauthorizedError, LockedError, ValidationError } from '../../lib/errors.js';
 import { sessionManager } from '../../lib/session.js';
 import { authRepository } from './auth.repository.js';
 import { sendEmail } from '../../integrations/email/index.js';
 import { buildVerificationEmail } from '../../emails/verification.js';
+import { buildPasswordResetEmail } from '../../emails/password-reset.js';
 
 const VERIFICATION_TOKEN_EXPIRY = '24h';
+const RESET_TOKEN_EXPIRY = '1h';
+const RESET_TOKEN_TTL = 3600; // 1h in seconds — for Redis used-token tracking
+const USED_RESET_PREFIX = 'used_reset:';
 
 export const authService = {
   /**
@@ -145,5 +150,72 @@ export const authService = {
     const user = await authRepository.findByEmail(email);
     if (!user || user.email_verified_at) return;
     await this.sendVerificationEmail(user);
+  },
+
+  /**
+   * Send a password reset email with a signed link (1h validity).
+   * Always returns silently — never reveals whether account exists.
+   */
+  async forgotPassword(email) {
+    const user = await authRepository.findByEmail(email);
+    if (!user) return; // silent — no account enumeration
+
+    const token = jwt.sign(
+      { sub: user.id, purpose: 'password_reset' },
+      config.jwt.refreshSecret,
+      { expiresIn: RESET_TOKEN_EXPIRY }
+    );
+
+    const resetUrl = `${config.corsAllowlist[0]}/reset-password?token=${token}`;
+    const emailContent = buildPasswordResetEmail({ name: user.name, resetUrl });
+
+    await sendEmail({
+      to: user.email,
+      subject: emailContent.subject,
+      html: emailContent.html,
+      text: emailContent.text,
+    });
+  },
+
+  /**
+   * Reset password: verify the token, update hash, invalidate all sessions.
+   * Used or expired tokens are rejected.
+   */
+  async resetPassword(token, newPassword) {
+    // Check if token has already been used
+    const usedKey = `${USED_RESET_PREFIX}${token}`;
+    const alreadyUsed = await redis.get(usedKey);
+    if (alreadyUsed) {
+      throw new ValidationError('This reset link has already been used');
+    }
+
+    // Verify JWT
+    let payload;
+    try {
+      payload = jwt.verify(token, config.jwt.refreshSecret);
+    } catch {
+      throw new ValidationError('Reset link is invalid or has expired');
+    }
+
+    if (payload.purpose !== 'password_reset') {
+      throw new ValidationError('Invalid reset token');
+    }
+
+    // Hash new password
+    const password_hash = await argon2.hash(newPassword, { type: argon2.argon2id });
+
+    // Update password
+    const updated = await authRepository.updatePasswordHash(payload.sub, password_hash);
+    if (!updated) {
+      throw new ValidationError('Reset link is invalid or has expired');
+    }
+
+    // Mark token as used (TTL matches token expiry so it self-cleans)
+    await redis.set(usedKey, '1', 'EX', RESET_TOKEN_TTL);
+
+    // Invalidate all active sessions for this user
+    await sessionManager.destroyAllForUser(payload.sub);
+
+    return { message: 'Password has been reset successfully' };
   },
 };

@@ -117,4 +117,35 @@ export const sessionManager = {
     const raw = await redis.get(`${SESSION_PREFIX}${sessionId}`);
     return raw ? JSON.parse(raw) : null;
   },
+
+  /**
+   * Destroy all sessions for a given user (e.g. after password reset).
+   * Scans Redis for sess:* keys belonging to this userId.
+   * @param {string} userId
+   */
+  async destroyAllForUser(userId) {
+    let cursor = '0';
+    const keysToDelete = [];
+
+    do {
+      const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', `${SESSION_PREFIX}*`, 'COUNT', 100);
+      cursor = nextCursor;
+
+      for (const key of keys) {
+        const raw = await redis.get(key);
+        if (raw) {
+          const session = JSON.parse(raw);
+          if (session.userId === userId) {
+            keysToDelete.push(key);
+          }
+        }
+      }
+    } while (cursor !== '0');
+
+    if (keysToDelete.length > 0) {
+      await redis.del(...keysToDelete);
+    }
+
+    return keysToDelete.length;
+  },
 };

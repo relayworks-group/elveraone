@@ -1,1 +1,1 @@
-export { RegisterSchema, LoginSchema, VerifyEmailSchema } from './auth.js';
+export { RegisterSchema, LoginSchema, VerifyEmailSchema, ForgotPasswordSchema, ResetPasswordSchema } from './auth.js';

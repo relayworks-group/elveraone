@@ -97,4 +97,15 @@ export const authController = {
     await authService.resendVerification(req.body.email);
     res.json({ message: 'If an unverified account exists, a verification email has been sent.' });
   },
+
+  async forgotPassword(req, res) {
+    await authService.forgotPassword(req.body.email);
+    // Always return success — don't reveal whether account exists
+    res.json({ message: 'If an account exists, a password reset email has been sent.' });
+  },
+
+  async resetPassword(req, res) {
+    const result = await authService.resetPassword(req.body.token, req.body.password);
+    res.json({ data: result });
+  },
 };
