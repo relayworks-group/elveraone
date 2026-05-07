@@ -1,6 +1,6 @@
 import { db } from '../../db/models/index.js';
 import { generateId } from '../../lib/ids.js';
-import { ConflictError } from '../../lib/errors.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../lib/errors.js';
 import { slugify } from '@elvera/shared/helpers';
 import { workspaceRepository } from './workspace.repository.js';
 
@@ -66,6 +66,29 @@ export const workspaceService = {
 
     // Return full workspace with settings
     return workspaceRepository.findById(result.id);
+  },
+
+  /**
+   * Switch workspace: verify membership, update user.current_workspace_id.
+   */
+  async switchWorkspace(userId, workspaceId) {
+    const workspace = await workspaceRepository.findById(workspaceId);
+    if (!workspace) throw new NotFoundError('Workspace');
+
+    const membership = await workspaceRepository.findMembership(workspaceId, userId);
+    if (!membership) throw new ForbiddenError('Not a member of this workspace');
+
+    await workspaceRepository.updateCurrentWorkspace(userId, workspaceId);
+
+    return {
+      workspace: {
+        id: workspace.id,
+        name: workspace.name,
+        slug: workspace.slug,
+        plan: workspace.plan,
+      },
+      role: membership.role,
+    };
   },
 
   async listForUser(userId) {

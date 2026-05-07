@@ -32,6 +32,19 @@ export const workspaceRepository = {
     return workspace;
   },
 
+  async findMembership(workspaceId, userId) {
+    return WorkspaceMember.findOne({
+      where: { workspace_id: workspaceId, user_id: userId },
+    });
+  },
+
+  async updateCurrentWorkspace(userId, workspaceId) {
+    await User.update(
+      { current_workspace_id: workspaceId },
+      { where: { id: userId } }
+    );
+  },
+
   async listByUserId(userId) {
     return Workspace.findAll({
       include: [{

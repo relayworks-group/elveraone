@@ -16,6 +16,9 @@ workspaceRoutes.post(
   workspaceController.create
 );
 
+// POST /v1/workspaces/:id/switch — switch current workspace
+workspaceRoutes.post('/:id/switch', workspaceController.switchWorkspace);
+
 // GET /v1/workspaces — list user's workspaces
 workspaceRoutes.get('/', workspaceController.list);
 

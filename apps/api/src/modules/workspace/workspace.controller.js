@@ -7,6 +7,11 @@ export const workspaceController = {
     res.status(201).json({ data: workspace });
   },
 
+  async switchWorkspace(req, res) {
+    const result = await workspaceService.switchWorkspace(req.userId, req.params.id);
+    res.json({ data: result });
+  },
+
   async list(req, res) {
     const workspaces = await workspaceService.listForUser(req.userId);
     res.json({ data: workspaces });
