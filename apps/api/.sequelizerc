@@ -1,0 +1,11 @@
+import { resolve, dirname } from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+export default {
+  config: resolve(__dirname, 'src/db/config.js'),
+  'models-path': resolve(__dirname, 'src/db/models'),
+  'migrations-path': resolve(__dirname, 'src/db/migrations'),
+  'seeders-path': resolve(__dirname, 'src/db/seeds'),
+};
