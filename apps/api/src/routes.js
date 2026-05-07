@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { authRoutes } from './modules/auth/auth.routes.js';
+import { workspaceRoutes } from './modules/workspace/workspace.routes.js';
 
 const router = Router();
 
@@ -8,7 +9,7 @@ router.use('/auth', authRoutes);
 // router.use('/public', publicRoutes);
 
 // Protected routes (auth + workspace middleware applied per-module)
-// router.use('/workspaces', workspaceRoutes);
+router.use('/workspaces', workspaceRoutes);
 // router.use('/products', productRoutes);
 // router.use('/storefront', storefrontRoutes);
 // router.use('/orders', orderRoutes);
