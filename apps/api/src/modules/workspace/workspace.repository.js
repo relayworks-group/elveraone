@@ -1,6 +1,7 @@
+import { Op } from 'sequelize';
 import { db } from '../../db/models/index.js';
 
-const { Workspace, WorkspaceMember, BusinessSettings, User } = db;
+const { Workspace, WorkspaceMember, BusinessSettings, User, WorkspaceInvite } = db;
 
 export const workspaceRepository = {
   async findBySlug(slug) {
@@ -13,22 +14,11 @@ export const workspaceRepository = {
     });
   },
 
-  /**
-   * Create workspace + owner membership + business settings in a single transaction.
-   * Returns the created workspace.
-   */
   async createWithOwner({ workspaceData, memberData, settingsData, userId, transaction }) {
     const workspace = await Workspace.create(workspaceData, { transaction });
-
     await WorkspaceMember.create(memberData, { transaction });
-
     await BusinessSettings.create(settingsData, { transaction });
-
-    await User.update(
-      { current_workspace_id: workspace.id },
-      { where: { id: userId }, transaction }
-    );
-
+    await User.update({ current_workspace_id: workspace.id }, { where: { id: userId }, transaction });
     return workspace;
   },
 
@@ -39,10 +29,7 @@ export const workspaceRepository = {
   },
 
   async updateCurrentWorkspace(userId, workspaceId) {
-    await User.update(
-      { current_workspace_id: workspaceId },
-      { where: { id: userId } }
-    );
+    await User.update({ current_workspace_id: workspaceId }, { where: { id: userId } });
   },
 
   async listByUserId(userId) {
@@ -56,6 +43,82 @@ export const workspaceRepository = {
         as: 'businessSettings',
         attributes: ['business_name', 'currency', 'timezone'],
       }],
+    });
+  },
+
+  // ─── Members ───
+
+  async listMembers(workspaceId) {
+    return WorkspaceMember.findAll({
+      where: { workspace_id: workspaceId },
+      include: [{
+        model: User,
+        attributes: ['id', 'email', 'name'],
+      }],
+      order: [['created_at', 'ASC']],
+    });
+  },
+
+  async updateMemberRole(memberId, workspaceId, role) {
+    const [count] = await WorkspaceMember.update(
+      { role },
+      { where: { id: memberId, workspace_id: workspaceId } }
+    );
+    return count > 0;
+  },
+
+  async removeMember(memberId, workspaceId) {
+    return WorkspaceMember.destroy({
+      where: { id: memberId, workspace_id: workspaceId },
+    });
+  },
+
+  async addMember({ id, workspaceId, userId, role, transaction }) {
+    return WorkspaceMember.create(
+      { id, workspace_id: workspaceId, user_id: userId, role },
+      { transaction }
+    );
+  },
+
+  async countOwners(workspaceId) {
+    return WorkspaceMember.count({
+      where: { workspace_id: workspaceId, role: 'owner' },
+    });
+  },
+
+  // ─── Invites ───
+
+  async findPendingInvite(workspaceId, email) {
+    return WorkspaceInvite.findOne({
+      where: {
+        workspace_id: workspaceId,
+        email,
+        status: 'pending',
+        expires_at: { [Op.gt]: new Date() },
+      },
+    });
+  },
+
+  async createInvite(data) {
+    return WorkspaceInvite.create(data);
+  },
+
+  async findInviteByToken(token) {
+    return WorkspaceInvite.findOne({
+      where: { token, status: 'pending' },
+      include: [{ model: Workspace, attributes: ['id', 'name', 'slug'] }],
+    });
+  },
+
+  async markInviteAccepted(inviteId, transaction) {
+    await WorkspaceInvite.update({ status: 'accepted' }, { where: { id: inviteId }, transaction });
+  },
+
+  async listInvites(workspaceId) {
+    return WorkspaceInvite.findAll({
+      where: { workspace_id: workspaceId, status: 'pending', expires_at: { [Op.gt]: new Date() } },
+      include: [{ model: User, as: 'inviter', attributes: ['id', 'name'] }],
+      order: [['created_at', 'DESC']],
     });
   },
 };

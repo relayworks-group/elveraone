@@ -1,5 +1,5 @@
+import { db } from '../db/models/index.js';
 import { ForbiddenError, ValidationError } from '../lib/errors.js';
-// import { db } from '../db/models/index.js';
 
 /**
  * Resolves workspace context from X-Workspace-Id header.
@@ -17,17 +17,15 @@ export const resolveWorkspace = async (req, _res, next) => {
     throw new ValidationError('workspace_id in body conflicts with header');
   }
 
-  // TODO: uncomment when WorkspaceMember model exists
-  // const membership = await db.WorkspaceMember.findOne({
-  //   where: { workspace_id: workspaceId, user_id: req.userId },
-  // });
-  // if (!membership) throw new ForbiddenError('Not a member of this workspace');
-  // req.workspaceId = workspaceId;
-  // req.role = membership.role;
+  const membership = await db.WorkspaceMember.findOne({
+    where: { workspace_id: workspaceId, user_id: req.userId },
+  });
 
-  // Temporary passthrough until auth is built
+  if (!membership) {
+    throw new ForbiddenError('Not a member of this workspace');
+  }
+
   req.workspaceId = workspaceId;
-  req.role = 'owner';
-
+  req.role = membership.role;
   next();
 };

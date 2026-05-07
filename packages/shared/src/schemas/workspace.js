@@ -9,3 +9,16 @@ export const CreateWorkspaceSchema = z.object({
   is_gst_registered: z.boolean().default(true),
   has_staff: z.boolean().default(false),
 });
+
+export const InviteMemberSchema = z.object({
+  email: z.string().email('Invalid email').max(255).transform(v => v.toLowerCase().trim()),
+  role: z.enum(['admin', 'member', 'viewer']).default('member'),
+});
+
+export const ChangeRoleSchema = z.object({
+  role: z.enum(['admin', 'member', 'viewer']),
+});
+
+export const AcceptInviteSchema = z.object({
+  token: z.string().min(1, 'Invite token is required'),
+});
