@@ -1,0 +1,25 @@
+import { db } from '../../db/models/index.js';
+
+const { User } = db;
+
+export const authRepository = {
+  async findByEmail(email) {
+    return User.findOne({ where: { email } });
+  },
+
+  async findById(id) {
+    return User.findByPk(id);
+  },
+
+  async create({ id, email, password_hash, name }) {
+    return User.create({ id, email, password_hash, name });
+  },
+
+  async markEmailVerified(userId) {
+    const [count] = await User.update(
+      { email_verified_at: new Date() },
+      { where: { id: userId, email_verified_at: null } }
+    );
+    return count > 0;
+  },
+};

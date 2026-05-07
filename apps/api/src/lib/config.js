@@ -47,10 +47,15 @@ const config = {
   },
 
   email: {
-    provider: process.env.EMAIL_PROVIDER || 'sendgrid',
+    provider: process.env.EMAIL_PROVIDER || 'smtp',
     apiKey: process.env.EMAIL_API_KEY || '',
     fromAddress: process.env.EMAIL_FROM || 'noreply@elvera.com',
     fromName: process.env.EMAIL_FROM_NAME || 'Elvera',
+    smtp: {
+      host: process.env.SMTP_HOST || 'localhost',
+      port: parseInt(process.env.SMTP_PORT || '1025', 10),
+      secure: false,
+    },
   },
 
   twilio: {

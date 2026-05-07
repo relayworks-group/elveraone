@@ -1,13 +1,13 @@
 import { sequelize } from '../connection.js';
+import { User } from './User.js';
 
 // Import models here as they are created:
-// import { User } from './User.js';
 // import { Workspace } from './Workspace.js';
 // import { WorkspaceMember } from './WorkspaceMember.js';
 
 const db = {
   sequelize,
-  // User,
+  User,
   // Workspace,
   // WorkspaceMember,
 };
