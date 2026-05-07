@@ -22,4 +22,12 @@ export const authRepository = {
     );
     return count > 0;
   },
+
+  async updatePasswordHash(userId, password_hash) {
+    const [count] = await User.update(
+      { password_hash },
+      { where: { id: userId } }
+    );
+    return count > 0;
+  },
 };

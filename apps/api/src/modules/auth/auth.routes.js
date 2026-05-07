@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { validate } from '../../middleware/validate.js';
 import { authRateLimiter } from '../../middleware/rate-limit.js';
-import { RegisterSchema, LoginSchema, VerifyEmailSchema } from '@elvera/shared';
+import { RegisterSchema, LoginSchema, VerifyEmailSchema, ForgotPasswordSchema, ResetPasswordSchema } from '@elvera/shared';
 import { authController } from './auth.controller.js';
 import { z } from 'zod';
 
@@ -42,6 +42,20 @@ authRoutes.post(
   '/resend-verification',
   validate({ body: z.object({ email: z.string().email() }) }),
   authController.resendVerification
+);
+
+// POST /v1/auth/forgot-password
+authRoutes.post(
+  '/forgot-password',
+  validate({ body: ForgotPasswordSchema }),
+  authController.forgotPassword
+);
+
+// POST /v1/auth/reset-password
+authRoutes.post(
+  '/reset-password',
+  validate({ body: ResetPasswordSchema }),
+  authController.resetPassword
 );
 
 export { authRoutes };
