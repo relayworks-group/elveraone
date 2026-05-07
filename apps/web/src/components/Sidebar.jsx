@@ -131,13 +131,6 @@ export function Sidebar({ onClose }) {
         </button>
       </div>
 
-      {/* Workspace name */}
-      {currentWorkspace && (
-        <div className="px-5 py-2.5 border-b border-slate-100 shrink-0">
-          <p className="text-xs font-medium text-slate-500 truncate">{currentWorkspace.name}</p>
-        </div>
-      )}
-
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
         {NAV_SECTIONS.map((section, i) => {

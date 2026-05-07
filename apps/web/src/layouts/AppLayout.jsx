@@ -1,12 +1,27 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, Bell, LogOut, Settings } from 'lucide-react';
+import { Menu, Bell, LogOut, Settings, HelpCircle } from 'lucide-react';
 import { Sidebar } from '@/components/Sidebar';
 import { useAuth } from '@/lib/auth';
 
 function getInitials(name) {
   if (!name) return '?';
   return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+}
+
+const AVATAR_COLORS = [
+  'bg-blue-600', 'bg-emerald-600', 'bg-violet-600', 'bg-rose-600',
+  'bg-amber-600', 'bg-cyan-600', 'bg-indigo-600', 'bg-pink-600',
+  'bg-teal-600', 'bg-orange-600', 'bg-fuchsia-600', 'bg-lime-600',
+];
+
+function getAvatarColor(name) {
+  if (!name) return AVATAR_COLORS[0];
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
 }
 
 const PAGE_TITLES = {
@@ -40,6 +55,18 @@ const PAGE_TITLES = {
 export function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const handleClick = (e) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [userMenuOpen]);
   const { user, currentWorkspace, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -84,12 +111,12 @@ export function AppLayout() {
                 <Bell className="w-4 h-4 text-slate-500" />
               </button>
 
-              <div className="relative">
+              <div className="relative" ref={userMenuRef}>
                 <button
                   onClick={() => setUserMenuOpen(!userMenuOpen)}
                   className="flex items-center gap-2.5 pl-2 py-1 rounded-lg hover:bg-slate-100 transition-colors"
                 >
-                  <div className="w-8 h-8 rounded-full bg-slate-900 flex items-center justify-center">
+                  <div className={`w-8 h-8 rounded-full ${getAvatarColor(user?.name)} flex items-center justify-center`}>
                     <span className="text-xs font-semibold text-white">{getInitials(user?.name)}</span>
                   </div>
                   <div className="hidden sm:block text-left">
@@ -99,27 +126,44 @@ export function AppLayout() {
                 </button>
 
                 {userMenuOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setUserMenuOpen(false)} />
-                    <div className="absolute right-0 top-full mt-1 w-48 bg-white rounded-lg shadow-lg border border-slate-200 py-1 z-50">
-                      <div className="px-3 py-2 border-b border-slate-100">
-                        <p className="text-sm font-medium text-slate-900 truncate">{user?.name}</p>
-                        <p className="text-xs text-slate-400 truncate">{user?.email}</p>
+                    <div className="absolute right-0 top-full mt-1 w-56 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden z-50">
+                      <div className="flex items-center gap-3 px-3 py-3">
+                        <div className={`w-9 h-9 rounded-full ${getAvatarColor(user?.name)} flex items-center justify-center shrink-0`}>
+                          <span className="text-xs font-semibold text-white">{getInitials(user?.name)}</span>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-slate-900 truncate">{user?.name}</p>
+                          <p className="text-xs text-slate-400 truncate">{user?.email}</p>
+                        </div>
                       </div>
-                      <button
-                        onClick={() => { setUserMenuOpen(false); navigate('/settings/business'); }}
-                        className="flex items-center gap-2 w-full px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 transition-colors"
-                      >
-                        <Settings className="w-3.5 h-3.5" /> Settings
-                      </button>
-                      <button
-                        onClick={async () => { setUserMenuOpen(false); await logout(); navigate('/login'); }}
-                        className="flex items-center gap-2 w-full px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 transition-colors"
-                      >
-                        <LogOut className="w-3.5 h-3.5" /> Log out
-                      </button>
+                      <div className="border-t border-slate-100 py-1">
+                        <button
+                          onClick={() => { setUserMenuOpen(false); navigate('/settings/business'); }}
+                          className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 transition-colors"
+                        >
+                          <Settings className="w-3.5 h-3.5 text-slate-400" /> Settings
+                        </button>
+                        <button
+                          onClick={() => setUserMenuOpen(false)}
+                          className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 transition-colors"
+                        >
+                          <HelpCircle className="w-3.5 h-3.5 text-slate-400" /> Help
+                        </button>
+                      </div>
+                      <div className="border-t border-slate-100 py-1">
+                        <button
+                          onClick={async () => { setUserMenuOpen(false); await logout(); navigate('/login'); }}
+                          className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 transition-colors"
+                        >
+                          <LogOut className="w-3.5 h-3.5 text-slate-400" /> Sign out
+                        </button>
+                      </div>
+                      <div className="border-t border-slate-100 px-3 py-2 flex items-center gap-2">
+                        <a href="#" className="text-[11px] text-slate-400 hover:text-slate-600">Privacy</a>
+                        <span className="text-[11px] text-slate-300">·</span>
+                        <a href="#" className="text-[11px] text-slate-400 hover:text-slate-600">Terms</a>
+                      </div>
                     </div>
-                  </>
                 )}
               </div>
             </div>
