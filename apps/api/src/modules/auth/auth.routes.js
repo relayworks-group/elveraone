@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { validate } from '../../middleware/validate.js';
+import { authenticate } from '../../middleware/authenticate.js';
 import { authRateLimiter } from '../../middleware/rate-limit.js';
 import { RegisterSchema, LoginSchema, VerifyEmailSchema, ForgotPasswordSchema, ResetPasswordSchema } from '@elvera/shared';
 import { authController } from './auth.controller.js';
@@ -9,6 +10,9 @@ const authRoutes = Router();
 
 // Rate limit all auth endpoints (10/min/IP)
 authRoutes.use(authRateLimiter);
+
+// GET /v1/auth/me (authenticated)
+authRoutes.get('/me', authenticate, authController.me);
 
 // POST /v1/auth/register
 authRoutes.post(
