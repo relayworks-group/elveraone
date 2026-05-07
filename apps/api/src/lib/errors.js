@@ -38,3 +38,9 @@ export class ConflictError extends AppError {
     super(message, 409, 'conflict');
   }
 }
+
+export class LockedError extends AppError {
+  constructor(message = 'Account is locked') {
+    super(message, 423, 'account_locked');
+  }
+}

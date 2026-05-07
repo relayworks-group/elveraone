@@ -1,4 +1,37 @@
+import { config } from '../../lib/config.js';
 import { authService } from './auth.service.js';
+
+const isProduction = config.env === 'production';
+
+/** Cookie options for the session id (HTTP-only, not accessible to JS). */
+const SESSION_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: 'lax',
+  path: '/',
+  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  signed: true,
+};
+
+/** Cookie options for the refresh token (HTTP-only, scoped to refresh path). */
+const REFRESH_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: 'lax',
+  path: '/v1/auth/refresh',
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+  signed: true,
+};
+
+/** Cookie options for the access token (HTTP-only). */
+const ACCESS_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: 'lax',
+  path: '/',
+  maxAge: 15 * 60 * 1000, // 15 minutes
+  signed: true,
+};
 
 export const authController = {
   async register(req, res) {
@@ -9,6 +42,52 @@ export const authController = {
     });
   },
 
+  async login(req, res) {
+    const { user, accessToken, refreshToken, sessionId } = await authService.login(req.body);
+
+    // Set HTTP-only cookies
+    res.cookie('accessToken', accessToken, ACCESS_COOKIE_OPTIONS);
+    res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS);
+    res.cookie('sessionId', sessionId, SESSION_COOKIE_OPTIONS);
+
+    res.json({
+      data: { user, accessToken, sessionId },
+    });
+  },
+
+  async refresh(req, res) {
+    const sessionId = req.signedCookies?.sessionId;
+    const refreshToken = req.signedCookies?.refreshToken;
+
+    if (!sessionId || !refreshToken) {
+      return res.status(401).json({ error: { code: 'unauthorized', message: 'No session' } });
+    }
+
+    const result = await authService.refresh(sessionId, refreshToken);
+
+    // Set rotated cookies
+    res.cookie('accessToken', result.accessToken, ACCESS_COOKIE_OPTIONS);
+    res.cookie('refreshToken', result.refreshToken, REFRESH_COOKIE_OPTIONS);
+
+    res.json({
+      data: { accessToken: result.accessToken },
+    });
+  },
+
+  async logout(req, res) {
+    const sessionId = req.signedCookies?.sessionId;
+    if (sessionId) {
+      await authService.logout(sessionId);
+    }
+
+    // Clear all auth cookies
+    res.clearCookie('accessToken', { path: '/' });
+    res.clearCookie('refreshToken', { path: '/v1/auth/refresh' });
+    res.clearCookie('sessionId', { path: '/' });
+
+    res.json({ message: 'Logged out' });
+  },
+
   async verifyEmail(req, res) {
     const result = await authService.verifyEmail(req.query.token);
     res.json({ data: result });
@@ -16,7 +95,6 @@ export const authController = {
 
   async resendVerification(req, res) {
     await authService.resendVerification(req.body.email);
-    // Always return success — don't leak whether account exists
     res.json({ message: 'If an unverified account exists, a verification email has been sent.' });
   },
 };
