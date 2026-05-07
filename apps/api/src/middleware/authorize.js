@@ -46,7 +46,9 @@ function matchRoute(method, path) {
  *  6. All 403s use the same generic message — no information leak
  */
 export const authorize = async (req, _res, next) => {
-  const permission = matchRoute(req.method, req.path);
+  // Use originalUrl (full path) and strip query string
+  const urlPath = req.originalUrl.split('?')[0];
+  const permission = matchRoute(req.method, urlPath);
 
   // If route not in table, default to authenticated + workspace viewer
   const rule = permission || { workspace_role: 'viewer', platform_role: null };

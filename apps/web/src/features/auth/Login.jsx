@@ -2,8 +2,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { LoginSchema } from '@elvera/shared';
 import { Link, useNavigate } from 'react-router-dom';
-import { useState } from 'react';
-import { ArrowRight, Loader2, AlertCircle } from 'lucide-react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { ArrowRight, Loader2, AlertCircle, Mail } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,15 +15,51 @@ import { SocialAuth } from './SocialAuth';
 export function Login() {
   const navigate = useNavigate();
   const [error, setError] = useState('');
+  const [unverifiedEmail, setUnverifiedEmail] = useState('');
+  const [resendStatus, setResendStatus] = useState(''); // '' | 'sending' | 'cooldown'
+  const [cooldown, setCooldown] = useState(0);
+  const timerRef = useRef(null);
+
+  const startCooldown = useCallback(() => {
+    setCooldown(12);
+    setResendStatus('cooldown');
+    timerRef.current = setInterval(() => {
+      setCooldown((prev) => {
+        if (prev <= 1) {
+          clearInterval(timerRef.current);
+          setResendStatus('');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  }, []);
+
+  useEffect(() => {
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, []);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(LoginSchema),
   });
 
   const onSubmit = async (data) => {
     setError('');
+    setUnverifiedEmail('');
+    setResendStatus('');
     try {
-      await api('/auth/login', { method: 'POST', body: data });
-      navigate('/');
+      const loginRes = await api('/auth/login', { method: 'POST', body: data });
+
+      if (!loginRes.data.user.email_verified_at) {
+        setUnverifiedEmail(data.email);
+        return;
+      }
+
+      const me = await api('/auth/me');
+      if (me.data.memberships.length === 0) {
+        navigate('/onboarding');
+      } else {
+        navigate('/');
+      }
     } catch (err) {
       if (err.status === 429) {
         setError('Too many login attempts. Please wait a minute and try again.');
@@ -32,6 +68,16 @@ export function Login() {
       } else {
         setError(err.message);
       }
+    }
+  };
+
+  const handleResend = async () => {
+    setResendStatus('sending');
+    try {
+      await api('/auth/resend-verification', { method: 'POST', body: { email: unverifiedEmail } });
+      startCooldown();
+    } catch {
+      setResendStatus('');
     }
   };
 
@@ -44,6 +90,34 @@ export function Login() {
         </div>
 
         <SocialAuth />
+
+        {unverifiedEmail && (
+          <div className="mb-4 p-4 rounded-lg bg-amber-50 border border-amber-100">
+            <div className="flex items-start gap-2.5">
+              <Mail className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
+              <div>
+                <p className="text-sm font-medium text-amber-800">Email not verified</p>
+                <p className="text-xs text-amber-700 mt-1">
+                  Please check your inbox for a verification link before continuing.
+                </p>
+                {resendStatus === 'cooldown' ? (
+                  <p className="text-xs text-green-600 font-medium mt-2">
+                    Email sent! Resend in {cooldown}s
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleResend}
+                    disabled={resendStatus === 'sending'}
+                    className="text-xs text-amber-800 font-medium underline hover:text-amber-900 mt-2 disabled:opacity-50"
+                  >
+                    {resendStatus === 'sending' ? 'Sending...' : 'Resend verification email'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {error && (
           <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-100 flex items-start gap-2.5">

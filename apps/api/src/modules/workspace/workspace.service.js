@@ -7,6 +7,7 @@ import { slugify } from '@elvera/shared/helpers';
 import { workspaceRepository } from './workspace.repository.js';
 import { sendEmail } from '../../integrations/email/index.js';
 import { buildWorkspaceInviteEmail } from '../../emails/workspace-invite.js';
+import { buildWelcomeEmail } from '../../emails/welcome.js';
 
 const TRIAL_DAYS = 30;
 const INVITE_EXPIRY_DAYS = 7;
@@ -37,6 +38,17 @@ export const workspaceService = {
         transaction,
       });
     });
+
+    // Send welcome email (non-blocking)
+    const user = await db.User.findByPk(userId, { attributes: ['name', 'email'] });
+    if (user) {
+      const loginUrl = `${config.corsAllowlist[0]}/login`;
+      sendEmail(buildWelcomeEmail({
+        name: user.name,
+        businessName: business_name,
+        loginUrl,
+      })).catch(() => {}); // fire and forget
+    }
 
     return workspaceRepository.findById(result.id);
   },

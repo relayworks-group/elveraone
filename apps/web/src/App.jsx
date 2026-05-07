@@ -5,6 +5,8 @@ import { Register } from '@/features/auth/Register';
 import { ForgotPassword } from '@/features/auth/ForgotPassword';
 import { ResetPassword } from '@/features/auth/ResetPassword';
 import { VerifyEmail } from '@/features/auth/VerifyEmail';
+import { Onboarding } from '@/features/onboarding/Onboarding';
+import { GetStarted } from '@/features/onboarding/GetStarted';
 
 export function App() {
   return (
@@ -18,6 +20,10 @@ export function App() {
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/verify" element={<VerifyEmail />} />
         </Route>
+
+        {/* Onboarding — standalone layout */}
+        <Route path="/onboarding" element={<Onboarding />} />
+        <Route path="/get-started" element={<GetStarted />} />
 
         {/* Temporary home */}
         <Route path="/" element={
