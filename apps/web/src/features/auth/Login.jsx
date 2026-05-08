@@ -10,13 +10,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { SocialAuth } from './SocialAuth';
 
 export function Login() {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [error, setError] = useState('');
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
-  const [resendStatus, setResendStatus] = useState(''); // '' | 'sending' | 'cooldown'
+  const [resendStatus, setResendStatus] = useState('');
   const [cooldown, setCooldown] = useState(0);
   const timerRef = useRef(null);
 
@@ -38,6 +40,7 @@ export function Login() {
   useEffect(() => {
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, []);
+
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(LoginSchema),
   });
@@ -47,19 +50,17 @@ export function Login() {
     setUnverifiedEmail('');
     setResendStatus('');
     try {
-      const loginRes = await api('/auth/login', { method: 'POST', body: data });
+      const result = await login(data);
 
-      if (!loginRes.data.user.email_verified_at) {
+      // Email not verified — stay on login, show prompt
+      if (!result.user.email_verified_at) {
         setUnverifiedEmail(data.email);
         return;
       }
 
-      const me = await api('/auth/me');
-      if (me.data.memberships.length === 0) {
-        navigate('/onboarding');
-      } else {
-        navigate('/');
-      }
+      // AuthProvider has already hydrated memberships via fetchMe()
+      // ProtectedRoute will handle redirecting to /onboarding if no workspace
+      navigate('/');
     } catch (err) {
       if (err.status === 429) {
         setError('Too many login attempts. Please wait a minute and try again.');

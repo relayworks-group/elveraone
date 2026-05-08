@@ -8,10 +8,11 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 
 export function Onboarding() {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
+  const { hasWorkspace, refresh } = useAuth();
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
@@ -24,14 +25,10 @@ export function Onboarding() {
     has_staff: false,
   });
 
+  // If user already has workspace, skip to get-started
   useEffect(() => {
-    api('/auth/me')
-      .then((res) => {
-        if (res.data.memberships.length > 0) navigate('/get-started');
-        else setLoading(false);
-      })
-      .catch(() => navigate('/login'));
-  }, [navigate]);
+    if (hasWorkspace) navigate('/get-started', { replace: true });
+  }, [hasWorkspace, navigate]);
 
   const update = (field, value) => setFormData((prev) => ({ ...prev, [field]: value }));
 
@@ -58,20 +55,13 @@ export function Onboarding() {
     setIsSubmitting(true);
     try {
       await api('/workspaces', { method: 'POST', body: formData });
+      await refresh(); // hydrate AuthProvider with new workspace
       navigate('/get-started');
     } catch (err) {
       setError(err.message);
       setIsSubmitting(false);
     }
   };
-
-  if (loading) {
-    return (
-      <div className="fixed inset-0 bg-gradient-to-br from-black via-slate-900 to-black flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-      </div>
-    );
-  }
 
   return (
     <div className="fixed inset-0 bg-gradient-to-br from-black via-slate-900 to-black overflow-y-auto">
