@@ -73,7 +73,7 @@ export function AppLayout() {
   const pageTitle = PAGE_TITLES[location.pathname] || '';
 
   return (
-    <div className="min-h-screen flex w-full bg-gradient-to-br from-slate-50 to-blue-50/30">
+    <div className="h-screen flex w-full bg-gradient-to-br from-slate-50 to-blue-50/30 overflow-hidden">
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div
@@ -84,7 +84,7 @@ export function AppLayout() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white/80 backdrop-blur-sm border-r border-slate-200 transform transition-transform duration-200 lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:z-auto ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white/80 backdrop-blur-sm border-r border-slate-200 transform transition-transform duration-200 lg:translate-x-0 lg:static lg:z-auto ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -92,9 +92,9 @@ export function AppLayout() {
       </aside>
 
       {/* Main */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Header */}
-        <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-sm border-b border-slate-200">
+        <header className="shrink-0 z-30 bg-white/80 backdrop-blur-sm border-b border-slate-200">
           <div className="flex items-center justify-between px-4 lg:px-6 h-14">
             <div className="flex items-center gap-2">
               <button
@@ -131,8 +131,19 @@ export function AppLayout() {
                         <div className={`w-9 h-9 rounded-full ${getAvatarColor(user?.name)} flex items-center justify-center shrink-0`}>
                           <span className="text-xs font-semibold text-white">{getInitials(user?.name)}</span>
                         </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium text-slate-900 truncate">{user?.name}</p>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-medium text-slate-900 truncate">{user?.name}</p>
+                            {currentWorkspace?.plan && (
+                              <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${
+                                currentWorkspace.plan === 'trial' ? 'bg-amber-100 text-amber-700'
+                                : currentWorkspace.plan === 'enterprise' ? 'bg-purple-100 text-purple-700'
+                                : 'bg-blue-100 text-blue-700'
+                              }`}>
+                                {currentWorkspace.plan === 'trial' ? 'Trial' : currentWorkspace.plan.charAt(0).toUpperCase() + currentWorkspace.plan.slice(1)}
+                              </span>
+                            )}
+                          </div>
                           <p className="text-xs text-slate-400 truncate">{user?.email}</p>
                         </div>
                       </div>

@@ -1,239 +1,282 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowRight, ArrowLeft, Loader2, CheckCircle2, Sparkles, ArrowRightLeft, Landmark, BookOpen, Check } from 'lucide-react';
+import { useState } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import {
+  ArrowRight, ArrowRightLeft, Check, Package, Store, FileText, Building2,
+  Users, Sparkles, Upload, CheckCircle2, Landmark, PlayCircle, ExternalLink,
+  ArrowLeft,
+} from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
 
-// ─── Step indicator ───
+// ─── Step 0: Welcome ───
 
-function StepProgress({ step, totalSteps }) {
+function StepWelcome({ userName, onChoose }) {
   return (
-    <div className="flex items-center gap-1.5 mb-6">
-      {Array.from({ length: totalSteps }, (_, i) => (
-        <div
-          key={i}
-          className={`h-1.5 flex-1 rounded-full transition-colors ${
-            i <= step ? 'bg-slate-900' : 'bg-slate-200'
-          }`}
-        />
+    <div className="space-y-8">
+      <div className="text-center">
+        <h1 className="text-3xl font-bold text-slate-900">
+          Welcome{userName ? `, ${userName}` : ''}!
+        </h1>
+        <p className="text-slate-500 mt-2 text-lg">
+          Let's get your books set up. It only takes a few minutes.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Card
+          className="border-2 border-transparent hover:border-blue-400 cursor-pointer transition-all hover:shadow-lg group"
+          onClick={() => onChoose('scratch')}
+        >
+          <CardContent className="p-6 flex flex-col gap-4 h-full">
+            <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center group-hover:bg-blue-200 transition-colors">
+              <Sparkles className="w-6 h-6 text-blue-600" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">Start Fresh</h2>
+              <p className="text-slate-500 mt-1 text-sm">
+                Brand new to accounting software? We'll guide you step by step — no accounting knowledge needed.
+              </p>
+            </div>
+            <ul className="space-y-2 text-sm text-slate-600 flex-1">
+              {['Set up your accounts list', 'Connect your bank', "You're good to go!"].map((item) => (
+                <li key={item} className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <Button className="w-full bg-blue-600 hover:bg-blue-700">
+              Start Fresh
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card
+          className="border-2 border-transparent hover:border-purple-400 cursor-pointer transition-all hover:shadow-lg group"
+          onClick={() => onChoose('migrate')}
+        >
+          <CardContent className="p-6 flex flex-col gap-4 h-full">
+            <div className="w-12 h-12 rounded-xl bg-purple-100 flex items-center justify-center group-hover:bg-purple-200 transition-colors">
+              <ArrowRightLeft className="w-6 h-6 text-purple-600" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">Switching Systems</h2>
+              <p className="text-slate-500 mt-1 text-sm">
+                Coming from Xero, QuickBooks, MYOB or another tool? We'll help you bring your balances across.
+              </p>
+            </div>
+            <ul className="space-y-2 text-sm text-slate-600 flex-1">
+              {['Export your trial balance', 'Import opening balances', 'Continue from where you left off'].map((item) => (
+                <li key={item} className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <Button className="w-full bg-purple-600 hover:bg-purple-700">
+              I'm Switching Systems
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Resources */}
+      <div>
+        <h2 className="text-lg font-bold text-slate-900 mb-4">Learning Resources</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {[
+            { title: 'Getting Started with ElveraOne', type: 'Video · 4 min' },
+            { title: 'Setting Up Your Online Store', type: 'Video · 6 min' },
+            { title: 'Bank Reconciliation Basics', type: 'Video · 5 min' },
+            { title: 'Creating Invoices & Getting Paid', type: 'Video · 4 min' },
+          ].map((r) => (
+            <a key={r.title} href="#" className="flex items-center gap-3 p-3 rounded-lg border border-slate-200 bg-white hover:shadow-sm hover:border-slate-300 transition-all group">
+              <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 group-hover:bg-slate-200 transition-colors">
+                <PlayCircle className="w-5 h-5 text-slate-400 group-hover:text-blue-500 transition-colors" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-slate-800 truncate">{r.title}</p>
+                <p className="text-xs text-slate-400">{r.type}</p>
+              </div>
+              <ExternalLink className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-500 shrink-0" />
+            </a>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Step 1a: Accounts (scratch) ───
+
+const DEFAULT_ACCOUNTS = [
+  { type: 'Assets', color: 'bg-blue-100 text-blue-700', accounts: ['Cash on Hand', 'Accounts Receivable', 'Inventory'] },
+  { type: 'Liabilities', color: 'bg-red-100 text-red-700', accounts: ['Accounts Payable', 'GST Payable'] },
+  { type: 'Equity', color: 'bg-purple-100 text-purple-700', accounts: ['Retained Earnings', "Owner's Equity"] },
+  { type: 'Revenue', color: 'bg-green-100 text-green-700', accounts: ['Sales'] },
+  { type: 'Expenses', color: 'bg-amber-100 text-amber-700', accounts: ['Cost of Goods Sold', 'Office Supplies', 'Utilities', 'Marketing', 'Software', 'Travel', 'Rent', 'Wages'] },
+];
+
+function StepAccounts({ onNext, onSkip, onBack }) {
+  return (
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-2xl font-bold text-slate-900">Your Accounts</h2>
+        <p className="text-slate-500 mt-1">We've created a standard chart of accounts for you. You can customise these later from Settings.</p>
+      </div>
+
+      <div className="space-y-4">
+        {DEFAULT_ACCOUNTS.map((group) => (
+          <Card key={group.type}>
+            <CardContent className="p-4">
+              <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded ${group.color} mb-3`}>{group.type}</span>
+              <div className="space-y-1.5">
+                {group.accounts.map((name) => (
+                  <div key={name} className="flex items-center gap-2 px-3 py-2 bg-slate-50 rounded-lg text-sm text-slate-700">
+                    <Check className="w-3.5 h-3.5 text-green-500 shrink-0" /> {name}
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <Card className="border-blue-200 bg-blue-50">
+        <CardContent className="p-4">
+          <p className="text-sm text-blue-700">
+            💡 Not sure what to keep? That's fine — keep everything for now. You can always delete or rename accounts later from <strong>Settings → Chart of Accounts</strong>.
+          </p>
+        </CardContent>
+      </Card>
+
+      <div className="flex justify-between pt-2">
+        <Button variant="ghost" onClick={onBack}><ArrowLeft className="w-4 h-4" /> Back</Button>
+        <div className="flex gap-2">
+          <Button variant="ghost" onClick={onSkip}>Skip setup</Button>
+          <Button onClick={onNext}>Save & Continue <ArrowRight className="w-4 h-4" /></Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Step 2a: Banking (scratch) ───
+
+function StepBanking({ onFinish, onSkip, onBack }) {
+  return (
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-2xl font-bold text-slate-900">Connect Your Bank</h2>
+        <p className="text-slate-500 mt-1">Import transactions automatically and reconcile in one click.</p>
+      </div>
+
+      <Card>
+        <CardContent className="p-5 space-y-4">
+          {[
+            { n: '1', t: 'Click "Connect Bank" below' },
+            { n: '2', t: 'Choose your bank and log in securely' },
+            { n: '3', t: 'Approve read-only access to your transactions' },
+            { n: '4', t: 'Transactions appear automatically every day' },
+          ].map((s) => (
+            <div key={s.n} className="flex items-start gap-3">
+              <div className="w-7 h-7 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold shrink-0">{s.n}</div>
+              <p className="text-sm text-slate-700 pt-1">{s.text || s.t}</p>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card className="border-slate-200 bg-slate-50">
+        <CardContent className="p-4">
+          <p className="text-sm text-slate-600">
+            🔒 <strong>Your security matters.</strong> We use bank-grade encryption via Basiq. We never store your bank password. Access is read-only — we can only view transactions, never move money.
+          </p>
+        </CardContent>
+      </Card>
+
+      <div className="flex justify-between pt-2">
+        <Button variant="ghost" onClick={onBack}><ArrowLeft className="w-4 h-4" /> Back</Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={onFinish}>Skip, go to Dashboard</Button>
+          <Button onClick={onFinish}><Landmark className="w-4 h-4" /> Connect Bank</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Step 1b: Migration ───
+
+function StepMigration({ onFinish, onSkip, onBack }) {
+  return (
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-2xl font-bold text-slate-900">Import Your Data</h2>
+        <p className="text-slate-500 mt-1">Select your current software to see export instructions, then upload your trial balance.</p>
+      </div>
+
+      <div className="space-y-2">
+        {[
+          { name: 'Xero', desc: 'Reports → Trial Balance → Export' },
+          { name: 'QuickBooks', desc: 'Reports → Balance Sheet → Export to Excel' },
+          { name: 'MYOB', desc: 'Reports → Trial Balance → Export' },
+          { name: 'Other', desc: 'Export a trial balance CSV from your software' },
+        ].map((v) => (
+          <Card key={v.name} className="hover:shadow-sm hover:border-slate-300 cursor-pointer transition-all">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-slate-900">{v.name}</p>
+                <p className="text-xs text-slate-500">{v.desc}</p>
+              </div>
+              <ArrowRight className="w-4 h-4 text-slate-300" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="border-2 border-dashed border-slate-300 rounded-xl p-8 text-center hover:bg-slate-50 transition-colors cursor-pointer">
+        <Upload className="w-8 h-8 text-slate-400 mx-auto mb-2" />
+        <p className="text-sm font-medium text-slate-700">Upload trial balance</p>
+        <p className="text-xs text-slate-400 mt-1">CSV or Excel (.xlsx) file</p>
+      </div>
+
+      <div className="flex justify-between pt-2">
+        <Button variant="ghost" onClick={onBack}><ArrowLeft className="w-4 h-4" /> Back</Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={onFinish}>Skip, go to Dashboard</Button>
+          <Button onClick={onFinish}>Continue <ArrowRight className="w-4 h-4" /></Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Progress indicator ───
+
+function StepProgress({ step, path }) {
+  const labels = path === 'migrate' ? ['Import Data'] : ['Your Accounts', 'Bank Connection'];
+  return (
+    <div className="flex items-center gap-2 mb-8">
+      {labels.map((label, i) => (
+        <div key={label} className="flex items-center gap-2 flex-1">
+          <div className={`w-7 h-7 rounded-full flex items-center justify-center text-sm font-semibold transition-colors ${
+            step - 1 > i ? 'bg-green-500 text-white' : step - 1 === i ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-500'
+          }`}>
+            {step - 1 > i ? <Check className="w-4 h-4" /> : i + 1}
+          </div>
+          <span className={`text-sm font-medium ${step - 1 === i ? 'text-blue-700' : 'text-slate-400'}`}>{label}</span>
+          {i < labels.length - 1 && (
+            <div className={`flex-1 h-1 rounded ${step - 1 > i ? 'bg-green-400' : 'bg-slate-200'}`} />
+          )}
+        </div>
       ))}
     </div>
   );
 }
 
-// ─── Step 0: Welcome / Path selection ───
-
-function StepWelcome({ userName, onSelect }) {
-  return (
-    <div>
-      <h2 className="text-xl font-bold text-slate-900">Welcome{userName ? `, ${userName}` : ''}!</h2>
-      <p className="text-sm text-slate-500 mt-1 mb-6">How would you like to get started?</p>
-
-      <div className="space-y-3">
-        <button
-          onClick={() => onSelect('scratch')}
-          className="w-full text-left p-4 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition-all group"
-        >
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0">
-              <Sparkles className="w-5 h-5 text-blue-600" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-semibold text-slate-900">Start fresh</p>
-              <p className="text-xs text-slate-500 mt-0.5">New to accounting software — set up your chart of accounts and connect your bank</p>
-            </div>
-            <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-500 mt-1 transition-colors" />
-          </div>
-        </button>
-
-        <button
-          onClick={() => onSelect('migrate')}
-          className="w-full text-left p-4 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition-all group"
-        >
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center flex-shrink-0">
-              <ArrowRightLeft className="w-5 h-5 text-purple-600" />
-            </div>
-            <div className="flex-1">
-              <p className="text-sm font-semibold text-slate-900">Switching systems</p>
-              <p className="text-xs text-slate-500 mt-0.5">Coming from Xero, QuickBooks, or MYOB — import your trial balance to continue where you left off</p>
-            </div>
-            <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-slate-500 mt-1 transition-colors" />
-          </div>
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// ─── Step 1 (scratch): Accounts setup ───
-
-const DEFAULT_ACCOUNTS = [
-  { type: 'Assets', accounts: ['Cash on Hand', 'Accounts Receivable', 'Inventory'] },
-  { type: 'Liabilities', accounts: ['Accounts Payable', 'GST Payable'] },
-  { type: 'Equity', accounts: ['Retained Earnings', "Owner's Equity"] },
-  { type: 'Revenue', accounts: ['Sales'] },
-  { type: 'Expenses', accounts: ['Cost of Goods Sold', 'Office Supplies', 'Utilities', 'Marketing', 'Software', 'Travel', 'Rent', 'Wages'] },
-];
-
-const TYPE_COLORS = {
-  Assets: 'bg-blue-50 text-blue-700',
-  Liabilities: 'bg-red-50 text-red-700',
-  Equity: 'bg-purple-50 text-purple-700',
-  Revenue: 'bg-green-50 text-green-700',
-  Expenses: 'bg-amber-50 text-amber-700',
-};
-
-function StepAccounts({ onNext, onBack }) {
-  return (
-    <div>
-      <h2 className="text-lg font-bold text-slate-900">Your Chart of Accounts</h2>
-      <p className="text-sm text-slate-500 mt-1 mb-5">We've created a standard set of accounts for you. You can customise these later in Settings.</p>
-
-      <div className="space-y-4 mb-5">
-        {DEFAULT_ACCOUNTS.map((group) => (
-          <div key={group.type}>
-            <span className={`inline-block text-xs font-medium px-2 py-0.5 rounded-md mb-2 ${TYPE_COLORS[group.type]}`}>
-              {group.type}
-            </span>
-            <div className="space-y-1">
-              {group.accounts.map((name) => (
-                <div key={name} className="flex items-center gap-2 px-3 py-2 bg-slate-50 rounded-lg text-sm text-slate-700">
-                  <Check className="w-3.5 h-3.5 text-green-500 flex-shrink-0" />
-                  {name}
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="bg-blue-50 border border-blue-100 rounded-lg p-3 mb-5">
-        <p className="text-xs text-blue-700">Not sure what to keep? That's fine — keep everything for now. You can always delete or rename accounts later from Settings.</p>
-      </div>
-
-      <div className="flex gap-3">
-        <Button variant="outline" onClick={onBack} className="flex-1">
-          <ArrowLeft className="w-4 h-4" /> Back
-        </Button>
-        <Button onClick={onNext} className="flex-1">
-          Save &amp; Continue <ArrowRight className="w-4 h-4" />
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-// ─── Step 2 (scratch): Banking ───
-
-function StepBanking({ onNext, onBack }) {
-  return (
-    <div>
-      <h2 className="text-lg font-bold text-slate-900">Connect Your Bank</h2>
-      <p className="text-sm text-slate-500 mt-1 mb-5">Import transactions automatically and reconcile in one click.</p>
-
-      <div className="space-y-3 mb-5">
-        {[
-          { num: '1', text: 'Click "Connect Bank" below' },
-          { num: '2', text: 'Choose your bank and log in securely' },
-          { num: '3', text: 'Approve read-only access' },
-          { num: '4', text: 'Transactions appear automatically' },
-        ].map((step) => (
-          <div key={step.num} className="flex items-start gap-3">
-            <div className="w-7 h-7 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-semibold flex-shrink-0">
-              {step.num}
-            </div>
-            <p className="text-sm text-slate-700 pt-1">{step.text}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="bg-slate-50 border border-slate-100 rounded-lg p-3 mb-5">
-        <p className="text-xs text-slate-600">
-          <strong>Your security matters.</strong> We never store your bank password. Access is read-only — we can only view transactions, never move money.
-        </p>
-      </div>
-
-      <div className="flex gap-3">
-        <Button variant="outline" onClick={onBack} className="flex-1">
-          <ArrowLeft className="w-4 h-4" /> Back
-        </Button>
-        <Button onClick={onNext} className="flex-1">
-          <Landmark className="w-4 h-4" /> Connect Bank
-        </Button>
-      </div>
-
-      <button onClick={onNext} className="w-full text-center text-sm text-slate-400 hover:text-slate-600 mt-3 transition-colors">
-        Skip for now
-      </button>
-    </div>
-  );
-}
-
-// ─── Step 1 (migrate): Migration placeholder ───
-
-function StepMigration({ onNext, onBack }) {
-  return (
-    <div>
-      <h2 className="text-lg font-bold text-slate-900">Import Your Data</h2>
-      <p className="text-sm text-slate-500 mt-1 mb-5">Export a trial balance from your current software and upload it here.</p>
-
-      <div className="space-y-3 mb-5">
-        {['Xero', 'QuickBooks', 'MYOB', 'Other'].map((vendor) => (
-          <button
-            key={vendor}
-            className="w-full text-left px-4 py-3 rounded-lg border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition-all text-sm font-medium text-slate-700"
-          >
-            {vendor}
-          </button>
-        ))}
-      </div>
-
-      <div className="bg-blue-50 border border-blue-100 rounded-lg p-3 mb-5">
-        <p className="text-xs text-blue-700">
-          Select your current accounting software and we'll walk you through exporting your trial balance.
-        </p>
-      </div>
-
-      <div className="flex gap-3">
-        <Button variant="outline" onClick={onBack} className="flex-1">
-          <ArrowLeft className="w-4 h-4" /> Back
-        </Button>
-        <Button onClick={onNext} className="flex-1">
-          Continue <ArrowRight className="w-4 h-4" />
-        </Button>
-      </div>
-
-      <button onClick={onNext} className="w-full text-center text-sm text-slate-400 hover:text-slate-600 mt-3 transition-colors">
-        Skip for now
-      </button>
-    </div>
-  );
-}
-
-// ─── Done step ───
-
-function StepDone() {
-  const navigate = useNavigate();
-
-  return (
-    <div className="text-center">
-      <div className="mx-auto w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mb-4">
-        <CheckCircle2 className="w-6 h-6 text-green-600" />
-      </div>
-      <h2 className="text-xl font-bold text-slate-900">You're good to go!</h2>
-      <p className="text-sm text-slate-500 mt-1 mb-6">
-        Your workspace is set up and ready. We've sent you a welcome email with tips to help you get started.
-      </p>
-      <Button onClick={() => navigate('/')} className="w-full" size="lg">
-        Go to Dashboard <ArrowRight className="w-4 h-4" />
-      </Button>
-    </div>
-  );
-}
-
-// ─── Main wizard ───
+// ─── Main ───
 
 export function GetStarted() {
   const navigate = useNavigate();
@@ -242,54 +285,20 @@ export function GetStarted() {
   const [step, setStep] = useState(0);
   const userName = user?.name?.split(' ')[0] || '';
 
-  // If no workspace, redirect to onboarding
-  useEffect(() => {
-    if (!hasWorkspace) navigate('/onboarding', { replace: true });
-  }, [hasWorkspace, navigate]);
+  if (!hasWorkspace) { navigate('/onboarding', { replace: true }); return null; }
 
-  const handleSelectPath = (p) => {
-    setPath(p);
-    setStep(1);
-  };
-
-  const totalSteps = path === 'scratch' ? 4 : 3; // welcome + accounts + banking + done  OR  welcome + migrate + done
-  const isDone = (path === 'scratch' && step === 3) || (path === 'migrate' && step === 2);
+  const handleChoose = (p) => { setPath(p); setStep(1); };
+  const handleFinish = () => navigate('/');
+  const handleBack = () => { if (step === 1) { setStep(0); setPath(null); } else { setStep(step - 1); } };
 
   return (
-    <div className="fixed inset-0 bg-gradient-to-br from-black via-slate-900 to-black overflow-y-auto">
-      <div className="flex items-center justify-center min-h-full p-6">
-        <div className="w-full max-w-md">
-          {/* Logo */}
-          <div className="flex items-center justify-center gap-3 mb-8">
-            <img src="/logo.jpg" alt="ElveraOne Logo" className="w-12 h-12 rounded-xl shadow-lg object-cover" />
-            <span className="text-3xl font-bold text-white">ElveraOne</span>
-          </div>
+    <div className="max-w-2xl mx-auto px-6 py-10">
+      {step > 0 && <StepProgress step={step} path={path} />}
 
-          <Card className="shadow-[0_8px_30px_rgba(0,0,0,.12)]">
-            <CardContent className="p-6">
-              {step > 0 && <StepProgress step={step - 1} totalSteps={totalSteps - 1} />}
-
-              {step === 0 && (
-                <StepWelcome userName={userName} onSelect={handleSelectPath} />
-              )}
-
-              {step === 1 && path === 'scratch' && (
-                <StepAccounts onNext={() => setStep(2)} onBack={() => { setStep(0); setPath(null); }} />
-              )}
-
-              {step === 2 && path === 'scratch' && (
-                <StepBanking onNext={() => setStep(3)} onBack={() => setStep(1)} />
-              )}
-
-              {step === 1 && path === 'migrate' && (
-                <StepMigration onNext={() => setStep(2)} onBack={() => { setStep(0); setPath(null); }} />
-              )}
-
-              {isDone && <StepDone />}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+      {step === 0 && <StepWelcome userName={userName} onChoose={handleChoose} />}
+      {step === 1 && path === 'scratch' && <StepAccounts onNext={() => setStep(2)} onSkip={handleFinish} onBack={handleBack} />}
+      {step === 2 && path === 'scratch' && <StepBanking onFinish={handleFinish} onSkip={handleFinish} onBack={handleBack} />}
+      {step === 1 && path === 'migrate' && <StepMigration onFinish={handleFinish} onSkip={handleFinish} onBack={handleBack} />}
     </div>
   );
 }

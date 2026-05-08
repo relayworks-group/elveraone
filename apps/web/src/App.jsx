@@ -33,10 +33,10 @@ export function App() {
           <Route element={<ProtectedRoute />}>
             {/* Onboarding — standalone layout (no sidebar) */}
             <Route path="/onboarding" element={<Onboarding />} />
-            <Route path="/get-started" element={<GetStarted />} />
 
             {/* App — sidebar layout */}
             <Route element={<AppLayout />}>
+              <Route path="/get-started" element={<GetStarted />} />
               <Route path="/" element={
                 <div className="p-6">
                   <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
