@@ -49,10 +49,10 @@ function AppSkeleton() {
 }
 
 export function ProtectedRoute() {
-  const { isLoading, isAuthenticated, emailVerified, hasWorkspace } = useAuth();
+  const { isLoading, hydrating, isAuthenticated, emailVerified, hasWorkspace } = useAuth();
   const location = useLocation();
 
-  if (isLoading) {
+  if (isLoading || hydrating) {
     return <AppSkeleton />;
   }
 

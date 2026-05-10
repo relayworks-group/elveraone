@@ -40,10 +40,15 @@ export function AuthProvider({ children }) {
     // Set hydrating before anything else — prevents ProtectedRoute from
     // seeing stale hasWorkspace=false and flashing the onboarding page
     setHydrating(true);
-    const res = await api('/auth/login', { method: 'POST', body: credentials });
-    setUser(res.data.user);
-    await fetchMe();
-    return res.data;
+    try {
+      const res = await api('/auth/login', { method: 'POST', body: credentials });
+      setUser(res.data.user);
+      await fetchMe();
+      return res.data;
+    } catch (err) {
+      setHydrating(false);
+      throw err;
+    }
   }, [fetchMe]);
 
   const logout = useCallback(async () => {
@@ -61,7 +66,8 @@ export function AuthProvider({ children }) {
     memberships,
     currentWorkspace,
     currentRole,
-    isLoading: isLoading || hydrating,
+    isLoading,
+    hydrating,
     isAuthenticated: user !== null,
     hasWorkspace: memberships.length > 0,
     emailVerified: !!user?.email_verified_at,
