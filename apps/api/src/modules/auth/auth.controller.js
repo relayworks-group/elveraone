@@ -48,7 +48,14 @@ export const authController = {
   },
 
   async login(req, res) {
-    const { user, accessToken, refreshToken, sessionId } = await authService.login(req.body);
+    const result = await authService.login(req.body);
+
+    // If MFA is required, return early with mfa_required flag
+    if (result.mfa_required) {
+      return res.json({ data: { mfa_required: true, mfa_user_id: result.mfa_user_id } });
+    }
+
+    const { user, accessToken, refreshToken, sessionId } = result;
 
     // Set HTTP-only cookies
     res.cookie('accessToken', accessToken, ACCESS_COOKIE_OPTIONS);
@@ -58,6 +65,32 @@ export const authController = {
     res.json({
       data: { user, accessToken, sessionId },
     });
+  },
+
+  async mfaLogin(req, res) {
+    const { user_id, code } = req.body;
+    const { user, accessToken, refreshToken, sessionId } = await authService.mfaLogin(user_id, code);
+
+    res.cookie('accessToken', accessToken, ACCESS_COOKIE_OPTIONS);
+    res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS);
+    res.cookie('sessionId', sessionId, SESSION_COOKIE_OPTIONS);
+
+    res.json({ data: { user, accessToken, sessionId } });
+  },
+
+  async mfaSetup(req, res) {
+    const result = await authService.mfaSetup(req.userId);
+    res.json({ data: result });
+  },
+
+  async mfaVerify(req, res) {
+    const result = await authService.mfaVerify(req.userId, req.body.code);
+    res.json({ data: result });
+  },
+
+  async mfaDisable(req, res) {
+    const result = await authService.mfaDisable(req.userId, req.body.password);
+    res.json({ data: result });
   },
 
   async refresh(req, res) {

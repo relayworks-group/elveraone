@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard, PlayCircle, Receipt, Boxes, Package, Users, Mail, Store,
   ShoppingCart, FileText, CreditCard, Building2, FileSpreadsheet, PieChart, BarChart3,
-  Wallet, Banknote, PiggyBank, X, Tag,
+  Wallet, Banknote, PiggyBank, X, Tag, Shield,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
@@ -78,6 +78,7 @@ const NAV_SECTIONS = [
       { label: 'Billing', icon: CreditCard, path: '/billing' },
       { label: 'Members', icon: Users, path: '/settings/members' },
       { label: 'Business Setup', icon: Building2, path: '/settings/business' },
+      { label: 'Security', icon: Shield, path: '/settings/security' },
     ],
     activeColor: 'bg-slate-100 text-slate-700',
     hoverColor: 'hover:bg-slate-50 hover:text-slate-700',

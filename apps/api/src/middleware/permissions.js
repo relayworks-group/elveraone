@@ -18,6 +18,10 @@ export const PERMISSIONS = {
   'POST /auth/resend-verification':  { workspace_role: null, platform_role: null, public: true },
   'POST /auth/forgot-password':      { workspace_role: null, platform_role: null, public: true },
   'POST /auth/reset-password':       { workspace_role: null, platform_role: null, public: true },
+  'POST /auth/mfa/login':            { workspace_role: null, platform_role: null, public: true },
+  'POST /auth/mfa/setup':            { workspace_role: null, platform_role: null },
+  'POST /auth/mfa/verify':           { workspace_role: null, platform_role: null },
+  'POST /auth/mfa/disable':          { workspace_role: null, platform_role: null },
 
   // ─── Workspaces (user-scoped, no workspace context) ───
   'POST /workspaces':                { workspace_role: null, platform_role: null },

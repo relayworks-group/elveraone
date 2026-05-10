@@ -40,6 +40,19 @@ const User = sequelize.define('User', {
     allowNull: false,
     defaultValue: 'user',
   },
+  mfa_secret: {
+    type: DataTypes.STRING(255),
+    allowNull: true,
+  },
+  mfa_enabled: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+  },
+  mfa_recovery_codes: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+  },
 }, {
   tableName: 'users',
   underscored: true,

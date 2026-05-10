@@ -21,4 +21,10 @@ authRoutes.post('/resend-verification', validate({ body: z.object({ email: z.str
 authRoutes.post('/forgot-password', validate({ body: ForgotPasswordSchema }), authController.forgotPassword);
 authRoutes.post('/reset-password', validate({ body: ResetPasswordSchema }), authController.resetPassword);
 
+// MFA routes
+authRoutes.post('/mfa/login', authController.mfaLogin);
+authRoutes.post('/mfa/setup', authController.mfaSetup);
+authRoutes.post('/mfa/verify', authController.mfaVerify);
+authRoutes.post('/mfa/disable', authController.mfaDisable);
+
 export { authRoutes };

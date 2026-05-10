@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { LoginSchema } from '@elvera/shared';
 import { Link, useNavigate } from 'react-router-dom';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { ArrowRight, Loader2, AlertCircle, Mail } from 'lucide-react';
+import { ArrowRight, Loader2, AlertCircle, Mail, ShieldCheck } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,12 +15,18 @@ import { SocialAuth } from './SocialAuth';
 
 export function Login() {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, mfaLogin } = useAuth();
   const [error, setError] = useState('');
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
   const [resendStatus, setResendStatus] = useState('');
   const [cooldown, setCooldown] = useState(0);
   const timerRef = useRef(null);
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaUserId, setMfaUserId] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaSubmitting, setMfaSubmitting] = useState(false);
+  const [mfaError, setMfaError] = useState('');
+  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
 
   const startCooldown = useCallback(() => {
     setCooldown(12);
@@ -52,6 +58,13 @@ export function Login() {
     try {
       const result = await login(data);
 
+      // MFA required — show MFA challenge screen
+      if (result.mfa_required) {
+        setMfaRequired(true);
+        setMfaUserId(result.mfa_user_id);
+        return;
+      }
+
       // Email not verified — stay on login, show prompt
       if (!result.user.email_verified_at) {
         setUnverifiedEmail(data.email);
@@ -72,6 +85,20 @@ export function Login() {
     }
   };
 
+  const handleMfaSubmit = async (e) => {
+    e.preventDefault();
+    setMfaError('');
+    setMfaSubmitting(true);
+    try {
+      await mfaLogin(mfaUserId, mfaCode.trim());
+      navigate('/');
+    } catch (err) {
+      setMfaError(err.message || 'Invalid code. Please try again.');
+    } finally {
+      setMfaSubmitting(false);
+    }
+  };
+
   const handleResend = async () => {
     setResendStatus('sending');
     try {
@@ -81,6 +108,69 @@ export function Login() {
       setResendStatus('');
     }
   };
+
+  if (mfaRequired) {
+    return (
+      <Card className="shadow-xl border-0 shadow-black/5">
+        <CardContent className="p-6">
+          <div className="text-center mb-6">
+            <div className="mx-auto w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center mb-3">
+              <ShieldCheck className="w-6 h-6 text-blue-600" />
+            </div>
+            <h2 className="text-lg font-semibold text-slate-900">Two-Factor Authentication</h2>
+            <p className="text-sm text-slate-500 mt-1">
+              {useRecoveryCode
+                ? 'Enter one of your recovery codes'
+                : 'Enter the 6-digit code from your authenticator app'}
+            </p>
+          </div>
+
+          {mfaError && (
+            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-100 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+              <p className="text-sm text-red-600 leading-snug">{mfaError}</p>
+            </div>
+          )}
+
+          <form onSubmit={handleMfaSubmit} className="space-y-4">
+            <div>
+              <Label htmlFor="mfa-code" className="text-slate-700">
+                {useRecoveryCode ? 'Recovery code' : 'Authentication code'}
+              </Label>
+              <Input
+                id="mfa-code"
+                type="text"
+                autoComplete="one-time-code"
+                placeholder={useRecoveryCode ? 'xxxx-xxxx-xxxx' : '000000'}
+                className="mt-1.5 text-center text-lg tracking-widest"
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+                autoFocus
+              />
+            </div>
+
+            <Button type="submit" disabled={mfaSubmitting || !mfaCode.trim()} className="w-full">
+              {mfaSubmitting ? (
+                <><Loader2 className="w-4 h-4 animate-spin" /> Verifying...</>
+              ) : (
+                <>Verify <ArrowRight className="w-4 h-4" /></>
+              )}
+            </Button>
+          </form>
+
+          <div className="mt-4 text-center">
+            <button
+              type="button"
+              onClick={() => { setUseRecoveryCode(!useRecoveryCode); setMfaCode(''); setMfaError(''); }}
+              className="text-sm text-slate-500 hover:text-slate-900 underline transition-colors"
+            >
+              {useRecoveryCode ? 'Use authenticator code instead' : 'Use recovery code instead'}
+            </button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card className="shadow-xl border-0 shadow-black/5">

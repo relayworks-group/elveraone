@@ -31,6 +31,28 @@ export const authRepository = {
     return count > 0;
   },
 
+  async updateMfaSecret(userId, secret) {
+    await User.update({ mfa_secret: secret }, { where: { id: userId } });
+  },
+
+  async updateMfaRecoveryCodes(userId, codes) {
+    await User.update({ mfa_recovery_codes: codes }, { where: { id: userId } });
+  },
+
+  async enableMfa(userId, recoveryCodes) {
+    await User.update(
+      { mfa_enabled: true, mfa_recovery_codes: recoveryCodes },
+      { where: { id: userId } }
+    );
+  },
+
+  async disableMfa(userId) {
+    await User.update(
+      { mfa_enabled: false, mfa_secret: null, mfa_recovery_codes: null },
+      { where: { id: userId } }
+    );
+  },
+
   async findByIdWithMemberships(userId) {
     return User.findByPk(userId, {
       attributes: ['id', 'email', 'name', 'email_verified_at', 'current_workspace_id', 'created_at'],

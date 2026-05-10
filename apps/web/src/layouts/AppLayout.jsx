@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, Bell, LogOut, Settings, HelpCircle } from 'lucide-react';
+import { Menu, Bell, LogOut, Settings, HelpCircle, Check, Building2 } from 'lucide-react';
 import { Sidebar } from '@/components/Sidebar';
 import { useAuth } from '@/lib/auth';
+import { api } from '@/lib/api';
 
 function getInitials(name) {
   if (!name) return '?';
@@ -50,6 +51,7 @@ const PAGE_TITLES = {
   '/billing': 'Billing',
   '/settings/members': 'Members',
   '/settings/business': 'Business Setup',
+  '/settings/security': 'Security',
 };
 
 export function AppLayout() {
@@ -67,7 +69,7 @@ export function AppLayout() {
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, [userMenuOpen]);
-  const { user, currentWorkspace, logout } = useAuth();
+  const { user, currentWorkspace, memberships, logout, refresh } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const pageTitle = PAGE_TITLES[location.pathname] || '';
@@ -147,6 +149,31 @@ export function AppLayout() {
                           <p className="text-xs text-slate-400 truncate">{user?.email}</p>
                         </div>
                       </div>
+                      {memberships.length > 1 && (
+                        <div className="border-t border-slate-100 py-1">
+                          <p className="px-3 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Workspaces</p>
+                          {memberships.map((m) => (
+                            <button
+                              key={m.workspace_id}
+                              onClick={async () => {
+                                if (m.workspace_id === currentWorkspace?.id) return;
+                                try {
+                                  await api(`/workspaces/${m.workspace_id}/switch`, { method: 'POST' });
+                                  await refresh();
+                                  setUserMenuOpen(false);
+                                } catch {}
+                              }}
+                              className="flex items-center gap-2.5 w-full px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 transition-colors"
+                            >
+                              <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                              <span className="truncate flex-1 text-left">{m.workspace_name || m.workspace_id}</span>
+                              {m.workspace_id === currentWorkspace?.id && (
+                                <Check className="w-3.5 h-3.5 text-emerald-500" />
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                       <div className="border-t border-slate-100 py-1">
                         <button
                           onClick={() => { setUserMenuOpen(false); navigate('/settings/business'); }}

@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { Toaster } from 'sonner';
 import { AuthProvider } from '@/lib/auth';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { PublicOnlyRoute } from '@/components/PublicOnlyRoute';
@@ -12,11 +13,15 @@ import { VerifyEmail } from '@/features/auth/VerifyEmail';
 import { Onboarding } from '@/features/onboarding/Onboarding';
 import { GetStarted } from '@/features/onboarding/GetStarted';
 import { NotFound } from '@/features/NotFound';
+import { BusinessSettings } from '@/features/settings/BusinessSettings';
+import { Members } from '@/features/settings/Members';
+import { Security } from '@/features/settings/Security';
 
 export function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <Toaster position="top-right" richColors />
         <Routes>
           {/* Auth screens — only accessible when NOT logged in */}
           <Route element={<PublicOnlyRoute />}>
@@ -64,8 +69,9 @@ export function App() {
               <Route path="/payroll/payruns" element={<Placeholder title="Payrun" />} />
               <Route path="/payroll/super" element={<Placeholder title="Superannuation" />} />
               <Route path="/billing" element={<Placeholder title="Billing" />} />
-              <Route path="/settings/members" element={<Placeholder title="Members" />} />
-              <Route path="/settings/business" element={<Placeholder title="Business Setup" />} />
+              <Route path="/settings/members" element={<Members />} />
+              <Route path="/settings/business" element={<BusinessSettings />} />
+              <Route path="/settings/security" element={<Security />} />
             </Route>
           </Route>
 

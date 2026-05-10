@@ -9,6 +9,7 @@ import { authRepository } from './auth.repository.js';
 import { sendEmail } from '../../integrations/email/index.js';
 import { buildVerificationEmail } from '../../emails/verification.js';
 import { buildPasswordResetEmail } from '../../emails/password-reset.js';
+import { generateMfaSecret, verifyTotpCode, generateRecoveryCodes, useRecoveryCode } from '../../lib/mfa.js';
 
 const VERIFICATION_TOKEN_EXPIRY = '24h';
 const RESET_TOKEN_EXPIRY = '1h';
@@ -105,6 +106,11 @@ export const authService = {
       throw new UnauthorizedError('Invalid email or password');
     }
 
+    // Check if MFA is enabled
+    if (user.mfa_enabled) {
+      return { mfa_required: true, mfa_user_id: user.id };
+    }
+
     // Create session (access token + refresh token in Redis)
     const { accessToken, refreshToken, sessionId } = await sessionManager.create({
       id: user.id,
@@ -123,6 +129,92 @@ export const authService = {
       refreshToken,
       sessionId,
     };
+  },
+
+  /**
+   * Complete login with MFA code (TOTP or recovery code).
+   */
+  async mfaLogin(userId, code) {
+    const user = await authRepository.findById(userId);
+    if (!user || !user.mfa_enabled || !user.mfa_secret) {
+      throw new UnauthorizedError('Invalid MFA request');
+    }
+
+    // Try TOTP first
+    const totpValid = verifyTotpCode(user.mfa_secret, code);
+    if (!totpValid) {
+      // Try recovery code
+      const codes = JSON.parse(user.mfa_recovery_codes || '[]');
+      const remaining = useRecoveryCode(codes, code);
+      if (!remaining) {
+        throw new UnauthorizedError('Invalid verification code');
+      }
+      // Update recovery codes (one fewer)
+      await authRepository.updateMfaRecoveryCodes(user.id, JSON.stringify(remaining));
+    }
+
+    // Create session
+    const { accessToken, refreshToken, sessionId } = await sessionManager.create({
+      id: user.id,
+      email: user.email,
+      name: user.name,
+    });
+
+    return {
+      user: { id: user.id, email: user.email, name: user.name, email_verified_at: user.email_verified_at },
+      accessToken,
+      refreshToken,
+      sessionId,
+    };
+  },
+
+  /**
+   * Start MFA setup: generate secret and provisioning URI.
+   */
+  async mfaSetup(userId) {
+    const user = await authRepository.findById(userId);
+    if (!user) throw new UnauthorizedError('User not found');
+    if (user.mfa_enabled) throw new ConflictError('MFA is already enabled');
+
+    const { secret, uri } = generateMfaSecret(user.email);
+    // Store secret temporarily (not yet enabled until verified)
+    await authRepository.updateMfaSecret(user.id, secret);
+
+    return { secret, uri };
+  },
+
+  /**
+   * Verify TOTP code to complete MFA setup. Returns recovery codes.
+   */
+  async mfaVerify(userId, code) {
+    const user = await authRepository.findById(userId);
+    if (!user || !user.mfa_secret) throw new ValidationError('MFA setup not started');
+    if (user.mfa_enabled) throw new ConflictError('MFA is already enabled');
+
+    const valid = verifyTotpCode(user.mfa_secret, code);
+    if (!valid) throw new ValidationError('Invalid verification code');
+
+    // Enable MFA and generate recovery codes
+    const recoveryCodes = generateRecoveryCodes();
+    await authRepository.enableMfa(user.id, JSON.stringify(recoveryCodes));
+
+    return { recovery_codes: recoveryCodes };
+  },
+
+  /**
+   * Disable MFA after password confirmation.
+   */
+  async mfaDisable(userId, password) {
+    const user = await authRepository.findById(userId);
+    if (!user) throw new UnauthorizedError('User not found');
+    if (!user.mfa_enabled) throw new ValidationError('MFA is not enabled');
+
+    // Require password confirmation
+    const valid = await argon2.verify(user.password_hash, password);
+    if (!valid) throw new UnauthorizedError('Invalid password');
+
+    await authRepository.disableMfa(user.id);
+    return { message: 'MFA has been disabled' };
   },
 
   /**

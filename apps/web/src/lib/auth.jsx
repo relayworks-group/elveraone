@@ -42,6 +42,24 @@ export function AuthProvider({ children }) {
     setHydrating(true);
     try {
       const res = await api('/auth/login', { method: 'POST', body: credentials });
+      // MFA required — cookies not set yet, don't fetchMe
+      if (res.data.mfa_required) {
+        setHydrating(false);
+        return res.data;
+      }
+      setUser(res.data.user);
+      await fetchMe();
+      return res.data;
+    } catch (err) {
+      setHydrating(false);
+      throw err;
+    }
+  }, [fetchMe]);
+
+  const mfaLogin = useCallback(async (userId, code) => {
+    setHydrating(true);
+    try {
+      const res = await api('/auth/mfa/login', { method: 'POST', body: { user_id: userId, code } });
       setUser(res.data.user);
       await fetchMe();
       return res.data;
@@ -72,6 +90,7 @@ export function AuthProvider({ children }) {
     hasWorkspace: memberships.length > 0,
     emailVerified: !!user?.email_verified_at,
     login,
+    mfaLogin,
     logout,
     refresh: fetchMe,
   };
