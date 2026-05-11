@@ -1,61 +1,48 @@
 import { useState, useRef, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, Bell, LogOut, Settings, HelpCircle, Check, Building2 } from 'lucide-react';
 import { Sidebar } from '@/components/Sidebar';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
-
-function getInitials(name) {
-  if (!name) return '?';
-  return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
-}
-
-const AVATAR_COLORS = [
-  'bg-blue-600', 'bg-emerald-600', 'bg-violet-600', 'bg-rose-600',
-  'bg-amber-600', 'bg-cyan-600', 'bg-indigo-600', 'bg-pink-600',
-  'bg-teal-600', 'bg-orange-600', 'bg-fuchsia-600', 'bg-lime-600',
-];
-
-function getAvatarColor(name) {
-  if (!name) return AVATAR_COLORS[0];
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
-}
+import { cn } from '@/lib/cn';
+import { Avatar } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { I } from '@/components/ui/icon';
 
 const PAGE_TITLES = {
   '/': 'Dashboard',
-  '/get-started': 'Get Started',
+  '/get-started': 'Get started',
   '/expenses': 'Expenses',
   '/inventory': 'Inventory',
   '/products': 'Products',
   '/customers': 'Customers',
   '/campaigns': 'Email & SMS',
   '/storefront': 'Storefront',
-  '/discount-codes': 'Discount Codes',
+  '/discount-codes': 'Discount codes',
   '/orders': 'Orders',
   '/invoices': 'Invoices',
-  '/pos': 'Point of Sale',
-  '/banking': 'Bank Reconciliation',
-  '/accounts': 'Chart of Accounts',
-  '/reports/trial-balance': 'Trial Balance',
-  '/reports/profit-and-loss': 'Profit & Loss',
-  '/reports/balance-sheet': 'Balance Sheet',
-  '/reports/cash-flow': 'Cash Flow',
-  '/reports/bas': 'Business Activity Statement',
-  '/payroll/staff': 'Staff Members',
+  '/pos': 'Point of sale',
+  '/banking': 'Bank reconciliation',
+  '/accounts': 'Chart of accounts',
+  '/reports/trial-balance': 'Trial balance',
+  '/reports/profit-and-loss': 'Profit & loss',
+  '/reports/balance-sheet': 'Balance sheet',
+  '/reports/cash-flow': 'Cash flow',
+  '/reports/bas': 'Business activity statement',
+  '/payroll/staff': 'Staff members',
   '/payroll/payruns': 'Payrun',
   '/payroll/super': 'Superannuation',
   '/billing': 'Billing',
   '/settings/members': 'Members',
-  '/settings/business': 'Business Setup',
+  '/settings/business': 'Business setup',
   '/settings/security': 'Security',
 };
 
+const PLAN_TONE = { trial: 'amber', enterprise: 'purple' };
+
 export function AppLayout() {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef(null);
 
@@ -69,149 +56,187 @@ export function AppLayout() {
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, [userMenuOpen]);
+
   const { user, currentWorkspace, memberships, logout, refresh } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const pageTitle = PAGE_TITLES[location.pathname] || '';
+  const sidebarWidth = collapsed ? 64 : 240;
 
   return (
-    <div className="h-screen flex w-full bg-gradient-to-br from-slate-50 to-blue-50/30 overflow-hidden">
+    <div className="min-h-screen bg-slate-100">
       {/* Mobile overlay */}
-      {sidebarOpen && (
+      {mobileOpen && (
         <div
-          className="fixed inset-0 bg-black/30 z-40 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm z-40 lg:hidden"
+          onClick={() => setMobileOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white/80 backdrop-blur-sm border-r border-slate-200 transform transition-transform duration-200 lg:translate-x-0 lg:static lg:z-auto ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        style={{ width: sidebarWidth }}
+        className={cn(
+          'fixed top-0 left-0 bottom-0 z-50 bg-white border-r border-slate-200 flex flex-col transition-[width,transform] duration-200',
+          mobileOpen ? 'translate-x-0' : '-translate-x-full',
+          'lg:translate-x-0',
+        )}
       >
-        <Sidebar onClose={() => setSidebarOpen(false)} />
+        <Sidebar
+          collapsed={collapsed}
+          onClose={() => setMobileOpen(false)}
+          onItemSelect={() => setMobileOpen(false)}
+        />
       </aside>
 
-      {/* Main */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Header */}
-        <header className="shrink-0 z-30 bg-white/80 backdrop-blur-sm border-b border-slate-200">
-          <div className="flex items-center justify-between px-4 lg:px-6 h-14">
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setSidebarOpen(true)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 transition-colors lg:hidden"
-              >
-                <Menu className="w-5 h-5 text-slate-600" />
-              </button>
-              <h1 className="text-sm font-semibold text-slate-900">{pageTitle}</h1>
-            </div>
+      {/* TopBar */}
+      <header
+        style={{ '--sb-w': `${sidebarWidth}px` }}
+        className="fixed top-0 right-0 left-0 lg:left-[var(--sb-w)] h-14 glass border-b border-slate-200 z-30 flex items-center gap-3 px-4 lg:px-5 transition-[left] duration-200"
+      >
+        <button
+          onClick={() => setMobileOpen(true)}
+          className="text-slate-400 hover:text-slate-700 lg:hidden"
+          aria-label="Open sidebar"
+        >
+          <I.menu size={18} />
+        </button>
+        <button
+          onClick={() => setCollapsed((c) => !c)}
+          className="text-slate-400 hover:text-slate-700 hidden lg:inline-flex"
+          aria-label="Toggle sidebar"
+        >
+          <I.menu size={16} />
+        </button>
 
-            <div className="flex items-center gap-2">
-              <button className="relative p-1.5 rounded-lg hover:bg-slate-100 transition-colors">
-                <Bell className="w-4 h-4 text-slate-500" />
-              </button>
+        <button
+          type="button"
+          className="hidden md:flex items-center gap-2 w-full max-w-md h-9 px-3 rounded-lg border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-slate-300 transition-colors text-left"
+          aria-label="Search"
+        >
+          <I.search size={14} className="text-slate-400" />
+          <span className="text-xs text-slate-400 flex-1">Search anything · jump to...</span>
+          <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-500 font-mono">⌘K</kbd>
+        </button>
 
-              <div className="relative" ref={userMenuRef}>
-                <button
-                  onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className="flex items-center gap-2.5 pl-2 py-1 rounded-lg hover:bg-slate-100 transition-colors"
-                >
-                  <div className={`w-8 h-8 rounded-full ${getAvatarColor(user?.name)} flex items-center justify-center`}>
-                    <span className="text-xs font-semibold text-white">{getInitials(user?.name)}</span>
+        <div className="flex-1 md:hidden">
+          <h1 className="text-sm font-semibold text-slate-900 truncate">{pageTitle}</h1>
+        </div>
+
+        <div className="hidden md:block flex-1" />
+
+        <Button size="sm" variant="outline" className="hidden md:inline-flex">
+          <I.plus size={14} /> New
+        </Button>
+
+        <button
+          type="button"
+          className="relative w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-600"
+          aria-label="Notifications"
+        >
+          <I.bell size={16} />
+          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-white" />
+        </button>
+
+        <div className="relative" ref={userMenuRef}>
+          <button
+            onClick={() => setUserMenuOpen((o) => !o)}
+            className="flex items-center gap-2 pl-1.5 pr-3 h-9 rounded-lg hover:bg-slate-100"
+          >
+            <Avatar name={user?.name} size={24} />
+            <span className="hidden sm:inline text-xs font-medium text-slate-700">
+              {user?.name?.split(' ')[0]}
+            </span>
+            <I.chevDown size={12} className="text-slate-400 hidden sm:inline" />
+          </button>
+
+          {userMenuOpen && (
+            <div className="absolute right-0 top-full mt-1 w-64 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden z-50 anim-fade">
+              <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-3">
+                <Avatar name={user?.name} size={36} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-semibold truncate">{user?.name}</p>
+                    {currentWorkspace?.plan && (
+                      <Badge tone={PLAN_TONE[currentWorkspace.plan] || 'blue'} size="xs">
+                        {currentWorkspace.plan === 'trial'
+                          ? 'Trial'
+                          : currentWorkspace.plan.charAt(0).toUpperCase() + currentWorkspace.plan.slice(1)}
+                      </Badge>
+                    )}
                   </div>
-                  <div className="hidden sm:block text-left">
-                    <p className="text-xs font-medium text-slate-900 leading-none">{user?.name}</p>
-                    <p className="text-[10px] text-slate-400 mt-0.5 leading-none">{currentWorkspace?.name}</p>
-                  </div>
-                </button>
+                  <p className="text-xs text-slate-500 truncate">{user?.email}</p>
+                </div>
+              </div>
 
-                {userMenuOpen && (
-                    <div className="absolute right-0 top-full mt-1 w-56 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden z-50">
-                      <div className="flex items-center gap-3 px-3 py-3">
-                        <div className={`w-9 h-9 rounded-full ${getAvatarColor(user?.name)} flex items-center justify-center shrink-0`}>
-                          <span className="text-xs font-semibold text-white">{getInitials(user?.name)}</span>
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <p className="text-sm font-medium text-slate-900 truncate">{user?.name}</p>
-                            {currentWorkspace?.plan && (
-                              <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${
-                                currentWorkspace.plan === 'trial' ? 'bg-amber-100 text-amber-700'
-                                : currentWorkspace.plan === 'enterprise' ? 'bg-purple-100 text-purple-700'
-                                : 'bg-blue-100 text-blue-700'
-                              }`}>
-                                {currentWorkspace.plan === 'trial' ? 'Trial' : currentWorkspace.plan.charAt(0).toUpperCase() + currentWorkspace.plan.slice(1)}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-slate-400 truncate">{user?.email}</p>
-                        </div>
-                      </div>
-                      {memberships.length > 1 && (
-                        <div className="border-t border-slate-100 py-1">
-                          <p className="px-3 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Workspaces</p>
-                          {memberships.map((m) => (
-                            <button
-                              key={m.workspace_id}
-                              onClick={async () => {
-                                if (m.workspace_id === currentWorkspace?.id) return;
-                                try {
-                                  await api(`/workspaces/${m.workspace_id}/switch`, { method: 'POST' });
-                                  await refresh();
-                                  setUserMenuOpen(false);
-                                } catch {}
-                              }}
-                              className="flex items-center gap-2.5 w-full px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 transition-colors"
-                            >
-                              <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                              <span className="truncate flex-1 text-left">{m.workspace_name || m.workspace_id}</span>
-                              {m.workspace_id === currentWorkspace?.id && (
-                                <Check className="w-3.5 h-3.5 text-emerald-500" />
-                              )}
-                            </button>
-                          ))}
-                        </div>
+              {memberships.length > 1 && (
+                <div className="border-t border-slate-100 py-1">
+                  <p className="px-3 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                    Workspaces
+                  </p>
+                  {memberships.map((m) => (
+                    <button
+                      key={m.workspace_id}
+                      onClick={async () => {
+                        if (m.workspace_id === currentWorkspace?.id) return;
+                        try {
+                          await api(`/workspaces/${m.workspace_id}/switch`, { method: 'POST' });
+                          await refresh();
+                          setUserMenuOpen(false);
+                        } catch { /* error surfaced by API client */ }
+                      }}
+                      className="flex items-center gap-2.5 w-full px-3 py-1.5 text-sm hover:bg-slate-50 text-left"
+                    >
+                      <I.building size={14} className="text-slate-400" />
+                      <span className="truncate flex-1 text-slate-700">{m.workspace_name || m.workspace_id}</span>
+                      {m.workspace_id === currentWorkspace?.id && (
+                        <I.check size={14} className="text-emerald-500" />
                       )}
-                      <div className="border-t border-slate-100 py-1">
-                        <button
-                          onClick={() => { setUserMenuOpen(false); navigate('/settings/business'); }}
-                          className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 transition-colors"
-                        >
-                          <Settings className="w-3.5 h-3.5 text-slate-400" /> Settings
-                        </button>
-                        <button
-                          onClick={() => setUserMenuOpen(false)}
-                          className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 transition-colors"
-                        >
-                          <HelpCircle className="w-3.5 h-3.5 text-slate-400" /> Help
-                        </button>
-                      </div>
-                      <div className="border-t border-slate-100 py-1">
-                        <button
-                          onClick={async () => { setUserMenuOpen(false); await logout(); navigate('/login'); }}
-                          className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 transition-colors"
-                        >
-                          <LogOut className="w-3.5 h-3.5 text-slate-400" /> Sign out
-                        </button>
-                      </div>
-                      <div className="border-t border-slate-100 px-3 py-2 flex items-center gap-2">
-                        <a href="#" className="text-[11px] text-slate-400 hover:text-slate-600">Privacy</a>
-                        <span className="text-[11px] text-slate-300">·</span>
-                        <a href="#" className="text-[11px] text-slate-400 hover:text-slate-600">Terms</a>
-                      </div>
-                    </div>
-                )}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="py-1 border-t border-slate-100">
+                <button
+                  onClick={() => { setUserMenuOpen(false); navigate('/settings/business'); }}
+                  className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 text-left"
+                >
+                  <I.settings size={14} className="text-slate-500" /> Settings
+                </button>
+                <button
+                  onClick={() => setUserMenuOpen(false)}
+                  className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 text-left"
+                >
+                  <I.help size={14} className="text-slate-500" /> Help
+                </button>
+              </div>
+
+              <div className="border-t border-slate-100 py-1">
+                <button
+                  onClick={async () => { setUserMenuOpen(false); await logout(); navigate('/login'); }}
+                  className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 text-left"
+                >
+                  <I.logout size={14} className="text-slate-500" /> Sign out
+                </button>
+              </div>
+
+              <div className="border-t border-slate-100 px-3 py-2 flex items-center gap-2">
+                <a href="#" className="text-[11px] text-slate-400 hover:text-slate-600">Privacy</a>
+                <span className="text-[11px] text-slate-300">·</span>
+                <a href="#" className="text-[11px] text-slate-400 hover:text-slate-600">Terms</a>
               </div>
             </div>
-          </div>
-        </header>
+          )}
+        </div>
+      </header>
 
-        <main className="flex-1 overflow-y-auto">
-          <Outlet />
-        </main>
-      </div>
+      <main
+        style={{ '--sb-w': `${sidebarWidth}px`, paddingTop: 56 }}
+        className="lg:pl-[var(--sb-w)] min-h-screen transition-[padding] duration-200"
+      >
+        <Outlet />
+      </main>
     </div>
   );
 }

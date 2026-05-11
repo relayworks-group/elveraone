@@ -1,29 +1,28 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Users, Mail, Shield, Trash2, Plus, Loader2, Clock } from 'lucide-react';
 import { toast } from 'sonner';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { NativeSelect } from '@/components/ui/native-select';
+import { Avatar } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { PageShell } from '@/components/ui/page-shell';
+import { I } from '@/components/ui/icon';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 
 const ROLES = ['viewer', 'member', 'admin', 'owner'];
 
-const ROLE_COLORS = {
-  owner: 'bg-purple-100 text-purple-700',
-  admin: 'bg-blue-100 text-blue-700',
-  member: 'bg-slate-100 text-slate-700',
-  viewer: 'bg-gray-100 text-gray-600',
+const ROLE_TONES = {
+  owner: 'purple',
+  admin: 'blue',
+  member: 'slate',
+  viewer: 'slate',
 };
 
 function RoleBadge({ role }) {
-  return (
-    <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${ROLE_COLORS[role] || ROLE_COLORS.member}`}>
-      {role}
-    </span>
-  );
+  return <Badge tone={ROLE_TONES[role] || 'slate'} size="sm">{role}</Badge>;
 }
 
 export function Members() {
@@ -108,91 +107,83 @@ export function Members() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center p-12">
-        <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
-      </div>
+      <PageShell title="Members" subtitle="Loading…">
+        <Card className="p-12 flex items-center justify-center">
+          <I.refresh size={20} className="text-slate-400 animate-spin" />
+        </Card>
+      </PageShell>
     );
   }
 
   return (
-    <div className="p-6 max-w-3xl mx-auto space-y-6">
-      {/* Members List */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Users className="w-5 h-5 text-slate-600" />
-            <CardTitle className="text-lg">Team Members</CardTitle>
+    <PageShell title="Members" subtitle="Manage who has access to this workspace.">
+      <div className="space-y-5 max-w-3xl">
+        <Card className="p-0 overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-2.5">
+            <I.users size={16} className="text-slate-500" />
+            <p className="text-sm font-semibold text-slate-900">Team members</p>
           </div>
-          <CardDescription>Manage who has access to this workspace.</CardDescription>
-        </CardHeader>
-        <CardContent>
           <div className="divide-y divide-slate-100">
-            {members.map((member) => (
-              <div key={member.id} className="flex items-center justify-between py-3 first:pt-0 last:pb-0">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center shrink-0">
-                    <span className="text-xs font-medium text-slate-600">
-                      {(member.name || member.email || '?').charAt(0).toUpperCase()}
-                    </span>
+            {members.map((member) => {
+              const editable = canManage && member.role !== 'owner' && member.user_id !== user?.id;
+              return (
+                <div key={member.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Avatar name={member.name || member.email} size={32} />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-slate-900 truncate">
+                        {member.name || 'Unnamed'}
+                        {member.user_id === user?.id && <span className="text-[10px] text-slate-400 ml-1">(you)</span>}
+                      </p>
+                      <p className="text-xs text-slate-500 truncate">{member.email}</p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-900 truncate">{member.name || 'Unnamed'}</p>
-                    <p className="text-xs text-slate-500 truncate">{member.email}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {canManage && member.role !== 'owner' && member.user_id !== user?.id ? (
-                    <>
-                      <Select value={member.role} onValueChange={(val) => handleRoleChange(member.id, val)}>
-                        <SelectTrigger className="w-28 h-8 text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {editable ? (
+                      <>
+                        <NativeSelect
+                          value={member.role}
+                          onChange={(e) => handleRoleChange(member.id, e.target.value)}
+                          className="w-28"
+                        >
                           {ROLES.filter((r) => r !== 'owner').map((r) => (
-                            <SelectItem key={r} value={r}>{r}</SelectItem>
+                            <option key={r} value={r}>{r}</option>
                           ))}
-                        </SelectContent>
-                      </Select>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleRemove(member.id, member.name)}
-                        className="text-red-500 hover:text-red-700 hover:bg-red-50 h-8 w-8 p-0"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
-                    </>
-                  ) : (
-                    <RoleBadge role={member.role} />
-                  )}
-                  {member.user_id === user?.id && (
-                    <span className="text-[10px] text-slate-400 ml-1">(you)</span>
-                  )}
+                        </NativeSelect>
+                        <Button
+                          variant="ghost"
+                          size="iconSm"
+                          onClick={() => handleRemove(member.id, member.name)}
+                          className="text-red-500 hover:bg-red-50 hover:text-red-700"
+                          aria-label="Remove member"
+                        >
+                          <I.x size={14} />
+                        </Button>
+                      </>
+                    ) : (
+                      <RoleBadge role={member.role} />
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
             {members.length === 0 && (
-              <p className="text-sm text-slate-500 py-4 text-center">No members found.</p>
+              <p className="text-sm text-slate-500 py-6 text-center">No members found.</p>
             )}
           </div>
-        </CardContent>
-      </Card>
+        </Card>
 
-      {/* Pending Invites */}
-      {invites.length > 0 && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Clock className="w-5 h-5 text-slate-600" />
-              <CardTitle className="text-lg">Pending Invitations</CardTitle>
+        {invites.length > 0 && (
+          <Card className="p-0 overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-2.5">
+              <I.mail size={16} className="text-slate-500" />
+              <p className="text-sm font-semibold text-slate-900">Pending invitations</p>
             </div>
-          </CardHeader>
-          <CardContent>
             <div className="divide-y divide-slate-100">
               {invites.map((invite) => (
-                <div key={invite.id} className="flex items-center justify-between py-3 first:pt-0 last:pb-0">
+                <div key={invite.id} className="flex items-center justify-between px-5 py-3">
                   <div className="flex items-center gap-3">
-                    <Mail className="w-4 h-4 text-slate-400" />
+                    <I.mail size={16} className="text-slate-400" />
                     <div>
                       <p className="text-sm text-slate-700">{invite.email}</p>
                       {invite.expires_at && (
@@ -206,21 +197,15 @@ export function Members() {
                 </div>
               ))}
             </div>
-          </CardContent>
-        </Card>
-      )}
+          </Card>
+        )}
 
-      {/* Invite Form */}
-      {canManage && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Plus className="w-5 h-5 text-slate-600" />
-              <CardTitle className="text-lg">Invite Member</CardTitle>
+        {canManage && (
+          <Card className="p-5">
+            <div className="flex items-center gap-2.5 mb-3">
+              <I.plus size={16} className="text-slate-500" />
+              <p className="text-sm font-semibold text-slate-900">Invite a member</p>
             </div>
-            <CardDescription>Send an invitation to join this workspace.</CardDescription>
-          </CardHeader>
-          <CardContent>
             <form onSubmit={handleInvite} className="flex flex-col sm:flex-row gap-3">
               <div className="flex-1">
                 <Label htmlFor="invite-email" className="sr-only">Email</Label>
@@ -233,24 +218,18 @@ export function Members() {
                   required
                 />
               </div>
-              <Select value={inviteRole} onValueChange={setInviteRole}>
-                <SelectTrigger className="w-full sm:w-32">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ROLES.filter((r) => r !== 'owner').map((r) => (
-                    <SelectItem key={r} value={r}>{r}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button type="submit" disabled={inviting}>
-                {inviting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Mail className="w-4 h-4 mr-2" />}
-                Invite
+              <NativeSelect value={inviteRole} onChange={(e) => setInviteRole(e.target.value)} className="w-full sm:w-32">
+                {ROLES.filter((r) => r !== 'owner').map((r) => (
+                  <option key={r} value={r}>{r}</option>
+                ))}
+              </NativeSelect>
+              <Button type="submit" disabled={inviting} variant="primary">
+                {inviting ? 'Sending…' : <><I.mail size={14} /> Invite</>}
               </Button>
             </form>
-          </CardContent>
-        </Card>
-      )}
-    </div>
+          </Card>
+        )}
+      </div>
+    </PageShell>
   );
 }

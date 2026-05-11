@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Shield, ShieldCheck, ShieldOff, Copy, Loader2, AlertCircle } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import { toast } from 'sonner';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
+import { I } from '@/components/ui/icon';
 import { api } from '@/lib/api';
-import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
 
 export function MfaSettings() {
@@ -77,187 +77,185 @@ export function MfaSettings() {
     toast.success('Recovery codes copied to clipboard');
   };
 
-  // Recovery codes display after setup
   if (step === 'recovery') {
     return (
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center">
-              <ShieldCheck className="w-5 h-5 text-green-600" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-slate-900">Save your recovery codes</h3>
-              <p className="text-sm text-slate-500">Store these codes in a safe place. Each can be used once if you lose access to your authenticator.</p>
-            </div>
+      <Card className="p-6">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600">
+            <I.shieldCheck size={20} />
           </div>
+          <div>
+            <h3 className="text-base font-semibold text-slate-900">Save your recovery codes</h3>
+            <p className="text-sm text-slate-500">Store these somewhere safe — each works once if you lose your authenticator.</p>
+          </div>
+        </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 mb-4">
-            <div className="grid grid-cols-2 gap-2">
-              {recoveryCodes.map((c, i) => (
-                <code key={i} className="text-sm font-mono text-slate-700 bg-white px-2 py-1 rounded border border-slate-100">
-                  {c}
-                </code>
-              ))}
-            </div>
+        <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 mb-4">
+          <div className="grid grid-cols-2 gap-2">
+            {recoveryCodes.map((c, i) => (
+              <code key={i} className="text-sm font-mono text-slate-700 bg-white px-2 py-1 rounded border border-slate-100">
+                {c}
+              </code>
+            ))}
           </div>
+        </div>
 
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={copyRecoveryCodes} className="gap-2">
-              <Copy className="w-4 h-4" /> Copy codes
-            </Button>
-            <Button onClick={() => { setStep('idle'); setCode(''); setSecret(''); setUri(''); setRecoveryCodes([]); }}>
-              Done
-            </Button>
-          </div>
-        </CardContent>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={copyRecoveryCodes}>
+            <I.copy size={14} /> Copy codes
+          </Button>
+          <Button
+            onClick={() => {
+              setStep('idle'); setCode(''); setSecret(''); setUri(''); setRecoveryCodes([]);
+            }}
+          >
+            Done
+          </Button>
+        </div>
       </Card>
     );
   }
 
-  // Setup flow — show QR code and verification input
   if (step === 'setup') {
     return (
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center">
-              <Shield className="w-5 h-5 text-blue-600" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-slate-900">Set up two-factor authentication</h3>
-              <p className="text-sm text-slate-500">Scan the QR code with your authenticator app</p>
-            </div>
+      <Card className="p-6">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600">
+            <I.shieldCheck size={20} />
           </div>
-
-          <div className="flex flex-col items-center mb-6">
-            <div className="bg-white p-4 rounded-lg border border-slate-200 mb-4">
-              <QRCodeSVG value={uri} size={180} />
-            </div>
-            <div className="text-center">
-              <p className="text-xs text-slate-500 mb-1">Or enter this key manually:</p>
-              <code className="text-sm font-mono text-slate-700 bg-slate-50 px-3 py-1.5 rounded border border-slate-200 select-all">
-                {secret}
-              </code>
-            </div>
+          <div>
+            <h3 className="text-base font-semibold text-slate-900">Set up two-factor authentication</h3>
+            <p className="text-sm text-slate-500">Scan the QR code with your authenticator app.</p>
           </div>
+        </div>
 
-          {error && (
-            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-100 flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
-              <p className="text-sm text-red-600 leading-snug">{error}</p>
-            </div>
-          )}
+        <div className="flex flex-col items-center mb-6">
+          <div className="bg-white p-4 rounded-lg border border-slate-200 mb-4">
+            <QRCodeSVG value={uri} size={180} />
+          </div>
+          <div className="text-center">
+            <p className="text-xs text-slate-500 mb-1">Or enter this key manually:</p>
+            <code className="text-sm font-mono text-slate-700 bg-slate-50 px-3 py-1.5 rounded border border-slate-200 select-all">
+              {secret}
+            </code>
+          </div>
+        </div>
 
-          <form onSubmit={handleVerify} className="space-y-4">
-            <div>
-              <Label htmlFor="verify-code" className="text-slate-700">Enter the 6-digit code to verify</Label>
-              <Input
-                id="verify-code"
-                type="text"
-                placeholder="000000"
-                className="mt-1.5 text-center text-lg tracking-widest max-w-[200px]"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                autoFocus
-              />
-            </div>
-            <div className="flex gap-2">
-              <Button type="submit" disabled={loading || !code.trim()}>
-                {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> Verifying...</> : 'Verify & Enable'}
-              </Button>
-              <Button type="button" variant="outline" onClick={() => { setStep('idle'); setError(''); }}>
-                Cancel
-              </Button>
-            </div>
-          </form>
-        </CardContent>
+        {error && (
+          <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-100 flex items-start gap-2.5">
+            <I.alertCircle size={16} className="text-red-500 mt-0.5 shrink-0" />
+            <p className="text-sm text-red-600 leading-snug">{error}</p>
+          </div>
+        )}
+
+        <form onSubmit={handleVerify} className="space-y-4">
+          <div>
+            <Label htmlFor="verify-code">Enter the 6-digit code to verify</Label>
+            <Input
+              id="verify-code"
+              type="text"
+              placeholder="000000"
+              className="mt-1.5 text-center text-lg tracking-widest max-w-[200px]"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              autoFocus
+            />
+          </div>
+          <div className="flex gap-2">
+            <Button type="submit" disabled={loading || !code.trim()}>
+              {loading ? 'Verifying…' : 'Verify & enable'}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => { setStep('idle'); setError(''); }}>
+              Cancel
+            </Button>
+          </div>
+        </form>
       </Card>
     );
   }
 
-  // Disable flow
   if (step === 'disable') {
     return (
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center">
-              <ShieldOff className="w-5 h-5 text-red-600" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-slate-900">Disable two-factor authentication</h3>
-              <p className="text-sm text-slate-500">Enter your password to confirm</p>
-            </div>
+      <Card className="p-6">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center text-red-600">
+            <I.alertTri size={20} />
           </div>
+          <div>
+            <h3 className="text-base font-semibold text-slate-900">Disable two-factor authentication</h3>
+            <p className="text-sm text-slate-500">Enter your password to confirm.</p>
+          </div>
+        </div>
 
-          {error && (
-            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-100 flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
-              <p className="text-sm text-red-600 leading-snug">{error}</p>
-            </div>
-          )}
+        {error && (
+          <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-100 flex items-start gap-2.5">
+            <I.alertCircle size={16} className="text-red-500 mt-0.5 shrink-0" />
+            <p className="text-sm text-red-600 leading-snug">{error}</p>
+          </div>
+        )}
 
-          <form onSubmit={handleDisable} className="space-y-4">
-            <div>
-              <Label htmlFor="disable-password" className="text-slate-700">Password</Label>
+        <form onSubmit={handleDisable} className="space-y-4">
+          <div>
+            <Label htmlFor="disable-password">Password</Label>
+            <div className="mt-1.5">
               <PasswordInput
                 id="disable-password"
                 placeholder="Enter your password"
-                className="mt-1.5"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoFocus
               />
             </div>
-            <div className="flex gap-2">
-              <Button type="submit" variant="destructive" disabled={loading || !password}>
-                {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> Disabling...</> : 'Disable MFA'}
-              </Button>
-              <Button type="button" variant="outline" onClick={() => { setStep('idle'); setError(''); setPassword(''); }}>
-                Cancel
-              </Button>
-            </div>
-          </form>
-        </CardContent>
+          </div>
+          <div className="flex gap-2">
+            <Button type="submit" variant="destructive" disabled={loading || !password}>
+              {loading ? 'Disabling…' : 'Disable MFA'}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => { setStep('idle'); setError(''); setPassword(''); }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
       </Card>
     );
   }
 
-  // Idle state — show status
   return (
-    <Card>
-      <CardContent className="p-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center ${mfaEnabled ? 'bg-green-50' : 'bg-slate-50'}`}>
-              {mfaEnabled
-                ? <ShieldCheck className="w-5 h-5 text-green-600" />
-                : <Shield className="w-5 h-5 text-slate-400" />
-              }
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-slate-900">Two-factor authentication</h3>
-              <p className="text-sm text-slate-500">
-                {mfaEnabled
-                  ? 'Your account is protected with an authenticator app'
-                  : 'Add an extra layer of security to your account'}
-              </p>
-            </div>
+    <Card className="p-6">
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+              mfaEnabled ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-400'
+            }`}
+          >
+            <I.shieldCheck size={20} />
           </div>
-          <div>
-            {mfaEnabled ? (
-              <Button variant="outline" onClick={() => { setStep('disable'); setError(''); }}>
-                Disable
-              </Button>
-            ) : (
-              <Button onClick={handleSetup} disabled={loading}>
-                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Set Up'}
-              </Button>
-            )}
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold text-slate-900">Two-factor authentication</h3>
+            <p className="text-sm text-slate-500">
+              {mfaEnabled
+                ? 'Your account is protected with an authenticator app.'
+                : 'Add an extra layer of security to your account.'}
+            </p>
           </div>
         </div>
-      </CardContent>
+        <div className="shrink-0">
+          {mfaEnabled ? (
+            <Button variant="outline" onClick={() => { setStep('disable'); setError(''); }}>
+              Disable
+            </Button>
+          ) : (
+            <Button variant="primary" onClick={handleSetup} disabled={loading}>
+              {loading ? 'Loading…' : 'Set up'}
+            </Button>
+          )}
+        </div>
+      </div>
     </Card>
   );
 }

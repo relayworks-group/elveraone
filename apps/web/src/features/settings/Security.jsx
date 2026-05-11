@@ -1,13 +1,12 @@
+import { PageShell } from '@/components/ui/page-shell';
 import { MfaSettings } from './MfaSettings';
 
 export function Security() {
   return (
-    <div className="p-6 max-w-3xl">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Security</h1>
-        <p className="text-sm text-slate-500 mt-1">Manage your account security settings</p>
+    <PageShell title="Security" subtitle="Manage your account security settings.">
+      <div className="max-w-3xl">
+        <MfaSettings />
       </div>
-      <MfaSettings />
-    </div>
+    </PageShell>
   );
 }

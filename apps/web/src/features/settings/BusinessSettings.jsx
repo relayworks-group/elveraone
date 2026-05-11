@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
-import { Building2, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { NativeSelect } from '@/components/ui/native-select';
 import { Switch } from '@/components/ui/switch';
+import { PageShell } from '@/components/ui/page-shell';
+import { I } from '@/components/ui/icon';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 
@@ -99,164 +100,136 @@ export function BusinessSettings() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center p-12">
-        <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
-      </div>
+      <PageShell title="Business setup" subtitle="Loading…">
+        <Card className="p-12 flex items-center justify-center">
+          <I.refresh size={20} className="text-slate-400 animate-spin" />
+        </Card>
+      </PageShell>
     );
   }
 
   return (
-    <div className="p-6 max-w-2xl mx-auto">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Building2 className="w-5 h-5 text-slate-600" />
-            <CardTitle className="text-lg">Business Setup</CardTitle>
+    <PageShell
+      title="Business setup"
+      subtitle="Configure your business details and accounting preferences."
+    >
+      <Card className="p-6 max-w-2xl">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+          <div>
+            <Label htmlFor="business_name">Business name</Label>
+            <Input
+              id="business_name"
+              {...register('business_name')}
+              placeholder="My Business Pty Ltd"
+              className="mt-1.5"
+            />
           </div>
-          <CardDescription>Configure your business details and accounting preferences.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-            {/* Business Name */}
-            <div className="space-y-1.5">
-              <Label htmlFor="business_name">Business Name</Label>
-              <Input id="business_name" {...register('business_name')} placeholder="My Business Pty Ltd" />
-            </div>
 
-            {/* ABN */}
-            <div className="space-y-1.5">
-              <Label htmlFor="abn">ABN</Label>
-              <Input
-                id="abn"
-                placeholder="XX XXX XXX XXX"
-                value={watch('abn')}
-                onChange={(e) => setValue('abn', formatAbn(e.target.value))}
-              />
-            </div>
+          <div>
+            <Label htmlFor="abn">ABN</Label>
+            <Input
+              id="abn"
+              placeholder="XX XXX XXX XXX"
+              value={watch('abn')}
+              onChange={(e) => setValue('abn', formatAbn(e.target.value))}
+              className="mt-1.5"
+            />
+          </div>
 
-            {/* Currency */}
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
               <Label>Currency</Label>
               <Controller
                 name="currency"
                 control={control}
                 render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {CURRENCIES.map((c) => (
-                        <SelectItem key={c} value={c}>{c}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <NativeSelect value={field.value} onChange={(e) => field.onChange(e.target.value)} className="mt-1.5">
+                    {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </NativeSelect>
                 )}
               />
             </div>
 
-            {/* Timezone */}
-            <div className="space-y-1.5">
+            <div>
               <Label>Timezone</Label>
               <Controller
                 name="timezone"
                 control={control}
                 render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {TIMEZONES.map((tz) => (
-                        <SelectItem key={tz.value} value={tz.value}>{tz.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <NativeSelect value={field.value} onChange={(e) => field.onChange(e.target.value)} className="mt-1.5">
+                    {TIMEZONES.map((tz) => <option key={tz.value} value={tz.value}>{tz.label}</option>)}
+                  </NativeSelect>
                 )}
               />
             </div>
+          </div>
 
-            {/* Financial Year Start */}
-            <div className="space-y-1.5">
-              <Label>Financial Year Start</Label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <Label>Financial year start</Label>
               <Controller
                 name="financial_year_start"
                 control={control}
                 render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {MONTHS.map((m, i) => (
-                        <SelectItem key={i + 1} value={String(i + 1)}>{m}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <NativeSelect value={field.value} onChange={(e) => field.onChange(e.target.value)} className="mt-1.5">
+                    {MONTHS.map((m, i) => <option key={i + 1} value={String(i + 1)}>{m}</option>)}
+                  </NativeSelect>
                 )}
               />
             </div>
 
-            {/* Accounting Basis */}
-            <div className="space-y-1.5">
-              <Label>Accounting Basis</Label>
+            <div>
+              <Label>Accounting basis</Label>
               <Controller
                 name="accounting_basis"
                 control={control}
                 render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="accrual">Accrual</SelectItem>
-                      <SelectItem value="cash">Cash</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <NativeSelect value={field.value} onChange={(e) => field.onChange(e.target.value)} className="mt-1.5">
+                    <option value="accrual">Accrual</option>
+                    <option value="cash">Cash</option>
+                  </NativeSelect>
                 )}
               />
             </div>
+          </div>
 
-            {/* Toggles */}
-            <div className="space-y-4 pt-2">
-              <Controller
-                name="gst_registered"
-                control={control}
-                render={({ field }) => (
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>GST Registered</Label>
-                      <p className="text-xs text-slate-500 mt-0.5">Enable if your business is registered for GST</p>
-                    </div>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} />
+          <div className="space-y-2 pt-2">
+            <Controller
+              name="gst_registered"
+              control={control}
+              render={({ field }) => (
+                <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                  <div>
+                    <p className="text-sm font-medium text-slate-900">GST registered</p>
+                    <p className="text-xs text-slate-500">Enable if your business is registered for GST.</p>
                   </div>
-                )}
-              />
+                  <Switch checked={field.value} onCheckedChange={field.onChange} />
+                </div>
+              )}
+            />
 
-              <Controller
-                name="has_staff"
-                control={control}
-                render={({ field }) => (
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <Label>Has Staff</Label>
-                      <p className="text-xs text-slate-500 mt-0.5">Enable payroll features for managing employees</p>
-                    </div>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} />
+            <Controller
+              name="has_staff"
+              control={control}
+              render={({ field }) => (
+                <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                  <div>
+                    <p className="text-sm font-medium text-slate-900">Pay staff</p>
+                    <p className="text-xs text-slate-500">Enable payroll features for managing employees.</p>
                   </div>
-                )}
-              />
-            </div>
+                  <Switch checked={field.value} onCheckedChange={field.onChange} />
+                </div>
+              )}
+            />
+          </div>
 
-            <div className="pt-4">
-              <Button type="submit" disabled={saving} className="w-full sm:w-auto">
-                {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                Save Changes
-              </Button>
-            </div>
-          </form>
-        </CardContent>
+          <div className="pt-2">
+            <Button type="submit" disabled={saving} variant="primary">
+              {saving ? 'Saving…' : 'Save changes'}
+            </Button>
+          </div>
+        </form>
       </Card>
-    </div>
+    </PageShell>
   );
 }
