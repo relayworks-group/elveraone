@@ -6,7 +6,6 @@ import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { I } from '@/components/ui/icon';
 
 const PAGE_TITLES = {
@@ -37,8 +36,6 @@ const PAGE_TITLES = {
   '/settings/business': 'Business setup',
   '/settings/security': 'Security',
 };
-
-const PLAN_TONE = { trial: 'amber', enterprise: 'purple' };
 
 export function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
@@ -155,16 +152,7 @@ export function AppLayout() {
               <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-3">
                 <Avatar name={user?.name} size={36} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold truncate">{user?.name}</p>
-                    {currentWorkspace?.plan && (
-                      <Badge tone={PLAN_TONE[currentWorkspace.plan] || 'blue'} size="xs">
-                        {currentWorkspace.plan === 'trial'
-                          ? 'Trial'
-                          : currentWorkspace.plan.charAt(0).toUpperCase() + currentWorkspace.plan.slice(1)}
-                      </Badge>
-                    )}
-                  </div>
+                  <p className="text-sm font-semibold truncate">{user?.name}</p>
                   <p className="text-xs text-slate-500 truncate">{user?.email}</p>
                 </div>
               </div>
@@ -198,33 +186,32 @@ export function AppLayout() {
               )}
 
               <div className="py-1 border-t border-slate-100">
-                <button
-                  onClick={() => { setUserMenuOpen(false); navigate('/settings/business'); }}
-                  className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 text-left"
-                >
-                  <I.settings size={14} className="text-slate-500" /> Settings
-                </button>
-                <button
-                  onClick={() => setUserMenuOpen(false)}
-                  className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 text-left"
-                >
-                  <I.help size={14} className="text-slate-500" /> Help
-                </button>
+                {[
+                  { label: 'My profile', icon: I.users, onClick: () => navigate('/settings/security') },
+                  { label: 'Settings', icon: I.settings, onClick: () => navigate('/settings/business') },
+                  { label: 'Billing', icon: I.card, onClick: () => navigate('/billing') },
+                  { label: 'Help & docs', icon: I.help, onClick: () => {} },
+                  { label: 'Keyboard shortcuts', icon: I.keyboard, onClick: () => {} },
+                ].map(({ label, icon: Ic, onClick }) => (
+                  <button
+                    key={label}
+                    onClick={() => { setUserMenuOpen(false); onClick(); }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-slate-50 text-left"
+                  >
+                    <Ic size={14} className="text-slate-500" />
+                    <span className="text-slate-700">{label}</span>
+                  </button>
+                ))}
               </div>
 
               <div className="border-t border-slate-100 py-1">
                 <button
                   onClick={async () => { setUserMenuOpen(false); await logout(); navigate('/login'); }}
-                  className="flex items-center gap-2.5 w-full px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 text-left"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-slate-50 text-left"
                 >
-                  <I.logout size={14} className="text-slate-500" /> Sign out
+                  <I.logout size={14} className="text-slate-500" />
+                  <span className="text-slate-700">Sign out</span>
                 </button>
-              </div>
-
-              <div className="border-t border-slate-100 px-3 py-2 flex items-center gap-2">
-                <a href="#" className="text-[11px] text-slate-400 hover:text-slate-600">Privacy</a>
-                <span className="text-[11px] text-slate-300">·</span>
-                <a href="#" className="text-[11px] text-slate-400 hover:text-slate-600">Terms</a>
               </div>
             </div>
           )}

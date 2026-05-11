@@ -10,7 +10,7 @@ const NAV_SECTIONS = [
     label: 'Overview',
     items: [
       { label: 'Dashboard', icon: I.dashboard, path: '/' },
-      { label: 'Get started', icon: I.sparkles, path: '/get-started' },
+      { label: 'Get started', icon: I.sparkles, path: '/get-started', badgeKey: 'getStarted' },
     ],
   },
   {
@@ -34,14 +34,14 @@ const NAV_SECTIONS = [
     label: 'Sales',
     items: [
       { label: 'Orders', icon: I.cart, path: '/orders' },
-      { label: 'Invoices', icon: I.file, path: '/invoices' },
+      { label: 'Invoices', icon: I.file, path: '/invoices', badgeKey: 'invoicesUnpaid' },
       { label: 'Point of sale', icon: I.terminal, path: '/pos' },
     ],
   },
   {
     label: 'Accounting',
     items: [
-      { label: 'Bank reconciliation', icon: I.bank, path: '/banking' },
+      { label: 'Bank reconciliation', icon: I.bank, path: '/banking', badgeKey: 'bankingUnreconciled' },
       { label: 'Chart of accounts', icon: I.layers, path: '/accounts' },
       { label: 'Trial balance', icon: I.sheet, path: '/reports/trial-balance' },
       { label: 'Profit & loss', icon: I.pie, path: '/reports/profit-and-loss' },
@@ -70,7 +70,7 @@ const NAV_SECTIONS = [
   },
 ];
 
-function NavItem({ item, collapsed, onSelect }) {
+function NavItem({ item, collapsed, badge, onSelect }) {
   const Icon = item.icon;
   const iconRef = useRef(null);
   const animate = () => iconRef.current?.startAnimation?.();
@@ -94,8 +94,26 @@ function NavItem({ item, collapsed, onSelect }) {
         )
       }
     >
-      <Icon ref={iconRef} size={15} className="shrink-0" />
-      {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+      {({ isActive }) => (
+        <>
+          <Icon ref={iconRef} size={15} className="shrink-0" />
+          {!collapsed && (
+            <>
+              <span className="flex-1 truncate">{item.label}</span>
+              {badge != null && (
+                <span
+                  className={cn(
+                    'text-[10px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums',
+                    isActive ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600',
+                  )}
+                >
+                  {badge}
+                </span>
+              )}
+            </>
+          )}
+        </>
+      )}
     </NavLink>
   );
 }
@@ -105,6 +123,14 @@ export function Sidebar({ collapsed = false, onClose, onItemSelect }) {
 
   // TODO: fetch businessSettings to check is_gst_registered and has_staff
   const businessSettings = { is_gst_registered: true, has_staff: true };
+
+  // TODO: replace with real counts from a /workspaces/nav-counts endpoint.
+  // For now, mirror the design's static badges so the UI is wired end-to-end.
+  const badges = {
+    getStarted: 3,
+    invoicesUnpaid: 4,
+    bankingUnreconciled: 47,
+  };
 
   const planLabel = currentWorkspace?.plan === 'trial'
     ? 'Trial'
@@ -152,7 +178,13 @@ export function Sidebar({ collapsed = false, onClose, onItemSelect }) {
               )}
               <div className="space-y-0.5">
                 {items.map((item) => (
-                  <NavItem key={item.path} item={item} collapsed={collapsed} onSelect={onItemSelect} />
+                  <NavItem
+                    key={item.path}
+                    item={item}
+                    collapsed={collapsed}
+                    badge={item.badgeKey ? badges[item.badgeKey] : undefined}
+                    onSelect={onItemSelect}
+                  />
                 ))}
               </div>
             </div>
