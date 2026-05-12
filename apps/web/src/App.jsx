@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { AuthProvider } from '@/lib/auth';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
@@ -13,9 +13,7 @@ import { VerifyEmail } from '@/features/auth/VerifyEmail';
 import { Onboarding } from '@/features/onboarding/Onboarding';
 import { GetStarted } from '@/features/onboarding/GetStarted';
 import { NotFound } from '@/features/NotFound';
-import { BusinessSettings } from '@/features/settings/BusinessSettings';
-import { Members } from '@/features/settings/Members';
-import { Security } from '@/features/settings/Security';
+import { SettingsPage } from '@/features/settings/SettingsPage';
 
 export function App() {
   return (
@@ -68,10 +66,11 @@ export function App() {
               <Route path="/payroll/staff" element={<Placeholder title="Staff Members" />} />
               <Route path="/payroll/payruns" element={<Placeholder title="Payrun" />} />
               <Route path="/payroll/super" element={<Placeholder title="Superannuation" />} />
-              <Route path="/billing" element={<Placeholder title="Billing" />} />
-              <Route path="/settings/members" element={<Members />} />
-              <Route path="/settings/business" element={<BusinessSettings />} />
-              <Route path="/settings/security" element={<Security />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/billing" element={<Navigate to="/settings?tab=billing" replace />} />
+              <Route path="/settings/business" element={<Navigate to="/settings?tab=general" replace />} />
+              <Route path="/settings/members" element={<Navigate to="/settings?tab=members" replace />} />
+              <Route path="/settings/security" element={<Navigate to="/settings?tab=security" replace />} />
             </Route>
           </Route>
 

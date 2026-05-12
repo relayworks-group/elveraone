@@ -23,3 +23,12 @@ export const ResetPasswordSchema = z.object({
   token: z.string().min(1, 'Reset token is required'),
   password: z.string().min(8, 'Password must be at least 8 characters').max(128),
 });
+
+export const UpdateProfileSchema = z.object({
+  name: z.string().min(1, 'Name is required').max(255).trim(),
+});
+
+export const ChangePasswordSchema = z.object({
+  current_password: z.string().min(1, 'Current password is required'),
+  new_password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+});

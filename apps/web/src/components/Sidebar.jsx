@@ -59,15 +59,6 @@ const NAV_SECTIONS = [
       { label: 'Superannuation', icon: I.piggy, path: '/payroll/super' },
     ],
   },
-  {
-    label: 'Settings',
-    items: [
-      { label: 'Billing', icon: I.card, path: '/billing' },
-      { label: 'Members', icon: I.users, path: '/settings/members' },
-      { label: 'Business setup', icon: I.building, path: '/settings/business' },
-      { label: 'Security', icon: I.shieldCheck, path: '/settings/security' },
-    ],
-  },
 ];
 
 function NavItem({ item, collapsed, badge, onSelect }) {
@@ -192,8 +183,13 @@ export function Sidebar({ collapsed = false, onClose, onItemSelect }) {
         })}
       </nav>
 
-      {!collapsed && currentWorkspace?.plan === 'trial' && (
-        <div className="border-t border-slate-100 p-2.5">
+      <div className="border-t border-slate-100 p-2.5 space-y-2">
+        <NavItem
+          item={{ label: 'Settings', icon: I.settings, path: '/settings' }}
+          collapsed={collapsed}
+          onSelect={onItemSelect}
+        />
+        {!collapsed && currentWorkspace?.plan === 'trial' && (
           <div className="p-3 rounded-lg bg-gradient-to-br from-purple-50 to-blue-50 border border-purple-100">
             <p className="text-[11px] font-semibold text-slate-900">Upgrade your plan</p>
             <p className="text-[10px] text-slate-500 mt-0.5 leading-tight">Keep your data and unlock more.</p>
@@ -201,8 +197,8 @@ export function Sidebar({ collapsed = false, onClose, onItemSelect }) {
               Upgrade plan
             </button>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

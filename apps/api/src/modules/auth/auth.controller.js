@@ -146,4 +146,14 @@ export const authController = {
     const result = await authService.resetPassword(req.body.token, req.body.password);
     res.json({ data: result });
   },
+
+  async updateMe(req, res) {
+    const result = await authService.updateProfile(req.userId, req.body);
+    res.json({ data: result });
+  },
+
+  async changePassword(req, res) {
+    await authService.changePassword(req.userId, req.body.current_password, req.body.new_password);
+    res.json({ message: 'Password updated' });
+  },
 };

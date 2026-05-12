@@ -2,6 +2,24 @@ const API_URL = import.meta.env.VITE_API_URL || '/v1';
 
 let isRefreshing = false;
 let refreshPromise = null;
+let sessionExpiredFired = false;
+
+/**
+ * Paths that participate in the auth flow itself. Hitting 401 on these is
+ * expected (bad credentials, missing token on first /me, etc.) and must NOT
+ * trigger the "session expired" auto-logout — otherwise users get bounced
+ * the moment they land on /login.
+ */
+const AUTH_BYPASS_PATHS = ['/auth/refresh', '/auth/login', '/auth/me', '/auth/register', '/auth/mfa/login', '/auth/forgot-password', '/auth/reset-password', '/auth/verify-email', '/auth/resend-verification'];
+
+function fireSessionExpired() {
+  if (sessionExpiredFired) return;
+  sessionExpiredFired = true;
+  window.dispatchEvent(new CustomEvent('elvera:session-expired'));
+  // Reset the flag after the AuthProvider has had a chance to process it,
+  // so a future re-login can fire again if its session also expires.
+  setTimeout(() => { sessionExpiredFired = false; }, 1000);
+}
 
 /**
  * Attempt to refresh the access token using the refresh token cookie.
@@ -47,12 +65,17 @@ export async function api(path, options = {}) {
 
   let res = await doFetch();
 
-  // If 401 and not already a refresh/login request, try refreshing the token
-  if (res.status === 401 && !path.includes('/auth/refresh') && !path.includes('/auth/login')) {
+  // If 401 and not already an auth-flow request, try refreshing the token
+  const isAuthBypass = AUTH_BYPASS_PATHS.some((p) => path.startsWith(p));
+  if (res.status === 401 && !isAuthBypass) {
     const refreshed = await tryRefresh();
     if (refreshed) {
       // Retry the original request with the new access token cookie
       res = await doFetch();
+    }
+    // Refresh failed (or the retry also returned 401) — session is unrecoverable.
+    if (res.status === 401) {
+      fireSessionExpired();
     }
   }
 

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { validate } from '../../middleware/validate.js';
 import { authRateLimiter } from '../../middleware/rate-limit.js';
-import { RegisterSchema, LoginSchema, VerifyEmailSchema, ForgotPasswordSchema, ResetPasswordSchema } from '@elvera/shared';
+import { RegisterSchema, LoginSchema, VerifyEmailSchema, ForgotPasswordSchema, ResetPasswordSchema, UpdateProfileSchema, ChangePasswordSchema } from '@elvera/shared';
 import { authController } from './auth.controller.js';
 import { z } from 'zod';
 
@@ -12,6 +12,8 @@ authRoutes.use(authRateLimiter);
 
 // Auth handled globally by authorize middleware (permissions.js)
 authRoutes.get('/me', authController.me);
+authRoutes.patch('/me', validate({ body: UpdateProfileSchema }), authController.updateMe);
+authRoutes.post('/change-password', validate({ body: ChangePasswordSchema }), authController.changePassword);
 authRoutes.post('/register', validate({ body: RegisterSchema }), authController.register);
 authRoutes.post('/login', validate({ body: LoginSchema }), authController.login);
 authRoutes.post('/refresh', authController.refresh);

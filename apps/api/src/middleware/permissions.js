@@ -10,6 +10,8 @@
 export const PERMISSIONS = {
   // ─── Auth (no workspace context) ───
   'GET /auth/me':                    { workspace_role: null, platform_role: null },
+  'PATCH /auth/me':                  { workspace_role: null, platform_role: null },
+  'POST /auth/change-password':      { workspace_role: null, platform_role: null },
   'POST /auth/register':             { workspace_role: null, platform_role: null, public: true },
   'POST /auth/login':                { workspace_role: null, platform_role: null, public: true },
   'POST /auth/refresh':              { workspace_role: null, platform_role: null, public: true },

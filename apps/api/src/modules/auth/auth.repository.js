@@ -53,9 +53,17 @@ export const authRepository = {
     );
   },
 
+  async updateProfile(userId, fields) {
+    const allowed = {};
+    if (typeof fields.name === 'string') allowed.name = fields.name;
+    if (Object.keys(allowed).length === 0) return false;
+    const [count] = await User.update(allowed, { where: { id: userId } });
+    return count > 0;
+  },
+
   async findByIdWithMemberships(userId) {
     return User.findByPk(userId, {
-      attributes: ['id', 'email', 'name', 'email_verified_at', 'current_workspace_id', 'created_at'],
+      attributes: ['id', 'email', 'name', 'email_verified_at', 'mfa_enabled', 'current_workspace_id', 'created_at'],
       include: [{
         model: WorkspaceMember,
         as: 'memberships',

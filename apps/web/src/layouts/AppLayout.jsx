@@ -61,7 +61,7 @@ export function AppLayout() {
   const sidebarWidth = collapsed ? 64 : 240;
 
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div className="h-screen overflow-hidden bg-slate-100">
       {/* Mobile overlay */}
       {mobileOpen && (
         <div
@@ -187,9 +187,9 @@ export function AppLayout() {
 
               <div className="py-1 border-t border-slate-100">
                 {[
-                  { label: 'My profile', icon: I.users, onClick: () => navigate('/settings/security') },
-                  { label: 'Settings', icon: I.settings, onClick: () => navigate('/settings/business') },
-                  { label: 'Billing', icon: I.card, onClick: () => navigate('/billing') },
+                  { label: 'My profile', icon: I.users, onClick: () => navigate('/settings?tab=profile') },
+                  { label: 'Settings', icon: I.settings, onClick: () => navigate('/settings') },
+                  { label: 'Billing', icon: I.card, onClick: () => navigate('/settings?tab=billing') },
                   { label: 'Help & docs', icon: I.help, onClick: () => {} },
                   { label: 'Keyboard shortcuts', icon: I.keyboard, onClick: () => {} },
                 ].map(({ label, icon: Ic, onClick }) => (
@@ -220,7 +220,7 @@ export function AppLayout() {
 
       <main
         style={{ '--sb-w': `${sidebarWidth}px`, paddingTop: 56 }}
-        className="lg:pl-[var(--sb-w)] min-h-screen transition-[padding] duration-200"
+        className="lg:pl-[var(--sb-w)] h-screen overflow-y-auto transition-[padding] duration-200"
       >
         <Outlet />
       </main>

@@ -31,13 +31,13 @@ export function GetStarted() {
   // TODO: derive `done` from server state once an onboarding-progress endpoint exists.
   // For now, only "Add business details" is considered done because the workspace was just created.
   const tasks = [
-    { id: 'business', label: 'Review business details', desc: 'ABN, address, logo', done: true, icon: I.building, tone: 'blue', to: '/settings/business' },
+    { id: 'business', label: 'Review business details', desc: 'ABN, address, logo', done: true, icon: I.building, tone: 'blue', to: '/settings' },
     { id: 'accounts', label: 'Review your chart of accounts', desc: '21 accounts created', done: true, icon: I.sheet, tone: 'purple', to: '/accounts' },
     { id: 'bank', label: 'Connect your bank', desc: 'Pull transactions automatically', done: false, icon: I.bank, tone: 'emerald', to: '/banking' },
     { id: 'invoice', label: 'Send your first invoice', desc: 'Create + email in under a minute', done: false, icon: I.file, tone: 'orange', to: '/invoices' },
     { id: 'inventory', label: 'Add your products', desc: 'Import from CSV or add manually', done: false, icon: I.pkg, tone: 'pink', to: '/products' },
     { id: 'storefront', label: 'Launch your storefront', desc: 'Hosted online store', done: false, icon: I.store, tone: 'cyan', to: '/storefront' },
-    { id: 'team', label: 'Invite your team', desc: 'Up to 5 seats on Trial', done: false, icon: I.users, tone: 'amber', to: '/settings/members' },
+    { id: 'team', label: 'Invite your team', desc: 'Up to 5 seats on Trial', done: false, icon: I.users, tone: 'amber', to: '/settings?tab=members' },
   ];
 
   const done = tasks.filter((t) => t.done).length;

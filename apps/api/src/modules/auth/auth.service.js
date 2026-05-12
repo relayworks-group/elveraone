@@ -52,6 +52,7 @@ export const authService = {
         email: user.email,
         name: user.name,
         email_verified_at: user.email_verified_at,
+        mfa_enabled: !!user.mfa_enabled,
         current_workspace_id: currentWorkspaceId,
         created_at: user.created_at,
       },
@@ -358,5 +359,36 @@ export const authService = {
     await sessionManager.destroyAllForUser(payload.sub);
 
     return { message: 'Password has been reset successfully' };
+  },
+
+  /**
+   * Update the user's profile (currently just name).
+   * Returns the refreshed /me payload so the client can hydrate auth state in one call.
+   */
+  async updateProfile(userId, fields) {
+    await authRepository.updateProfile(userId, fields);
+    return this.me(userId);
+  },
+
+  /**
+   * Verify the user's current password and rotate to a new one.
+   * Invalidates all other sessions so a compromised credential can't continue to be used.
+   */
+  async changePassword(userId, currentPassword, newPassword) {
+    const user = await authRepository.findById(userId);
+    if (!user) throw new UnauthorizedError('User not found');
+
+    const valid = await argon2.verify(user.password_hash, currentPassword);
+    if (!valid) throw new ValidationError('Current password is incorrect');
+
+    const password_hash = await argon2.hash(newPassword, { type: argon2.argon2id });
+    await authRepository.updatePasswordHash(userId, password_hash);
+
+    // Invalidate all sessions on credential rotation; client will need to log in again
+    // on other devices. Keeping the current session active is a usability trade we may
+    // revisit by passing the current sessionId through and excluding it here.
+    await sessionManager.destroyAllForUser(userId);
+
+    return { message: 'Password updated' };
   },
 };
