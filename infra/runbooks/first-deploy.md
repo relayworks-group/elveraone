@@ -6,12 +6,12 @@ One-time bootstrap for the single hosting server that serves `elveraone.com`, `a
 
 Point all three records to the host:
 
-| Record                       | Type | Value      |
-|------------------------------|------|------------|
-| `elveraone.com`              | A    | `<HOST_IP>` |
-| `www.elveraone.com`          | A    | `<HOST_IP>` |
-| `app.elveraone.com`          | A    | `<HOST_IP>` |
-| `staging.elveraone.com`      | A    | `<HOST_IP>` |
+| Record                  | Type | Value       |
+| ----------------------- | ---- | ----------- |
+| `elveraone.com`         | A    | `<HOST_IP>` |
+| `www.elveraone.com`     | A    | `<HOST_IP>` |
+| `app.elveraone.com`     | A    | `<HOST_IP>` |
+| `staging.elveraone.com` | A    | `<HOST_IP>` |
 
 Verify before continuing: `dig +short app.elveraone.com` returns `<HOST_IP>`.
 
@@ -167,11 +167,11 @@ Trigger GitHub Actions:
 
 Required GitHub secrets on the repo:
 
-| Secret              | Value                                                      |
-|---------------------|------------------------------------------------------------|
-| `DEPLOY_HOST`       | host IP or DNS                                             |
-| `DEPLOY_USER`       | `elvera`                                                   |
-| `DEPLOY_SSH_KEY`    | private key for an SSH key whose public half is in `~elvera/.ssh/authorized_keys` |
+| Secret           | Value                                                                             |
+| ---------------- | --------------------------------------------------------------------------------- |
+| `DEPLOY_HOST`    | host IP or DNS                                                                    |
+| `DEPLOY_USER`    | `elvera`                                                                          |
+| `DEPLOY_SSH_KEY` | private key for an SSH key whose public half is in `~elvera/.ssh/authorized_keys` |
 
 ## 11. Smoke test
 

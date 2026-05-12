@@ -6,7 +6,12 @@ import { I } from '@/components/ui/icon';
 
 const DEFAULT_COOLDOWN = 10;
 
-export function ResendNotice({ email, onResend, resendLabel = 'resend the link', cooldownSeconds = DEFAULT_COOLDOWN }) {
+export function ResendNotice({
+  email,
+  onResend,
+  resendLabel = 'resend the link',
+  cooldownSeconds = DEFAULT_COOLDOWN,
+}) {
   const [status, setStatus] = useState('cooldown'); // '' | 'sending' | 'cooldown' | 'error'
   const [errorMsg, setErrorMsg] = useState('');
   const [cooldown, setCooldown] = useState(cooldownSeconds);
@@ -30,7 +35,9 @@ export function ResendNotice({ email, onResend, resendLabel = 'resend the link',
 
   useEffect(() => {
     startCooldown();
-    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
   }, [startCooldown]);
 
   const handleResend = async () => {
@@ -52,11 +59,16 @@ export function ResendNotice({ email, onResend, resendLabel = 'resend the link',
       <p className="text-xs text-amber-700 leading-relaxed">
         Didn't get it? Check spam,{' '}
         {status === 'cooldown' ? (
-          <>or <span className="font-medium text-amber-800">resend in {cooldown}s</span>.</>
+          <>
+            or <span className="font-medium text-amber-800">resend in {cooldown}s</span>.
+          </>
         ) : status === 'sending' ? (
-          <>or <span className="font-medium">sending…</span></>
+          <>
+            or <span className="font-medium">sending…</span>
+          </>
         ) : status === 'error' ? (
-          <>or{' '}
+          <>
+            or{' '}
             <button
               type="button"
               onClick={handleResend}
@@ -67,7 +79,8 @@ export function ResendNotice({ email, onResend, resendLabel = 'resend the link',
             . {errorMsg}
           </>
         ) : (
-          <>or{' '}
+          <>
+            or{' '}
             <button
               type="button"
               onClick={handleResend}
@@ -84,7 +97,15 @@ export function ResendNotice({ email, onResend, resendLabel = 'resend the link',
   );
 }
 
-export function CheckInboxCard({ email, headline, subline, onResend, resendLabel, backTo = '/login', backLabel = 'Back to sign in' }) {
+export function CheckInboxCard({
+  email,
+  headline,
+  subline,
+  onResend,
+  resendLabel,
+  backTo = '/login',
+  backLabel = 'Back to sign in',
+}) {
   return (
     <Card className="p-6 shadow-xl border-0 shadow-black/5 text-center">
       <div className="mx-auto w-14 h-14 bg-blue-50 rounded-2xl flex items-center justify-center mb-4 text-blue-500">
@@ -93,9 +114,7 @@ export function CheckInboxCard({ email, headline, subline, onResend, resendLabel
       <h2 className="text-lg font-semibold text-slate-900 mb-2">{headline}</h2>
       <p className="text-sm text-slate-500 leading-relaxed">{subline}</p>
 
-      {onResend && (
-        <ResendNotice email={email} onResend={onResend} resendLabel={resendLabel} />
-      )}
+      {onResend && <ResendNotice email={email} onResend={onResend} resendLabel={resendLabel} />}
 
       <Link to={backTo}>
         <Button variant="outline" className="w-full mt-5">

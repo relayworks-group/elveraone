@@ -120,7 +120,10 @@ function SetupSteps({ secret, uri, onClose, onEnabled }) {
         {SETUP_STEPS.map((_, i) => (
           <div
             key={i}
-            className={cn('flex-1 h-1 rounded-full transition-colors', i <= step ? 'bg-slate-900' : 'bg-slate-200')}
+            className={cn(
+              'flex-1 h-1 rounded-full transition-colors',
+              i <= step ? 'bg-slate-900' : 'bg-slate-200',
+            )}
           />
         ))}
       </div>
@@ -145,7 +148,9 @@ function SetupSteps({ secret, uri, onClose, onEnabled }) {
           </div>
 
           <div className="flex gap-2 mt-5">
-            <Button variant="outline" className="flex-1" onClick={onClose}>Cancel</Button>
+            <Button variant="outline" className="flex-1" onClick={onClose}>
+              Cancel
+            </Button>
             <Button variant="primary" className="flex-1" onClick={() => setStep(1)}>
               Next <I.arrowRight size={14} />
             </Button>
@@ -171,7 +176,14 @@ function SetupSteps({ secret, uri, onClose, onEnabled }) {
           </div>
 
           <div className="flex gap-2 mt-5">
-            <Button variant="outline" className="flex-1" onClick={() => { setStep(0); setError(''); }}>
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={() => {
+                setStep(0);
+                setError('');
+              }}
+            >
               Back
             </Button>
             <Button
@@ -191,14 +203,16 @@ function SetupSteps({ secret, uri, onClose, onEnabled }) {
           <div className="bg-emerald-50 border border-emerald-100 rounded-lg p-3 flex gap-2.5">
             <I.checkCircle size={16} className="text-emerald-600 mt-0.5 shrink-0" />
             <p className="text-xs text-emerald-700 leading-relaxed">
-              Two-factor is now enabled. Save these backup codes somewhere safe — each one works once
-              if you ever lose access to your authenticator.
+              Two-factor is now enabled. Save these backup codes somewhere safe — each one works once if you
+              ever lose access to your authenticator.
             </p>
           </div>
 
           <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 mt-4 grid grid-cols-2 gap-x-6 gap-y-1.5 font-mono text-xs">
             {recoveryCodes.map((c) => (
-              <div key={c} className="text-slate-700 select-all">{c}</div>
+              <div key={c} className="text-slate-700 select-all">
+                {c}
+              </div>
             ))}
           </div>
 
@@ -349,7 +363,9 @@ export function MfaSettings() {
         tone="red"
         footer={
           <>
-            <Button variant="outline" onClick={closeDisable}>Cancel</Button>
+            <Button variant="outline" onClick={closeDisable}>
+              Cancel
+            </Button>
             <Button
               variant="destructive"
               disabled={disableLoading || !disablePassword}

@@ -39,7 +39,10 @@ export function CommandPalette({ open, onClose }) {
 
   // Reset on open
   useEffect(() => {
-    if (open) { setQ(''); setActive(0); }
+    if (open) {
+      setQ('');
+      setActive(0);
+    }
   }, [open]);
 
   const filtered = useMemo(() => {
@@ -70,7 +73,11 @@ export function CommandPalette({ open, onClose }) {
   };
 
   const onKey = (e) => {
-    if (e.key === 'Escape') { e.preventDefault(); onClose?.(); return; }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onClose?.();
+      return;
+    }
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setActive((i) => Math.min(flatList.length - 1, i + 1));
@@ -93,7 +100,9 @@ export function CommandPalette({ open, onClose }) {
   useEffect(() => {
     if (!open) return;
     document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = ''; };
+    return () => {
+      document.body.style.overflow = '';
+    };
   }, [open]);
 
   if (!open) return null;
@@ -118,17 +127,24 @@ export function CommandPalette({ open, onClose }) {
           <input
             autoFocus
             value={q}
-            onChange={(e) => { setQ(e.target.value); setActive(0); }}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setActive(0);
+            }}
             placeholder="Search or jump to…"
             className="flex-1 text-base outline-none placeholder:text-slate-400 bg-transparent"
           />
-          <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-500 font-mono">ESC</kbd>
+          <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-500 font-mono">
+            ESC
+          </kbd>
         </div>
 
         <div ref={listRef} className="max-h-[55vh] overflow-y-auto py-1">
           {groups.map(([group, items]) => (
             <div key={group} className="py-1">
-              <p className="px-4 py-1 text-[10px] uppercase tracking-wider font-semibold text-slate-400">{group}</p>
+              <p className="px-4 py-1 text-[10px] uppercase tracking-wider font-semibold text-slate-400">
+                {group}
+              </p>
               {items.map((item) => {
                 flatIdx += 1;
                 const isActive = flatIdx === active;
@@ -158,9 +174,7 @@ export function CommandPalette({ open, onClose }) {
             </div>
           ))}
           {flatList.length === 0 && (
-            <div className="px-4 py-8 text-center text-sm text-slate-400">
-              No results for "{q}"
-            </div>
+            <div className="px-4 py-8 text-center text-sm text-slate-400">No results for "{q}"</div>
           )}
         </div>
 

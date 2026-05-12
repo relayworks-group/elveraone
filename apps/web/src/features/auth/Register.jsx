@@ -35,7 +35,12 @@ function PasswordStrength({ password = '' }) {
 export function Register() {
   const navigate = useNavigate();
   const [error, setError] = useState('');
-  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm({
+  const {
+    register,
+    handleSubmit,
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm({
     resolver: zodResolver(RegisterSchema),
   });
   const password = watch('password', '');
@@ -112,19 +117,33 @@ export function Register() {
         </div>
 
         <Button type="submit" disabled={isSubmitting} className="w-full mt-2">
-          {isSubmitting ? 'Creating account…' : <>Get started <I.arrowRight size={14} /></>}
+          {isSubmitting ? (
+            'Creating account…'
+          ) : (
+            <>
+              Get started <I.arrowRight size={14} />
+            </>
+          )}
         </Button>
 
         <p className="text-center text-[11px] text-slate-400 leading-relaxed">
           By creating an account, you agree to our{' '}
-          <a href="#" className="underline hover:text-slate-600">Terms</a> and{' '}
-          <a href="#" className="underline hover:text-slate-600">Privacy Policy</a>.
+          <a href="#" className="underline hover:text-slate-600">
+            Terms
+          </a>{' '}
+          and{' '}
+          <a href="#" className="underline hover:text-slate-600">
+            Privacy Policy
+          </a>
+          .
         </p>
       </form>
 
       <p className="text-center text-sm text-slate-500 mt-6 pt-5 border-t border-slate-100">
         Already have an account?{' '}
-        <Link to="/login" className="text-slate-900 font-medium hover:underline">Sign in</Link>
+        <Link to="/login" className="text-slate-900 font-medium hover:underline">
+          Sign in
+        </Link>
       </p>
     </Card>
   );

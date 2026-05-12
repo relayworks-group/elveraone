@@ -1,11 +1,11 @@
-import * as React from "react";
-import { cn } from "@/lib/cn";
+import * as React from 'react';
+import { cn } from '@/lib/cn';
 
-const Placeholder = React.forwardRef(({ label = "image", className, style, ...props }, ref) => (
+const Placeholder = React.forwardRef(({ label = 'image', className, style, ...props }, ref) => (
   <div
     ref={ref}
     className={cn(
-      "stripe-bg rounded-lg border border-slate-200 flex items-center justify-center text-[10px] uppercase tracking-wider text-slate-400 font-mono",
+      'stripe-bg rounded-lg border border-slate-200 flex items-center justify-center text-[10px] uppercase tracking-wider text-slate-400 font-mono',
       className,
     )}
     style={style}
@@ -14,6 +14,6 @@ const Placeholder = React.forwardRef(({ label = "image", className, style, ...pr
     {label}
   </div>
 ));
-Placeholder.displayName = "Placeholder";
+Placeholder.displayName = 'Placeholder';
 
 export { Placeholder };

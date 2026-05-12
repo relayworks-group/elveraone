@@ -9,122 +9,122 @@
  */
 export const PERMISSIONS = {
   // ─── Auth (no workspace context) ───
-  'GET /auth/me':                    { workspace_role: null, platform_role: null },
-  'PATCH /auth/me':                  { workspace_role: null, platform_role: null },
-  'POST /auth/change-password':      { workspace_role: null, platform_role: null },
-  'GET /auth/sessions':              { workspace_role: null, platform_role: null },
-  'DELETE /auth/sessions/:sessionId':{ workspace_role: null, platform_role: null },
+  'GET /auth/me': { workspace_role: null, platform_role: null },
+  'PATCH /auth/me': { workspace_role: null, platform_role: null },
+  'POST /auth/change-password': { workspace_role: null, platform_role: null },
+  'GET /auth/sessions': { workspace_role: null, platform_role: null },
+  'DELETE /auth/sessions/:sessionId': { workspace_role: null, platform_role: null },
   'GET /auth/notification-preferences': { workspace_role: null, platform_role: null },
   'PUT /auth/notification-preferences': { workspace_role: null, platform_role: null },
-  'POST /auth/register':             { workspace_role: null, platform_role: null, public: true },
-  'POST /auth/login':                { workspace_role: null, platform_role: null, public: true },
-  'POST /auth/refresh':              { workspace_role: null, platform_role: null, public: true },
-  'POST /auth/logout':               { workspace_role: null, platform_role: null },
-  'GET /auth/verify-email':          { workspace_role: null, platform_role: null, public: true },
-  'POST /auth/resend-verification':  { workspace_role: null, platform_role: null, public: true },
-  'POST /auth/forgot-password':      { workspace_role: null, platform_role: null, public: true },
-  'POST /auth/reset-password':       { workspace_role: null, platform_role: null, public: true },
-  'POST /auth/mfa/login':            { workspace_role: null, platform_role: null, public: true },
-  'POST /auth/mfa/setup':            { workspace_role: null, platform_role: null },
-  'POST /auth/mfa/verify':           { workspace_role: null, platform_role: null },
-  'POST /auth/mfa/disable':          { workspace_role: null, platform_role: null },
+  'POST /auth/register': { workspace_role: null, platform_role: null, public: true },
+  'POST /auth/login': { workspace_role: null, platform_role: null, public: true },
+  'POST /auth/refresh': { workspace_role: null, platform_role: null, public: true },
+  'POST /auth/logout': { workspace_role: null, platform_role: null },
+  'GET /auth/verify-email': { workspace_role: null, platform_role: null, public: true },
+  'POST /auth/resend-verification': { workspace_role: null, platform_role: null, public: true },
+  'POST /auth/forgot-password': { workspace_role: null, platform_role: null, public: true },
+  'POST /auth/reset-password': { workspace_role: null, platform_role: null, public: true },
+  'POST /auth/mfa/login': { workspace_role: null, platform_role: null, public: true },
+  'POST /auth/mfa/setup': { workspace_role: null, platform_role: null },
+  'POST /auth/mfa/verify': { workspace_role: null, platform_role: null },
+  'POST /auth/mfa/disable': { workspace_role: null, platform_role: null },
 
   // ─── Workspaces (user-scoped, no workspace context) ───
-  'POST /workspaces':                { workspace_role: null, platform_role: null },
-  'GET /workspaces':                 { workspace_role: null, platform_role: null },
-  'POST /workspaces/:id/switch':     { workspace_role: null, platform_role: null },
+  'POST /workspaces': { workspace_role: null, platform_role: null },
+  'GET /workspaces': { workspace_role: null, platform_role: null },
+  'POST /workspaces/:id/switch': { workspace_role: null, platform_role: null },
   'POST /workspaces/invites/accept': { workspace_role: null, platform_role: null },
 
   // ─── Workspace members (workspace context required) ───
-  'GET /workspaces/members':                  { workspace_role: 'viewer' },
-  'POST /workspaces/members/invite':          { workspace_role: 'admin' },
+  'GET /workspaces/members': { workspace_role: 'viewer' },
+  'POST /workspaces/members/invite': { workspace_role: 'admin' },
   'PATCH /workspaces/members/:memberId/role': { workspace_role: 'admin' },
-  'DELETE /workspaces/members/:memberId':     { workspace_role: 'admin' },
-  'GET /workspaces/invites':                  { workspace_role: 'admin' },
+  'DELETE /workspaces/members/:memberId': { workspace_role: 'admin' },
+  'GET /workspaces/invites': { workspace_role: 'admin' },
 
   // ─── Business settings ───
-  'GET /workspaces/business-settings':   { workspace_role: 'viewer' },
+  'GET /workspaces/business-settings': { workspace_role: 'viewer' },
   'PATCH /workspaces/business-settings': { workspace_role: 'owner' },
 
   // ─── Products ───
-  'GET /products':          { workspace_role: 'viewer' },
-  'POST /products':         { workspace_role: 'member' },
-  'GET /products/:id':      { workspace_role: 'viewer' },
-  'PATCH /products/:id':    { workspace_role: 'member' },
-  'DELETE /products/:id':   { workspace_role: 'admin' },
+  'GET /products': { workspace_role: 'viewer' },
+  'POST /products': { workspace_role: 'member' },
+  'GET /products/:id': { workspace_role: 'viewer' },
+  'PATCH /products/:id': { workspace_role: 'member' },
+  'DELETE /products/:id': { workspace_role: 'admin' },
 
   // ─── Orders ───
-  'GET /orders':            { workspace_role: 'viewer' },
-  'POST /orders':           { workspace_role: 'member' },
-  'GET /orders/:id':        { workspace_role: 'viewer' },
-  'PATCH /orders/:id':      { workspace_role: 'member' },
+  'GET /orders': { workspace_role: 'viewer' },
+  'POST /orders': { workspace_role: 'member' },
+  'GET /orders/:id': { workspace_role: 'viewer' },
+  'PATCH /orders/:id': { workspace_role: 'member' },
 
   // ─── Invoices ───
-  'GET /invoices':          { workspace_role: 'viewer' },
-  'POST /invoices':         { workspace_role: 'member' },
-  'GET /invoices/:id':      { workspace_role: 'viewer' },
-  'PATCH /invoices/:id':    { workspace_role: 'member' },
-  'DELETE /invoices/:id':   { workspace_role: 'admin' },
+  'GET /invoices': { workspace_role: 'viewer' },
+  'POST /invoices': { workspace_role: 'member' },
+  'GET /invoices/:id': { workspace_role: 'viewer' },
+  'PATCH /invoices/:id': { workspace_role: 'member' },
+  'DELETE /invoices/:id': { workspace_role: 'admin' },
 
   // ─── Accounts (Chart of Accounts) ───
-  'GET /accounts':          { workspace_role: 'viewer' },
-  'POST /accounts':         { workspace_role: 'admin' },
-  'PATCH /accounts/:id':    { workspace_role: 'admin' },
+  'GET /accounts': { workspace_role: 'viewer' },
+  'POST /accounts': { workspace_role: 'admin' },
+  'PATCH /accounts/:id': { workspace_role: 'admin' },
 
   // ─── Journals ───
-  'GET /journals':          { workspace_role: 'viewer' },
-  'POST /journals':         { workspace_role: 'member' },
+  'GET /journals': { workspace_role: 'viewer' },
+  'POST /journals': { workspace_role: 'member' },
 
   // ─── Banking ───
-  'GET /banking':                   { workspace_role: 'viewer' },
-  'POST /banking/basiq/connect':    { workspace_role: 'admin' },
-  'POST /banking/plaid/connect':    { workspace_role: 'admin' },
-  'POST /reconciliation/match':     { workspace_role: 'member' },
+  'GET /banking': { workspace_role: 'viewer' },
+  'POST /banking/basiq/connect': { workspace_role: 'admin' },
+  'POST /banking/plaid/connect': { workspace_role: 'admin' },
+  'POST /reconciliation/match': { workspace_role: 'member' },
 
   // ─── CRM ───
-  'GET /customers':         { workspace_role: 'viewer' },
-  'POST /customers':        { workspace_role: 'member' },
-  'PATCH /customers/:id':   { workspace_role: 'member' },
-  'DELETE /customers/:id':  { workspace_role: 'admin' },
+  'GET /customers': { workspace_role: 'viewer' },
+  'POST /customers': { workspace_role: 'member' },
+  'PATCH /customers/:id': { workspace_role: 'member' },
+  'DELETE /customers/:id': { workspace_role: 'admin' },
 
   // ─── Campaigns ───
-  'GET /campaigns':         { workspace_role: 'viewer' },
-  'POST /campaigns':        { workspace_role: 'member' },
-  'PATCH /campaigns/:id':   { workspace_role: 'member' },
+  'GET /campaigns': { workspace_role: 'viewer' },
+  'POST /campaigns': { workspace_role: 'member' },
+  'PATCH /campaigns/:id': { workspace_role: 'member' },
 
   // ─── POS ───
-  'POST /pos/sales':        { workspace_role: 'member' },
+  'POST /pos/sales': { workspace_role: 'member' },
 
   // ─── Expenses ───
-  'GET /expenses':          { workspace_role: 'viewer' },
-  'POST /expenses':         { workspace_role: 'member' },
+  'GET /expenses': { workspace_role: 'viewer' },
+  'POST /expenses': { workspace_role: 'member' },
 
   // ─── Purchase Orders ───
-  'GET /purchase-orders':       { workspace_role: 'viewer' },
-  'POST /purchase-orders':      { workspace_role: 'member' },
+  'GET /purchase-orders': { workspace_role: 'viewer' },
+  'POST /purchase-orders': { workspace_role: 'member' },
 
   // ─── Payroll ───
-  'GET /payroll/staff':         { workspace_role: 'admin' },
-  'POST /payroll/staff':        { workspace_role: 'admin' },
-  'GET /payroll/payruns':       { workspace_role: 'admin' },
-  'POST /payroll/payruns':      { workspace_role: 'admin' },
+  'GET /payroll/staff': { workspace_role: 'admin' },
+  'POST /payroll/staff': { workspace_role: 'admin' },
+  'GET /payroll/payruns': { workspace_role: 'admin' },
+  'POST /payroll/payruns': { workspace_role: 'admin' },
 
   // ─── Billing ───
-  'GET /billing':               { workspace_role: 'owner' },
-  'POST /billing/subscribe':    { workspace_role: 'owner' },
+  'GET /billing': { workspace_role: 'owner' },
+  'POST /billing/subscribe': { workspace_role: 'owner' },
 
   // ─── AI ───
-  'POST /ai/storefront-edit':   { workspace_role: 'member' },
-  'POST /ai/product-copy':      { workspace_role: 'member' },
+  'POST /ai/storefront-edit': { workspace_role: 'member' },
+  'POST /ai/product-copy': { workspace_role: 'member' },
 
   // ─── Reports ───
-  'GET /reports/trial-balance':  { workspace_role: 'viewer' },
-  'GET /reports/profit-and-loss':{ workspace_role: 'viewer' },
-  'GET /reports/balance-sheet':  { workspace_role: 'viewer' },
-  'GET /reports/cash-flow':      { workspace_role: 'viewer' },
-  'GET /reports/bas':            { workspace_role: 'admin' },
+  'GET /reports/trial-balance': { workspace_role: 'viewer' },
+  'GET /reports/profit-and-loss': { workspace_role: 'viewer' },
+  'GET /reports/balance-sheet': { workspace_role: 'viewer' },
+  'GET /reports/cash-flow': { workspace_role: 'viewer' },
+  'GET /reports/bas': { workspace_role: 'admin' },
 
   // ─── Platform admin ───
-  'GET /admin/users':            { workspace_role: null, platform_role: 'platform_admin' },
-  'GET /admin/workspaces':       { workspace_role: null, platform_role: 'platform_admin' },
+  'GET /admin/users': { workspace_role: null, platform_role: 'platform_admin' },
+  'GET /admin/workspaces': { workspace_role: null, platform_role: 'platform_admin' },
 };

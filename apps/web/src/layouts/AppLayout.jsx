@@ -129,7 +129,9 @@ export function AppLayout() {
         >
           <I.search size={14} className="text-slate-400" />
           <span className="text-xs text-slate-400 flex-1">Search anything · jump to...</span>
-          <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-500 font-mono">⌘K</kbd>
+          <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-500 font-mono">
+            ⌘K
+          </kbd>
         </button>
 
         <div className="flex-1 md:hidden">
@@ -184,7 +186,10 @@ export function AppLayout() {
                 ].map(({ label, icon: Ic, onClick }) => (
                   <button
                     key={label}
-                    onClick={() => { setUserMenuOpen(false); onClick(); }}
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      onClick();
+                    }}
                     className="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-slate-50 text-left"
                   >
                     <Ic size={14} className="text-slate-500" />
@@ -195,7 +200,11 @@ export function AppLayout() {
 
               <div className="border-t border-slate-100 py-1">
                 <button
-                  onClick={async () => { setUserMenuOpen(false); await logout(); navigate('/login'); }}
+                  onClick={async () => {
+                    setUserMenuOpen(false);
+                    await logout();
+                    navigate('/login');
+                  }}
                   className="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-slate-50 text-left"
                 >
                   <I.logout size={14} className="text-slate-500" />

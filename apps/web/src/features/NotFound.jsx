@@ -15,10 +15,14 @@ export function NotFound() {
         </p>
         <div className="flex flex-col gap-2 mt-6">
           <Link to="/">
-            <Button className="w-full"><I.arrowLeft size={14} /> Go to dashboard</Button>
+            <Button className="w-full">
+              <I.arrowLeft size={14} /> Go to dashboard
+            </Button>
           </Link>
           <Link to="/login">
-            <Button variant="outline" className="w-full">Sign in</Button>
+            <Button variant="outline" className="w-full">
+              Sign in
+            </Button>
           </Link>
         </div>
       </div>

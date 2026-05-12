@@ -15,11 +15,19 @@ import { SettingsCard } from './SettingsCard';
 
 function PasswordCard() {
   const [open, setOpen] = useState(false);
-  const { register, handleSubmit, formState: { errors, isSubmitting }, reset } = useForm({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+    reset,
+  } = useForm({
     resolver: zodResolver(ChangePasswordSchema),
   });
 
-  const close = () => { setOpen(false); reset(); };
+  const close = () => {
+    setOpen(false);
+    reset();
+  };
 
   const onSubmit = async (data) => {
     try {
@@ -50,12 +58,10 @@ function PasswordCard() {
         tone="blue"
         footer={
           <>
-            <Button variant="outline" onClick={close}>Cancel</Button>
-            <Button
-              variant="primary"
-              disabled={isSubmitting}
-              onClick={handleSubmit(onSubmit)}
-            >
+            <Button variant="outline" onClick={close}>
+              Cancel
+            </Button>
+            <Button variant="primary" disabled={isSubmitting} onClick={handleSubmit(onSubmit)}>
               {isSubmitting ? 'Updating…' : 'Update password'}
             </Button>
           </>
@@ -99,17 +105,26 @@ function PasswordCard() {
 /** Short label like "Chrome on macOS" extracted from a UA string. */
 function deviceFromUA(ua) {
   if (!ua) return 'Unknown device';
-  const os = /Mac OS X/.test(ua) ? 'macOS'
-    : /Windows/.test(ua) ? 'Windows'
-    : /Android/.test(ua) ? 'Android'
-    : /iPhone|iPad/.test(ua) ? 'iOS'
-    : /Linux/.test(ua) ? 'Linux'
-    : 'Unknown OS';
-  const browser = /Edg\//.test(ua) ? 'Edge'
-    : /Chrome\//.test(ua) ? 'Chrome'
-    : /Firefox\//.test(ua) ? 'Firefox'
-    : /Safari\//.test(ua) ? 'Safari'
-    : 'Browser';
+  const os = /Mac OS X/.test(ua)
+    ? 'macOS'
+    : /Windows/.test(ua)
+      ? 'Windows'
+      : /Android/.test(ua)
+        ? 'Android'
+        : /iPhone|iPad/.test(ua)
+          ? 'iOS'
+          : /Linux/.test(ua)
+            ? 'Linux'
+            : 'Unknown OS';
+  const browser = /Edg\//.test(ua)
+    ? 'Edge'
+    : /Chrome\//.test(ua)
+      ? 'Chrome'
+      : /Firefox\//.test(ua)
+        ? 'Firefox'
+        : /Safari\//.test(ua)
+          ? 'Safari'
+          : 'Browser';
   return `${browser} · ${os}`;
 }
 
@@ -183,12 +198,10 @@ function ActiveSessionsCard() {
         tone="red"
         footer={
           <>
-            <Button variant="outline" onClick={closeConfirm}>Cancel</Button>
-            <Button
-              variant="destructive"
-              disabled={revoke.isPending}
-              onClick={confirmRevoke}
-            >
+            <Button variant="outline" onClick={closeConfirm}>
+              Cancel
+            </Button>
+            <Button variant="destructive" disabled={revoke.isPending} onClick={confirmRevoke}>
               {revoke.isPending ? 'Revoking…' : 'Revoke session'}
             </Button>
           </>

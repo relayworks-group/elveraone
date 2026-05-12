@@ -16,13 +16,7 @@ import { redis } from '../src/lib/redis.js';
  */
 export async function resetDb() {
   // FK-aware truncation order: children first.
-  const tables = [
-    'workspace_invites',
-    'workspace_members',
-    'business_settings',
-    'workspaces',
-    'users',
-  ];
+  const tables = ['workspace_invites', 'workspace_members', 'business_settings', 'workspaces', 'users'];
   for (const t of tables) {
     await sequelize.query(`DELETE FROM ${t}`);
   }
@@ -54,16 +48,12 @@ export async function createUser({ email, password = 'P@ssw0rd-test', name } = {
     .expect(201);
 
   // Mark the user as verified directly so login works without an email round-trip.
-  await sequelize.query(
-    'UPDATE users SET email_verified_at = NOW() WHERE email = ?',
-    { replacements: [finalEmail] },
-  );
+  await sequelize.query('UPDATE users SET email_verified_at = NOW() WHERE email = ?', {
+    replacements: [finalEmail],
+  });
 
   const agent = request.agent(app);
-  const loginRes = await agent
-    .post('/v1/auth/login')
-    .send({ email: finalEmail, password })
-    .expect(200);
+  const loginRes = await agent.post('/v1/auth/login').send({ email: finalEmail, password }).expect(200);
 
   return {
     agent,

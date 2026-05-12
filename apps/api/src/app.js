@@ -20,10 +20,12 @@ const app = express();
 app.use(helmet());
 
 // 2. CORS
-app.use(cors({
-  origin: config.corsAllowlist,
-  credentials: true,
-}));
+app.use(
+  cors({
+    origin: config.corsAllowlist,
+    credentials: true,
+  }),
+);
 
 // 3. Cookie parser
 app.use(cookieParser(config.cookieSecret));
@@ -36,10 +38,12 @@ app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false }));
 
 // 6. Request logging
-app.use(pinoHttp({
-  logger,
-  redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
-}));
+app.use(
+  pinoHttp({
+    logger,
+    redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
+  }),
+);
 
 // 7. Global rate limiter
 app.use(globalRateLimiter);
@@ -49,10 +53,7 @@ app.get('/health', async (_req, res) => {
   const started = Date.now();
   const checks = { db: 'unknown', redis: 'unknown' };
 
-  const [dbResult, redisResult] = await Promise.allSettled([
-    sequelize.query('SELECT 1'),
-    redis.ping(),
-  ]);
+  const [dbResult, redisResult] = await Promise.allSettled([sequelize.query('SELECT 1'), redis.ping()]);
   checks.db = dbResult.status === 'fulfilled' ? 'ok' : 'down';
   checks.redis = redisResult.status === 'fulfilled' && redisResult.value === 'PONG' ? 'ok' : 'down';
 

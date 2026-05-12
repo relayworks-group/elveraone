@@ -4,7 +4,6 @@ Integrated small,medium-business platform combining eCommerce, sales and invoici
 
 ## Tech Stack
 
-
 | Layer                     | Technology                                                                   |
 | ------------------------- | ---------------------------------------------------------------------------- |
 | API                       | Node.js LTS, JavaScript (ES2022 modules), Express 4.x                        |
@@ -19,7 +18,6 @@ Integrated small,medium-business platform combining eCommerce, sales and invoici
 | SMS                       | Twilio (AU sender id)                                                        |
 | Object Storage            | S3-compatible (AWS S3 / Cloudflare R2 / Wasabi)                              |
 | Observability             | pino, Sentry, OpenTelemetry                                                  |
-
 
 ## Repository Layout
 
@@ -157,7 +155,6 @@ The API runs at `http://localhost:3000` and the web app at `http://localhost:517
 
 ### Local development
 
-
 | Command           | Description                                  |
 | ----------------- | -------------------------------------------- |
 | `npm run dev`     | Start API (with --watch) and Web dev servers |
@@ -166,9 +163,7 @@ The API runs at `http://localhost:3000` and the web app at `http://localhost:517
 | `npm test`        | Run lint + unit + integration tests          |
 | `npm run lint`    | Run ESLint across all workspaces             |
 
-
 ### Staging
-
 
 | Command                   | Description                         |
 | ------------------------- | ----------------------------------- |
@@ -176,9 +171,7 @@ The API runs at `http://localhost:3000` and the web app at `http://localhost:517
 | `npm run start:staging`   | Start API against staging DB/Redis  |
 | `npm run migrate:staging` | Run migrations against staging DB   |
 
-
 ### Production
-
 
 | Command                | Description                            |
 | ---------------------- | -------------------------------------- |
@@ -186,16 +179,13 @@ The API runs at `http://localhost:3000` and the web app at `http://localhost:517
 | `npm run start:prod`   | Start API against production DB/Redis  |
 | `npm run migrate:prod` | Run migrations against production DB   |
 
-
 ## Environments
-
 
 | Environment    | Branch           | Database                  | Redis                     | Stripe    | Deploy                                    |
 | -------------- | ---------------- | ------------------------- | ------------------------- | --------- | ----------------------------------------- |
 | **Local**      | feature branches | Local MySQL 8 (Docker)    | Local Redis 7 (Docker)    | Test keys | Manual (`npm run dev`)                    |
 | **Staging**    | `develop`        | Staging MySQL instance    | Staging Redis instance    | Test keys | Auto on merge to `develop`                |
 | **Production** | `main`           | Production MySQL instance | Production Redis instance | Live keys | Manual promotion from `main` (tag-driven) |
-
 
 Each environment is fully isolated — separate database, separate Redis, separate Stripe keys, separate S3 bucket, separate Basiq/Plaid credentials, separate email/SMS provider keys.
 
@@ -236,7 +226,6 @@ Copy `.env.example` to `.env` in each app and fill in local values. **Never comm
 
 Key variables that differ per environment:
 
-
 | Variable                | Local                   | Staging                         | Production                   |
 | ----------------------- | ----------------------- | ------------------------------- | ---------------------------- |
 | `NODE_ENV`              | `development`           | `staging`                       | `production`                 |
@@ -249,7 +238,6 @@ Key variables that differ per environment:
 | `S3_BUCKET`             | `elvera-dev`            | `elvera-staging`                | `elvera-prod`                |
 | `EMAIL_API_KEY`         | Mailhog (no key)        | sandbox/test key                | production key               |
 | `CORS_ALLOWLIST`        | `http://localhost:5173` | `https://staging.elveraone.com` | `https://app.elveraone.com/` |
-
 
 ## Git Workflow
 
@@ -269,8 +257,8 @@ This project uses [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH
 
 All version bumps sync across root, `@elvera/api`, `@elvera/web`, and `@elvera/shared`.
 
-| Command | Description |
-|---|---|
+| Command                 | Description                                 |
+| ----------------------- | ------------------------------------------- |
 | `npm run version:patch` | Bump patch (0.1.0 → 0.1.1), commit, and tag |
 | `npm run version:minor` | Bump minor (0.1.0 → 0.2.0), commit, and tag |
 | `npm run version:major` | Bump major (0.1.0 → 1.0.0), commit, and tag |

@@ -14,7 +14,7 @@ export function BillingTab() {
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
             <div className="flex items-center gap-2">
-              <p className="text-lg font-bold">{isTrial ? 'Business' : (currentWorkspace?.plan || '—')}</p>
+              <p className="text-lg font-bold">{isTrial ? 'Business' : currentWorkspace?.plan || '—'}</p>
               {isTrial && <Badge tone="amber">Trial · 23 days left</Badge>}
             </div>
             <p className="text-sm text-slate-500 mt-0.5">
@@ -22,8 +22,12 @@ export function BillingTab() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Button size="sm" variant="outline">Change plan</Button>
-            <Button size="sm" variant="primary">Upgrade to annual (save 20%)</Button>
+            <Button size="sm" variant="outline">
+              Change plan
+            </Button>
+            <Button size="sm" variant="primary">
+              Upgrade to annual (save 20%)
+            </Button>
           </div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-100">
@@ -43,7 +47,11 @@ export function BillingTab() {
 
       <SettingsCard
         title="Payment method"
-        action={<Button size="sm" variant="ghost">Update</Button>}
+        action={
+          <Button size="sm" variant="ghost">
+            Update
+          </Button>
+        }
       >
         <div className="flex items-center gap-3 p-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/50">
           <div className="w-10 h-7 rounded bg-slate-200 flex items-center justify-center text-slate-500 text-[9px] font-bold">
@@ -51,7 +59,9 @@ export function BillingTab() {
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-slate-700">No payment method on file</p>
-            <p className="text-xs text-slate-500">Add one before your trial ends to keep your workspace active.</p>
+            <p className="text-xs text-slate-500">
+              Add one before your trial ends to keep your workspace active.
+            </p>
           </div>
         </div>
       </SettingsCard>
@@ -62,7 +72,9 @@ export function BillingTab() {
             <I.file size={20} />
           </div>
           <p className="font-medium text-slate-700">No invoices yet</p>
-          <p className="text-xs text-slate-400 mt-1">Your first invoice will appear here after your trial converts.</p>
+          <p className="text-xs text-slate-400 mt-1">
+            Your first invoice will appear here after your trial converts.
+          </p>
         </div>
       </SettingsCard>
     </>

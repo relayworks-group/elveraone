@@ -25,11 +25,18 @@ const AR_AGING = [
 ];
 
 const RECENT_ORDERS = [
-  { id: '#2287', customer: 'Atlas Coffee Co.', items: 3, total: 84.50, status: 'paid', when: '2m ago' },
-  { id: '#2286', customer: 'Mia Cheng', items: 1, total: 22.00, status: 'paid', when: '14m ago' },
-  { id: '#2285', customer: 'Greenleaf Cafe', items: 8, total: 312.00, status: 'fulfilled', when: '32m ago' },
-  { id: '#2284', customer: 'Daniel Ortega', items: 2, total: 56.50, status: 'pending', when: '1h ago' },
-  { id: '#2283', customer: 'Northstar Logistics', items: 12, total: 1284.00, status: 'fulfilled', when: '3h ago' },
+  { id: '#2287', customer: 'Atlas Coffee Co.', items: 3, total: 84.5, status: 'paid', when: '2m ago' },
+  { id: '#2286', customer: 'Mia Cheng', items: 1, total: 22.0, status: 'paid', when: '14m ago' },
+  { id: '#2285', customer: 'Greenleaf Cafe', items: 8, total: 312.0, status: 'fulfilled', when: '32m ago' },
+  { id: '#2284', customer: 'Daniel Ortega', items: 2, total: 56.5, status: 'pending', when: '1h ago' },
+  {
+    id: '#2283',
+    customer: 'Northstar Logistics',
+    items: 12,
+    total: 1284.0,
+    status: 'fulfilled',
+    when: '3h ago',
+  },
 ];
 
 const LOW_STOCK = [
@@ -161,8 +168,8 @@ export function Dashboard() {
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-amber-900">Dashboard is under development</p>
           <p className="text-xs text-amber-700 mt-0.5">
-            The numbers below are placeholder data. Real metrics will appear automatically once the
-            sales, accounting, banking and inventory modules ship.
+            The numbers below are placeholder data. Real metrics will appear automatically once the sales,
+            accounting, banking and inventory modules ship.
           </p>
         </div>
       </div>
@@ -171,7 +178,8 @@ export function Dashboard() {
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
           <p className="text-xs text-slate-500">
-            {greeting()}{firstName ? `, ${firstName}` : ''} · <span className="text-slate-400">{today()}</span>
+            {greeting()}
+            {firstName ? `, ${firstName}` : ''} · <span className="text-slate-400">{today()}</span>
           </p>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Dashboard</h1>
         </div>
@@ -182,17 +190,47 @@ export function Dashboard() {
             <option value="q">This quarter</option>
             <option value="y">This year</option>
           </NativeSelect>
-          <Button size="sm" variant="outline"><I.download size={14} /> Export</Button>
-          <Button size="sm" variant="primary"><I.plus size={14} /> New invoice</Button>
+          <Button size="sm" variant="outline">
+            <I.download size={14} /> Export
+          </Button>
+          <Button size="sm" variant="primary">
+            <I.plus size={14} /> New invoice
+          </Button>
         </div>
       </div>
 
       {/* Stat grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard label="Revenue" value={fmt.money(84210)} delta="12.4%" color="emerald" tiny={[3, 4, 3, 5, 4, 6, 5, 7, 6, 8, 7, 9]} />
-        <StatCard label="Expenses" value={fmt.money(32480)} delta="3.1%" trend="down" color="amber" tiny={[5, 4, 5, 3, 4, 3, 4, 3, 3, 2, 3, 2]} />
-        <StatCard label="Net profit" value={fmt.money(51730)} delta="18.2%" color="blue" tiny={[2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 8, 9]} />
-        <StatCard label="Outstanding AR" value={fmt.money(20280)} delta="2.4%" trend="down" color="purple" tiny={[8, 7, 8, 7, 6, 7, 6, 5, 6, 5, 5, 4]} />
+        <StatCard
+          label="Revenue"
+          value={fmt.money(84210)}
+          delta="12.4%"
+          color="emerald"
+          tiny={[3, 4, 3, 5, 4, 6, 5, 7, 6, 8, 7, 9]}
+        />
+        <StatCard
+          label="Expenses"
+          value={fmt.money(32480)}
+          delta="3.1%"
+          trend="down"
+          color="amber"
+          tiny={[5, 4, 5, 3, 4, 3, 4, 3, 3, 2, 3, 2]}
+        />
+        <StatCard
+          label="Net profit"
+          value={fmt.money(51730)}
+          delta="18.2%"
+          color="blue"
+          tiny={[2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 8, 9]}
+        />
+        <StatCard
+          label="Outstanding AR"
+          value={fmt.money(20280)}
+          delta="2.4%"
+          trend="down"
+          color="purple"
+          tiny={[8, 7, 8, 7, 6, 7, 6, 5, 6, 5, 5, 4]}
+        />
       </div>
 
       {/* Charts row */}
@@ -225,7 +263,9 @@ export function Dashboard() {
         <Card className="p-5">
           <div className="flex items-center justify-between mb-3">
             <p className="text-sm font-semibold text-slate-900">Accounts receivable</p>
-            <button type="button" className="text-xs text-slate-500 hover:text-slate-900">View all →</button>
+            <button type="button" className="text-xs text-slate-500 hover:text-slate-900">
+              View all →
+            </button>
           </div>
           <div className="flex items-center gap-4">
             <Donut
@@ -243,7 +283,9 @@ export function Dashboard() {
                       <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: a.color }} />
                       <span className="text-slate-600 truncate">{a.range}</span>
                     </span>
-                    <span className="font-medium text-slate-900 tabular-nums shrink-0">{fmt.money(a.amount)}</span>
+                    <span className="font-medium text-slate-900 tabular-nums shrink-0">
+                      {fmt.money(a.amount)}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -258,16 +300,23 @@ export function Dashboard() {
         <Card className="p-0 lg:col-span-2 overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
             <p className="text-sm font-semibold text-slate-900">Recent orders</p>
-            <button type="button" className="text-xs text-slate-500 hover:text-slate-900">View all →</button>
+            <button type="button" className="text-xs text-slate-500 hover:text-slate-900">
+              View all →
+            </button>
           </div>
           <div className="divide-y divide-slate-100">
             {RECENT_ORDERS.map((o) => (
-              <div key={o.id} className="px-5 py-2.5 flex items-center gap-3 hover:bg-slate-50/70 cursor-pointer">
+              <div
+                key={o.id}
+                className="px-5 py-2.5 flex items-center gap-3 hover:bg-slate-50/70 cursor-pointer"
+              >
                 <div className="text-xs font-mono text-slate-500 w-14 shrink-0">{o.id}</div>
                 <Avatar name={o.customer} size={28} />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-slate-900 truncate">{o.customer}</p>
-                  <p className="text-[11px] text-slate-400">{o.items} items · {o.when}</p>
+                  <p className="text-[11px] text-slate-400">
+                    {o.items} items · {o.when}
+                  </p>
                 </div>
                 <OrderStatusBadge status={o.status} />
                 <p className="text-sm font-semibold text-slate-900 w-20 text-right tabular-nums shrink-0">
@@ -284,7 +333,9 @@ export function Dashboard() {
           <Card className="p-4">
             <div className="flex items-center justify-between mb-3">
               <p className="text-sm font-semibold text-slate-900">Low stock</p>
-              <Badge tone="red" size="xs">{LOW_STOCK.length}</Badge>
+              <Badge tone="red" size="xs">
+                {LOW_STOCK.length}
+              </Badge>
             </div>
             <div className="space-y-2">
               {LOW_STOCK.map((p) => (
@@ -292,9 +343,13 @@ export function Dashboard() {
                   <Placeholder label="" className="w-8 h-8 shrink-0" />
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-medium text-slate-900 truncate">{p.name}</p>
-                    <p className="text-[10px] text-slate-400">{p.qty} of {p.reorder} reorder pt.</p>
+                    <p className="text-[10px] text-slate-400">
+                      {p.qty} of {p.reorder} reorder pt.
+                    </p>
                   </div>
-                  <Badge tone={p.tone} size="xs">{p.qty} left</Badge>
+                  <Badge tone={p.tone} size="xs">
+                    {p.qty} left
+                  </Badge>
                 </div>
               ))}
             </div>
@@ -310,16 +365,22 @@ export function Dashboard() {
         <Card className="p-4">
           <div className="flex items-center justify-between mb-3">
             <p className="text-sm font-semibold text-slate-900">My tasks</p>
-            <button type="button" className="text-xs text-slate-500 hover:text-slate-900">+ Add</button>
+            <button type="button" className="text-xs text-slate-500 hover:text-slate-900">
+              + Add
+            </button>
           </div>
           <div className="space-y-1.5">
             {TASKS.map((t, i) => (
               <div key={i} className="flex items-center gap-2.5 p-2 rounded hover:bg-slate-50">
                 <Checkbox checked={t.done} onCheckedChange={() => {}} />
-                <span className={cn('text-xs flex-1', t.done ? 'text-slate-400 line-through' : 'text-slate-700')}>
+                <span
+                  className={cn('text-xs flex-1', t.done ? 'text-slate-400 line-through' : 'text-slate-700')}
+                >
                   {t.l}
                 </span>
-                <Badge tone={t.tone} size="xs">{t.due}</Badge>
+                <Badge tone={t.tone} size="xs">
+                  {t.due}
+                </Badge>
               </div>
             ))}
           </div>
@@ -332,7 +393,12 @@ export function Dashboard() {
               const Icon = a.icon;
               return (
                 <div key={i} className="flex gap-2.5">
-                  <div className={cn('w-7 h-7 rounded-full flex items-center justify-center shrink-0', NOTIF_TONES[a.tone])}>
+                  <div
+                    className={cn(
+                      'w-7 h-7 rounded-full flex items-center justify-center shrink-0',
+                      NOTIF_TONES[a.tone],
+                    )}
+                  >
                     <Icon size={12} />
                   </div>
                   <div className="flex-1 min-w-0">

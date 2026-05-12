@@ -17,7 +17,17 @@ const TONES = {
   emerald: 'bg-emerald-50 text-emerald-600',
 };
 
-export function Modal({ open, onClose, title, description, icon, tone = 'slate', size = 'md', footer, children }) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  description,
+  icon,
+  tone = 'slate',
+  size = 'md',
+  footer,
+  children,
+}) {
   React.useEffect(() => {
     if (!open) return;
     const handler = (e) => e.key === 'Escape' && onClose?.();
@@ -42,7 +52,12 @@ export function Modal({ open, onClose, title, description, icon, tone = 'slate',
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className={cn('relative w-full bg-white rounded-2xl shadow-2xl border border-slate-200 anim-slide-up', SIZES[size])}>
+      <div
+        className={cn(
+          'relative w-full bg-white rounded-2xl shadow-2xl border border-slate-200 anim-slide-up',
+          SIZES[size],
+        )}
+      >
         <div className="p-6">
           {icon && (
             <div className={cn('w-10 h-10 rounded-full flex items-center justify-center mb-4', TONES[tone])}>

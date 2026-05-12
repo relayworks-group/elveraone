@@ -19,8 +19,7 @@ export function useSessions() {
 export function useRevokeSession() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (sessionId) =>
-      api(`/auth/sessions/${sessionId}`, { method: 'DELETE' }),
+    mutationFn: (sessionId) => api(`/auth/sessions/${sessionId}`, { method: 'DELETE' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: authKey.sessions }),
   });
 }

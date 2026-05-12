@@ -29,7 +29,11 @@ const ROLE_TONES = {
 };
 
 function RoleBadge({ role }) {
-  return <Badge tone={ROLE_TONES[role] || 'slate'} size="sm">{role}</Badge>;
+  return (
+    <Badge tone={ROLE_TONES[role] || 'slate'} size="sm">
+      {role}
+    </Badge>
+  );
 }
 
 export function MembersTab() {
@@ -125,7 +129,9 @@ export function MembersTab() {
           tone="blue"
           footer={
             <>
-              <Button variant="outline" onClick={closeInvite}>Cancel</Button>
+              <Button variant="outline" onClick={closeInvite}>
+                Cancel
+              </Button>
               <Button
                 variant="primary"
                 disabled={inviteMember.isPending || !inviteEmail.trim()}
@@ -159,7 +165,9 @@ export function MembersTab() {
                 className="mt-1.5"
               >
                 {ROLES.filter((r) => r !== 'owner').map((r) => (
-                  <option key={r} value={r}>{r}</option>
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
                 ))}
               </NativeSelect>
             </div>
@@ -188,7 +196,9 @@ export function MembersTab() {
                       <div className="min-w-0">
                         <p className={`font-medium truncate ${memberName ? '' : 'text-slate-500 italic'}`}>
                           {displayName}
-                          {m.user_id === user?.id && <span className="text-[10px] text-slate-400 ml-1 not-italic">(you)</span>}
+                          {m.user_id === user?.id && (
+                            <span className="text-[10px] text-slate-400 ml-1 not-italic">(you)</span>
+                          )}
                         </p>
                         <p className="text-[11px] text-slate-400 truncate">{memberEmail}</p>
                       </div>
@@ -203,7 +213,9 @@ export function MembersTab() {
                         disabled={changeRole.isPending}
                       >
                         {ROLES.filter((r) => r !== 'owner').map((r) => (
-                          <option key={r} value={r}>{r}</option>
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
                         ))}
                       </NativeSelect>
                     ) : (
@@ -226,7 +238,9 @@ export function MembersTab() {
             })}
             {members.length === 0 && (
               <tr>
-                <td colSpan={3} className="py-6 text-center text-sm text-slate-500">No members found.</td>
+                <td colSpan={3} className="py-6 text-center text-sm text-slate-500">
+                  No members found.
+                </td>
               </tr>
             )}
           </tbody>

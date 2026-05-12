@@ -76,7 +76,12 @@ export function Modules() {
           const Icon = m.icon;
           return (
             <Card key={m.id} hover className="p-6 relative overflow-hidden group cursor-pointer">
-              <div className={cn('absolute -top-12 -right-12 w-40 h-40 rounded-full blur-2xl opacity-60 bg-gradient-to-br', TONES[m.tone])} />
+              <div
+                className={cn(
+                  'absolute -top-12 -right-12 w-40 h-40 rounded-full blur-2xl opacity-60 bg-gradient-to-br',
+                  TONES[m.tone],
+                )}
+              />
               <div className="relative">
                 <div className="flex items-center justify-between mb-4">
                   <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-slate-50 border border-slate-100">
@@ -107,22 +112,34 @@ const FEATURES = [
   {
     eyebrow: 'Books that close themselves',
     title: 'Stop reconciling. Start reviewing.',
-    body: "ElveraOne categorises every transaction the moment it lands, matches receipts to invoices, and proposes journals you only need to approve. The average customer closes the month in 38 minutes — down from 6 hours.",
-    bullets: ['Auto-match across 47 Australian bank feeds', 'AI-suggested categorisation with 99.2% accuracy', 'GST, BAS and EOFY ready in one click'],
+    body: 'ElveraOne categorises every transaction the moment it lands, matches receipts to invoices, and proposes journals you only need to approve. The average customer closes the month in 38 minutes — down from 6 hours.',
+    bullets: [
+      'Auto-match across 47 Australian bank feeds',
+      'AI-suggested categorisation with 99.2% accuracy',
+      'GST, BAS and EOFY ready in one click',
+    ],
     visual: 'reconcile',
   },
   {
     eyebrow: 'The till and the books — finally the same place',
     title: 'Every sale, instantly on the P&L.',
     body: 'Ring a coffee on the iPad and the revenue line on your dashboard ticks up the same second. No exports, no nightly syncs, no "let me check with my bookkeeper".',
-    bullets: ['Card present rates from 1.4% + 0c', 'Offline mode with sync on reconnect', 'Tip pools, splits, refunds and house accounts'],
+    bullets: [
+      'Card present rates from 1.4% + 0c',
+      'Offline mode with sync on reconnect',
+      'Tip pools, splits, refunds and house accounts',
+    ],
     visual: 'pos',
   },
   {
     eyebrow: 'A storefront wired to your stock',
     title: 'Publish a real online store in seven seconds.',
     body: 'Your products are already in ElveraOne. Toggle "Sell online" and you get a hosted, SEO-ready storefront on your own domain — inventory synced to POS, checkout powered by ElveraOne Banking.',
-    bullets: ['Drag-to-arrange block editor', 'Live inventory across counter, online and wholesale', 'Built-in abandoned-cart and post-purchase emails'],
+    bullets: [
+      'Drag-to-arrange block editor',
+      'Live inventory across counter, online and wholesale',
+      'Built-in abandoned-cart and post-purchase emails',
+    ],
     visual: 'storefront',
   },
 ];
@@ -149,8 +166,13 @@ export function Features() {
               <FeatureVisual kind={f.visual} />
             </div>
             <div className="max-w-lg">
-              <p className="text-[12px] font-mono uppercase tracking-[0.18em] accent-text mb-3">{f.eyebrow}</p>
-              <h3 className="text-[32px] md:text-[40px] font-bold tracking-tight leading-[1.05] mb-5 text-slate-900" style={{ letterSpacing: '-0.025em' }}>
+              <p className="text-[12px] font-mono uppercase tracking-[0.18em] accent-text mb-3">
+                {f.eyebrow}
+              </p>
+              <h3
+                className="text-[32px] md:text-[40px] font-bold tracking-tight leading-[1.05] mb-5 text-slate-900"
+                style={{ letterSpacing: '-0.025em' }}
+              >
                 {f.title}
               </h3>
               <p className="text-[16px] leading-relaxed mb-6 text-slate-600">{f.body}</p>
@@ -164,7 +186,10 @@ export function Features() {
                   </li>
                 ))}
               </ul>
-              <a href="#" className="inline-flex items-center gap-1.5 mt-7 text-[13px] font-semibold accent-text hover:gap-2 transition-all">
+              <a
+                href="#"
+                className="inline-flex items-center gap-1.5 mt-7 text-[13px] font-semibold accent-text hover:gap-2 transition-all"
+              >
                 Learn more <I.arrowRight size={13} />
               </a>
             </div>
@@ -183,7 +208,9 @@ function FeatureVisual({ kind }) {
           <div className="flex items-center justify-between mb-4">
             <div>
               <p className="text-[13px] font-bold text-slate-900">Bank reconciliation</p>
-              <p className="text-[11px] text-slate-500">NAB Business · 47 transactions · last sync 2 min ago</p>
+              <p className="text-[11px] text-slate-500">
+                NAB Business · 47 transactions · last sync 2 min ago
+              </p>
             </div>
             <Badge tone="accent">AI matched</Badge>
           </div>
@@ -205,7 +232,13 @@ function FeatureVisual({ kind }) {
           </div>
           <div className="space-y-2">
             {[
-              { d: '12 May', n: 'Stripe payout · settlement', a: 4210.0, m: 'matched', cat: 'Income · sales' },
+              {
+                d: '12 May',
+                n: 'Stripe payout · settlement',
+                a: 4210.0,
+                m: 'matched',
+                cat: 'Income · sales',
+              },
               { d: '11 May', n: 'Officeworks · supplies', a: -128.4, m: 'review', cat: 'Office expenses?' },
               { d: '11 May', n: 'Adobe Creative Cloud', a: -98.99, m: 'matched', cat: 'Software subs' },
               { d: '10 May', n: 'Atlas Coffee · payment', a: 1240.0, m: 'matched', cat: 'INV-2031' },
@@ -219,12 +252,22 @@ function FeatureVisual({ kind }) {
                 )}
               >
                 <span className="text-[10px] font-mono w-10 shrink-0 text-slate-400">{r.d}</span>
-                <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', r.m === 'matched' ? 'bg-emerald-500' : 'bg-amber-500')} />
+                <span
+                  className={cn(
+                    'w-1.5 h-1.5 rounded-full shrink-0',
+                    r.m === 'matched' ? 'bg-emerald-500' : 'bg-amber-500',
+                  )}
+                />
                 <div className="flex-1 min-w-0">
                   <p className="text-[12px] font-medium truncate text-slate-900">{r.n}</p>
                   <p className="text-[10px] text-slate-500">{r.cat}</p>
                 </div>
-                <span className={cn('text-[12px] font-mono font-semibold tabular-nums', r.a > 0 ? 'text-emerald-600' : 'text-slate-800')}>
+                <span
+                  className={cn(
+                    'text-[12px] font-mono font-semibold tabular-nums',
+                    r.a > 0 ? 'text-emerald-600' : 'text-slate-800',
+                  )}
+                >
                   {r.a > 0 ? '+' : ''}
                   {fmt.moneyFull(r.a).replace('$-', '−$')}
                 </span>
@@ -238,10 +281,13 @@ function FeatureVisual({ kind }) {
             <p className="text-[11px] font-semibold">ElveraOne suggests</p>
           </div>
           <p className="text-[11px] text-slate-300 leading-relaxed">
-            Officeworks usually goes to <span className="font-mono bg-white/10 px-1 rounded">6-1130 Stationery</span>. Apply?
+            Officeworks usually goes to{' '}
+            <span className="font-mono bg-white/10 px-1 rounded">6-1130 Stationery</span>. Apply?
           </p>
           <div className="flex gap-1.5 mt-2">
-            <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500 text-white font-semibold">Yes, always</span>
+            <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500 text-white font-semibold">
+              Yes, always
+            </span>
             <span className="text-[10px] px-2 py-0.5 rounded bg-white/10 text-slate-300">Just once</span>
           </div>
         </div>
@@ -281,7 +327,11 @@ function FeatureVisual({ kind }) {
             <div className="grid grid-cols-[1fr_240px] gap-0">
               <div className="p-3 grid grid-cols-3 gap-2" style={{ background: '#111827' }}>
                 {tiles.map((p) => (
-                  <div key={p.n} className="aspect-square rounded-lg overflow-hidden relative border border-white/5" style={{ background: p.c }}>
+                  <div
+                    key={p.n}
+                    className="aspect-square rounded-lg overflow-hidden relative border border-white/5"
+                    style={{ background: p.c }}
+                  >
                     <div className="absolute inset-0 noise opacity-40" />
                     <div className="absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-black/80 to-transparent text-white">
                       <p className="text-[10px] font-semibold leading-tight">{p.n}</p>
@@ -291,19 +341,37 @@ function FeatureVisual({ kind }) {
                 ))}
               </div>
               <div className="bg-white p-3 flex flex-col" style={{ minHeight: 360 }}>
-                <p className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-2">Order #2287 · table 4</p>
+                <p className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-2">
+                  Order #2287 · table 4
+                </p>
                 <div className="flex-1 space-y-1.5 text-[12px]">
-                  {[['House blend ×2', 36], ['Oat latte', 6.5], ['Pastry', 6]].map(([n, p]) => (
-                    <div key={n} className="flex justify-between text-slate-800 py-1 border-b border-slate-100">
+                  {[
+                    ['House blend ×2', 36],
+                    ['Oat latte', 6.5],
+                    ['Pastry', 6],
+                  ].map(([n, p]) => (
+                    <div
+                      key={n}
+                      className="flex justify-between text-slate-800 py-1 border-b border-slate-100"
+                    >
                       <span>{n}</span>
                       <span className="font-mono font-semibold">${p.toFixed(2)}</span>
                     </div>
                   ))}
                 </div>
                 <div className="space-y-1 text-[11px] py-2 border-t border-slate-200">
-                  <div className="flex justify-between text-slate-500"><span>Subtotal</span><span>$48.50</span></div>
-                  <div className="flex justify-between text-slate-500"><span>GST 10%</span><span>$4.41</span></div>
-                  <div className="flex justify-between text-[14px] font-bold text-slate-900 pt-1"><span>Total</span><span>$52.91</span></div>
+                  <div className="flex justify-between text-slate-500">
+                    <span>Subtotal</span>
+                    <span>$48.50</span>
+                  </div>
+                  <div className="flex justify-between text-slate-500">
+                    <span>GST 10%</span>
+                    <span>$4.41</span>
+                  </div>
+                  <div className="flex justify-between text-[14px] font-bold text-slate-900 pt-1">
+                    <span>Total</span>
+                    <span>$52.91</span>
+                  </div>
                 </div>
                 <div className="h-10 rounded-lg bg-emerald-500 text-white text-[13px] font-bold flex items-center justify-center mt-2">
                   Charge $52.91
@@ -316,11 +384,23 @@ function FeatureVisual({ kind }) {
           <p className="text-center font-bold text-[12px] mb-1">NORTHSTAR</p>
           <p className="text-center text-[8px] text-slate-400 mb-2">12 may · 14:32 · #2287</p>
           <div className="space-y-0.5 border-y border-dashed border-slate-300 py-1.5">
-            <div className="flex justify-between"><span>House blend ×2</span><span>36.00</span></div>
-            <div className="flex justify-between"><span>Oat latte</span><span>6.50</span></div>
-            <div className="flex justify-between"><span>Pastry</span><span>6.00</span></div>
+            <div className="flex justify-between">
+              <span>House blend ×2</span>
+              <span>36.00</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Oat latte</span>
+              <span>6.50</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Pastry</span>
+              <span>6.00</span>
+            </div>
           </div>
-          <div className="flex justify-between font-bold mt-1.5 text-[11px]"><span>TOTAL</span><span>$52.91</span></div>
+          <div className="flex justify-between font-bold mt-1.5 text-[11px]">
+            <span>TOTAL</span>
+            <span>$52.91</span>
+          </div>
         </div>
       </div>
     );
@@ -366,7 +446,10 @@ function FeatureVisual({ kind }) {
             ))}
           </div>
           <div className="relative" style={{ minHeight: 360 }}>
-            <div className="h-[180px] relative overflow-hidden" style={{ background: 'linear-gradient(135deg, #c98a4b, #6b3a1a)' }}>
+            <div
+              className="h-[180px] relative overflow-hidden"
+              style={{ background: 'linear-gradient(135deg, #c98a4b, #6b3a1a)' }}
+            >
               <div className="absolute inset-0 noise opacity-50" />
               <div className="absolute inset-x-0 bottom-4 text-center text-white">
                 <p className="text-[10px] font-mono uppercase tracking-[0.2em] opacity-80">New release</p>
@@ -403,7 +486,9 @@ function FeatureVisual({ kind }) {
           <I.refresh size={13} className="accent-text" />
           <p className="text-[11px] font-semibold text-slate-900">Inventory linked</p>
         </div>
-        <p className="text-[11px] text-slate-500 leading-relaxed">Sells out online? Counter knows. Restock in POS? Storefront updates.</p>
+        <p className="text-[11px] text-slate-500 leading-relaxed">
+          Sells out online? Counter knows. Restock in POS? Storefront updates.
+        </p>
       </div>
     </div>
   );
@@ -433,8 +518,13 @@ export function MetricsStrip() {
       <div className="absolute inset-0 dot-bg opacity-50 pointer-events-none" />
       <div className="relative max-w-7xl mx-auto px-6 md:px-10 py-20 md:py-24">
         <div className="text-center max-w-2xl mx-auto mb-14">
-          <Pill tone="accent" className="mb-4">Live network</Pill>
-          <h2 className="text-[34px] md:text-[44px] font-bold tracking-tight leading-[1.05] text-slate-900" style={{ letterSpacing: '-0.025em' }}>
+          <Pill tone="accent" className="mb-4">
+            Live network
+          </Pill>
+          <h2
+            className="text-[34px] md:text-[44px] font-bold tracking-tight leading-[1.05] text-slate-900"
+            style={{ letterSpacing: '-0.025em' }}
+          >
             Built on a network that's already humming.
           </h2>
           <p className="text-[16px] md:text-[17px] leading-relaxed mt-4 text-slate-600">
@@ -446,8 +536,16 @@ export function MetricsStrip() {
           {metrics.map((m) => (
             <div key={m.l} className="p-6 rounded-2xl border bg-white border-slate-200/70">
               <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-slate-400">{m.l}</p>
-              <p className="text-[40px] md:text-[44px] font-bold tracking-tight mt-2 leading-none text-slate-900" style={{ letterSpacing: '-0.03em' }}>
-                <Counter value={m.v} prefix={m.prefix || ''} suffix={m.suffix || ''} decimals={m.decimals || 0} />
+              <p
+                className="text-[40px] md:text-[44px] font-bold tracking-tight mt-2 leading-none text-slate-900"
+                style={{ letterSpacing: '-0.03em' }}
+              >
+                <Counter
+                  value={m.v}
+                  prefix={m.prefix || ''}
+                  suffix={m.suffix || ''}
+                  decimals={m.decimals || 0}
+                />
               </p>
               <p className="text-[12px] mt-2 text-slate-500">{m.sub}</p>
             </div>
@@ -459,7 +557,9 @@ export function MetricsStrip() {
             <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-600">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 pulse-dot" /> LIVE
             </span>
-            <span className="text-[12px] text-slate-500">Anonymised transactions across the ElveraOne network</span>
+            <span className="text-[12px] text-slate-500">
+              Anonymised transactions across the ElveraOne network
+            </span>
           </div>
           <div className="overflow-hidden">
             <div className="ticker flex gap-8 py-4 whitespace-nowrap font-mono text-[12px]">
@@ -467,9 +567,16 @@ export function MetricsStrip() {
                 ticker.map((row, i) => (
                   <div key={`${dup}-${i}`} className="flex items-center gap-3 shrink-0">
                     <span className="text-slate-400">{row[0]}</span>
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">{row[1]}</span>
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600">
+                      {row[1]}
+                    </span>
                     <span className="text-slate-700">{row[2]}</span>
-                    <span className={cn('font-bold tabular-nums', row[3].startsWith('+') ? 'text-emerald-500' : 'text-red-500')}>
+                    <span
+                      className={cn(
+                        'font-bold tabular-nums',
+                        row[3].startsWith('+') ? 'text-emerald-500' : 'text-red-500',
+                      )}
+                    >
                       {row[3]}
                     </span>
                     <span className="mx-2 text-slate-300">·</span>

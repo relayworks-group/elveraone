@@ -1,11 +1,12 @@
 import dotenv from 'dotenv';
 
 // Load the correct .env file based on NODE_ENV
-const envFile = {
-  staging: '.env.staging',
-  production: '.env.production',
-  development: '.env',
-}[process.env.NODE_ENV] || '.env';
+const envFile =
+  {
+    staging: '.env.staging',
+    production: '.env.production',
+    development: '.env',
+  }[process.env.NODE_ENV] || '.env';
 
 dotenv.config({ path: envFile });
 

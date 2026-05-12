@@ -1,8 +1,8 @@
-import * as React from "react";
-import { cn } from "@/lib/cn";
+import * as React from 'react';
+import { cn } from '@/lib/cn';
 
 const NativeSelect = React.forwardRef(({ className, children, ...props }, ref) => (
-  <div className={cn("relative", className)}>
+  <div className={cn('relative', className)}>
     <select
       ref={ref}
       className="flex h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-3.5 pr-9 py-2 text-sm text-slate-900 shadow-[0_1px_2px_rgba(0,0,0,.04)] transition-all hover:border-slate-300 focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
@@ -21,6 +21,6 @@ const NativeSelect = React.forwardRef(({ className, children, ...props }, ref) =
     </svg>
   </div>
 ));
-NativeSelect.displayName = "NativeSelect";
+NativeSelect.displayName = 'NativeSelect';
 
 export { NativeSelect };

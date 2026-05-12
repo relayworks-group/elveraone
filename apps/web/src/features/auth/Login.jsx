@@ -46,10 +46,16 @@ export function Login() {
   }, []);
 
   useEffect(() => {
-    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
   }, []);
 
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
     resolver: zodResolver(LoginSchema),
   });
 
@@ -131,9 +137,7 @@ export function Login() {
 
         <form onSubmit={handleMfaSubmit} className="space-y-4">
           <div>
-            <Label htmlFor="mfa-code">
-              {useRecoveryCode ? 'Recovery code' : 'Authentication code'}
-            </Label>
+            <Label htmlFor="mfa-code">{useRecoveryCode ? 'Recovery code' : 'Authentication code'}</Label>
             <Input
               id="mfa-code"
               type="text"
@@ -147,14 +151,24 @@ export function Login() {
           </div>
 
           <Button type="submit" disabled={mfaSubmitting || !mfaCode.trim()} className="w-full">
-            {mfaSubmitting ? 'Verifying…' : <>Verify <I.arrowRight size={14} /></>}
+            {mfaSubmitting ? (
+              'Verifying…'
+            ) : (
+              <>
+                Verify <I.arrowRight size={14} />
+              </>
+            )}
           </Button>
         </form>
 
         <div className="mt-4 text-center">
           <button
             type="button"
-            onClick={() => { setUseRecoveryCode(!useRecoveryCode); setMfaCode(''); setMfaError(''); }}
+            onClick={() => {
+              setUseRecoveryCode(!useRecoveryCode);
+              setMfaCode('');
+              setMfaError('');
+            }}
             className="text-sm text-slate-500 hover:text-slate-900 underline transition-colors"
           >
             {useRecoveryCode ? 'Use authenticator code instead' : 'Use recovery code instead'}
@@ -183,9 +197,7 @@ export function Login() {
                 Please check your inbox for a verification link before continuing.
               </p>
               {resendStatus === 'cooldown' ? (
-                <p className="text-xs text-emerald-600 font-medium mt-2">
-                  Email sent. Resend in {cooldown}s
-                </p>
+                <p className="text-xs text-emerald-600 font-medium mt-2">Email sent. Resend in {cooldown}s</p>
               ) : (
                 <button
                   type="button"
@@ -225,7 +237,10 @@ export function Login() {
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <Label htmlFor="password">Password</Label>
-            <Link to="/forgot-password" className="text-xs text-slate-500 hover:text-slate-900 transition-colors">
+            <Link
+              to="/forgot-password"
+              className="text-xs text-slate-500 hover:text-slate-900 transition-colors"
+            >
               Forgot password?
             </Link>
           </div>
@@ -241,13 +256,21 @@ export function Login() {
         <Checkbox checked={remember} onCheckedChange={setRemember} label="Keep me signed in" />
 
         <Button type="submit" disabled={isSubmitting} className="w-full mt-2">
-          {isSubmitting ? 'Signing in…' : <>Sign in <I.arrowRight size={14} /></>}
+          {isSubmitting ? (
+            'Signing in…'
+          ) : (
+            <>
+              Sign in <I.arrowRight size={14} />
+            </>
+          )}
         </Button>
       </form>
 
       <p className="text-center text-sm text-slate-500 mt-6 pt-5 border-t border-slate-100">
         Don't have an account?{' '}
-        <Link to="/register" className="text-slate-900 font-medium hover:underline">Create one</Link>
+        <Link to="/register" className="text-slate-900 font-medium hover:underline">
+          Create one
+        </Link>
       </p>
     </Card>
   );

@@ -6,8 +6,18 @@ import { BusinessSettings } from './BusinessSettings.js';
 import { WorkspaceInvite } from './WorkspaceInvite.js';
 
 // User <-> Workspace (through WorkspaceMember)
-User.belongsToMany(Workspace, { through: WorkspaceMember, foreignKey: 'user_id', otherKey: 'workspace_id', as: 'workspaces' });
-Workspace.belongsToMany(User, { through: WorkspaceMember, foreignKey: 'workspace_id', otherKey: 'user_id', as: 'members' });
+User.belongsToMany(Workspace, {
+  through: WorkspaceMember,
+  foreignKey: 'user_id',
+  otherKey: 'workspace_id',
+  as: 'workspaces',
+});
+Workspace.belongsToMany(User, {
+  through: WorkspaceMember,
+  foreignKey: 'workspace_id',
+  otherKey: 'user_id',
+  as: 'members',
+});
 
 User.hasMany(WorkspaceMember, { foreignKey: 'user_id', as: 'memberships' });
 WorkspaceMember.belongsTo(User, { foreignKey: 'user_id' });

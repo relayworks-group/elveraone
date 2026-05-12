@@ -49,7 +49,11 @@ export function KeyboardShortcutsModal({ open, onClose }) {
       icon={<I.keyboard size={18} />}
       tone="blue"
       size="lg"
-      footer={<Button variant="outline" onClick={onClose}>Close</Button>}
+      footer={
+        <Button variant="outline" onClick={onClose}>
+          Close
+        </Button>
+      }
     >
       <div className="space-y-5">
         {SHORTCUTS.map((section) => (

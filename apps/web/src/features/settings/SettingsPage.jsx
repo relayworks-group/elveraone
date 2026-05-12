@@ -56,9 +56,7 @@ export function SettingsPage() {
     <div className="p-5">
       <div className="grid grid-cols-1 lg:grid-cols-[200px_1fr] gap-6">
         <nav className="lg:sticky lg:top-0 lg:self-start">
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mb-3 px-2">
-            Settings
-          </h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mb-3 px-2">Settings</h1>
           <div className="space-y-1">
             {TABS.map((t) => (
               <TabButton key={t.id} tab={t} isActive={active.id === t.id} onSelect={setTab} />
