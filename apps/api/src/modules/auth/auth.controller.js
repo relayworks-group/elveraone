@@ -23,13 +23,14 @@ function buildAuthCookies(remember) {
   return {
     session: { ...BASE_COOKIE, path: '/', ...persistMaxAge },
     refresh: { ...BASE_COOKIE, path: '/v1/auth/refresh', ...persistMaxAge },
-    // Access token stays short-lived in every case; it auto-refreshes.
     access: { ...BASE_COOKIE, path: '/', maxAge: 15 * 60 * 1000 },
   };
 }
 
 export const authController = {
   async me(req, res) {
+    // Session liveness is enforced for every authenticated request by the
+    // authorize middleware, so this handler is just the service call.
     const result = await authService.me(req.userId);
     res.json({ data: result });
   },

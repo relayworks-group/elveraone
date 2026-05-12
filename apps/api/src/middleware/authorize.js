@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { config } from '../lib/config.js';
 import { db } from '../db/models/index.js';
+import { sessionManager } from '../lib/session.js';
 import { UnauthorizedError, ForbiddenError, ValidationError } from '../lib/errors.js';
 import { PERMISSIONS } from './permissions.js';
 
@@ -71,7 +72,12 @@ export const authorize = async (req, _res, next) => {
   }
 
   req.userId = payload.sub;
-  req.sessionId = payload.sessionId || null;
+  req.sessionId = payload.sessionId || req.signedCookies?.sessionId || null;
+
+  if (req.sessionId) {
+    const live = await sessionManager.get(req.sessionId);
+    if (!live) throw new UnauthorizedError('Session has been revoked');
+  }
 
   // ── Step 2: Platform role check ──
   if (rule.platform_role) {

@@ -424,8 +424,7 @@ export const authService = {
     if (sessionId === currentSessionId) {
       throw new ValidationError('Use logout to end the current session.');
     }
-    const ok = await sessionManager.revokeForUser(userId, sessionId);
-    if (!ok) throw new UnauthorizedError('Session not found');
+    await sessionManager.revokeForUser(userId, sessionId);
     return { message: 'Session revoked' };
   },
 };
