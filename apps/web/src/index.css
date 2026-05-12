@@ -71,6 +71,13 @@
 .anim-slide-up { animation: slideInUp 280ms cubic-bezier(.2,.7,.1,1); }
 .pulse-dot { animation: pulseDot 1.6s ease-in-out infinite; }
 
+/* Move sonner's close button from left to right */
+[data-sonner-toast] [data-close-button] {
+  left: auto !important;
+  right: 0;
+  transform: translate(35%, -35%);
+}
+
 /* Visual treatments */
 .glass {
   background: rgba(255, 255, 255, 0.78);

@@ -19,7 +19,7 @@ export function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Toaster position="top-right" richColors />
+        <Toaster position="top-right" richColors closeButton />
         <Routes>
           {/* Auth screens — only accessible when NOT logged in */}
           <Route element={<PublicOnlyRoute />}>
