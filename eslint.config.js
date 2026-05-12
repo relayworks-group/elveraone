@@ -34,6 +34,7 @@ export default [
       'prefer-const': 'error',
       'no-var': 'error',
       'no-implicit-globals': 'error',
+      'no-empty': ['error', { allowEmptyCatch: true }],
     },
   },
 
@@ -51,6 +52,10 @@ export default [
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off',
       'react/jsx-uses-react': 'off',
+      // Apostrophes/quotes in JSX text are fine; pre-escaping them hurts readability.
+      'react/no-unescaped-entities': 'off',
+      // forwardRef components don't need an explicit displayName for our use cases.
+      'react/display-name': 'off',
     },
   },
 

@@ -14,7 +14,7 @@
     "migrate:make": "sequelize-cli migration:generate --name",
     "seed": "NODE_ENV=development sequelize-cli db:seed:all",
     "seed:undo": "sequelize-cli db:seed:undo:all",
-    "test": "NODE_ENV=test node --experimental-vm-modules node_modules/.bin/jest",
+    "test": "NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules jest",
     "test:watch": "npm run test -- --watch"
   },
   "dependencies": {
