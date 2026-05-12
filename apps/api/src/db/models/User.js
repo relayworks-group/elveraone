@@ -53,6 +53,11 @@ const User = sequelize.define('User', {
     type: DataTypes.TEXT,
     allowNull: true,
   },
+  notification_preferences: {
+    type: DataTypes.JSON,
+    allowNull: true,
+    defaultValue: null,
+  },
 }, {
   tableName: 'users',
   underscored: true,

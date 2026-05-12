@@ -1,34 +1,46 @@
 import * as React from "react";
+import ReactECharts from "echarts-for-react";
 
 function Donut({ segments, size = 100, thickness = 14 }) {
   if (!segments?.length) return null;
-  const total = segments.reduce((s, x) => s + x.value, 0) || 1;
-  const r = (size - thickness) / 2;
-  const c = 2 * Math.PI * r;
-  let off = 0;
+
+  // Translate (size, thickness) to inner/outer radii in pixels for eCharts.
+  const outer = size / 2;
+  const inner = Math.max(outer - thickness, 0);
+
+  const option = {
+    tooltip: {
+      trigger: "item",
+      backgroundColor: "#0f172a",
+      borderColor: "#0f172a",
+      textStyle: { color: "#fff", fontSize: 11 },
+      padding: [6, 10],
+    },
+    series: [
+      {
+        type: "pie",
+        radius: [inner, outer],
+        avoidLabelOverlap: false,
+        label: { show: false },
+        labelLine: { show: false },
+        emphasis: { scale: false },
+        data: segments.map((s, i) => ({
+          name: s.label || `Segment ${i + 1}`,
+          value: s.value,
+          itemStyle: { color: s.color, borderColor: "#fff", borderWidth: 2 },
+        })),
+      },
+    ],
+    animationDuration: 600,
+  };
+
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#f1f5f9" strokeWidth={thickness} />
-      {segments.map((seg, i) => {
-        const dash = (seg.value / total) * c;
-        const el = (
-          <circle
-            key={i}
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            fill="none"
-            stroke={seg.color}
-            strokeWidth={thickness}
-            strokeDasharray={`${dash} ${c}`}
-            strokeDashoffset={-off}
-            strokeLinecap="butt"
-          />
-        );
-        off += dash;
-        return el;
-      })}
-    </svg>
+    <ReactECharts
+      option={option}
+      style={{ width: size, height: size }}
+      opts={{ renderer: "svg" }}
+      notMerge
+    />
   );
 }
 

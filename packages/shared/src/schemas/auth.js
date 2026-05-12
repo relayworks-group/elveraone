@@ -33,3 +33,18 @@ export const ChangePasswordSchema = z.object({
   current_password: z.string().min(1, 'Current password is required'),
   new_password: z.string().min(8, 'Password must be at least 8 characters').max(128),
 });
+
+/**
+ * Notification preferences are an open-ended map of `event_id -> channel flags`.
+ * We keep this loose so new event types can be added without a schema change.
+ */
+export const NotificationPreferencesSchema = z.object({
+  preferences: z.record(
+    z.string(),
+    z.object({
+      in_app: z.boolean().optional(),
+      email: z.boolean().optional(),
+      push: z.boolean().optional(),
+    }),
+  ),
+});

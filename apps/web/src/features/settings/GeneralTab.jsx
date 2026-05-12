@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Card } from '@/components/ui/card';
@@ -10,7 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { Avatar } from '@/components/ui/avatar';
 import { I } from '@/components/ui/icon';
 import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
+import { useBusinessSettings, useUpdateBusinessSettings } from '@/lib/queries/workspace';
 import { SettingsCard } from './SettingsCard';
 
 const CURRENCIES = ['AUD', 'NZD', 'USD', 'GBP'];
@@ -40,8 +40,8 @@ function formatAbn(value) {
 
 export function GeneralTab() {
   const { currentWorkspace } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const settingsQ = useBusinessSettings(currentWorkspace?.id);
+  const update = useUpdateBusinessSettings(currentWorkspace?.id);
 
   const { register, handleSubmit, control, reset, setValue, watch } = useForm({
     defaultValues: {
@@ -56,50 +56,40 @@ export function GeneralTab() {
     },
   });
 
+  // Hydrate the form when the query lands.
   useEffect(() => {
-    if (!currentWorkspace?.id) return;
-    setLoading(true);
-    api('/workspaces/business-settings', {
-      headers: { 'X-Workspace-Id': currentWorkspace.id },
-    })
-      .then((res) => {
-        const d = res.data || res;
-        reset({
-          business_name: d.business_name || '',
-          abn: formatAbn(d.abn || ''),
-          currency: d.currency || 'AUD',
-          timezone: d.timezone || 'Australia/Sydney',
-          financial_year_start_month: String(d.financial_year_start_month || '7'),
-          accounting_basis: d.accounting_basis || 'accrual',
-          is_gst_registered: !!d.is_gst_registered,
-          has_staff: !!d.has_staff,
-        });
-      })
-      .catch(() => toast.error('Failed to load business settings'))
-      .finally(() => setLoading(false));
-  }, [currentWorkspace?.id, reset]);
+    const d = settingsQ.data;
+    if (!d) return;
+    reset({
+      business_name: d.business_name || '',
+      abn: formatAbn(d.abn || ''),
+      currency: d.currency || 'AUD',
+      timezone: d.timezone || 'Australia/Sydney',
+      financial_year_start_month: String(d.financial_year_start_month || '7'),
+      accounting_basis: d.accounting_basis || 'accrual',
+      is_gst_registered: !!d.is_gst_registered,
+      has_staff: !!d.has_staff,
+    });
+  }, [settingsQ.data, reset]);
+
+  useEffect(() => {
+    if (settingsQ.isError) toast.error('Failed to load business settings');
+  }, [settingsQ.isError]);
 
   const onSubmit = async (values) => {
-    setSaving(true);
     try {
-      await api('/workspaces/business-settings', {
-        method: 'PATCH',
-        headers: { 'X-Workspace-Id': currentWorkspace.id },
-        body: {
-          ...values,
-          abn: values.abn.replace(/\s/g, ''),
-          financial_year_start_month: Number(values.financial_year_start_month),
-        },
+      await update.mutateAsync({
+        ...values,
+        abn: values.abn.replace(/\s/g, ''),
+        financial_year_start_month: Number(values.financial_year_start_month),
       });
       toast.success('Business settings saved');
     } catch (err) {
       toast.error(err.message || 'Failed to save settings');
-    } finally {
-      setSaving(false);
     }
   };
 
-  if (loading) {
+  if (settingsQ.isLoading) {
     return (
       <Card className="p-12 flex items-center justify-center">
         <I.refresh size={20} className="text-slate-400 animate-spin" />
@@ -220,8 +210,8 @@ export function GeneralTab() {
       </SettingsCard>
 
       <div className="flex justify-end">
-        <Button type="submit" disabled={saving} variant="primary">
-          {saving ? 'Saving…' : 'Save changes'}
+        <Button type="submit" disabled={update.isPending} variant="primary">
+          {update.isPending ? 'Saving…' : 'Save changes'}
         </Button>
       </div>
     </form>

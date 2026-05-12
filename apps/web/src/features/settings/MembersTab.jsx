@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -10,7 +10,13 @@ import { Badge } from '@/components/ui/badge';
 import { Modal } from '@/components/ui/modal';
 import { I } from '@/components/ui/icon';
 import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
+import {
+  useMembers,
+  useInvites,
+  useInviteMember,
+  useChangeMemberRole,
+  useRemoveMember,
+} from '@/lib/queries/workspace';
 import { SettingsCard } from './SettingsCard';
 
 const ROLES = ['viewer', 'member', 'admin', 'owner'];
@@ -28,12 +34,17 @@ function RoleBadge({ role }) {
 
 export function MembersTab() {
   const { currentWorkspace, currentRole, user } = useAuth();
-  const [members, setMembers] = useState([]);
-  const [invites, setInvites] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const workspaceId = currentWorkspace?.id;
+  const canManage = currentRole === 'admin' || currentRole === 'owner';
+
+  const membersQ = useMembers(workspaceId);
+  const invitesQ = useInvites(workspaceId);
+  const inviteMember = useInviteMember(workspaceId);
+  const changeRole = useChangeMemberRole(workspaceId);
+  const removeMember = useRemoveMember(workspaceId);
+
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState('member');
-  const [inviting, setInviting] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
 
   const closeInvite = () => {
@@ -42,57 +53,22 @@ export function MembersTab() {
     setInviteRole('member');
   };
 
-  const workspaceId = currentWorkspace?.id;
-  const canManage = currentRole === 'admin' || currentRole === 'owner';
-
-  const fetchData = useCallback(async () => {
-    if (!workspaceId) return;
-    setLoading(true);
-    try {
-      const [membersRes, invitesRes] = await Promise.all([
-        api('/workspaces/members', { headers: { 'X-Workspace-Id': workspaceId } }),
-        api('/workspaces/invites', { headers: { 'X-Workspace-Id': workspaceId } }).catch(() => ({ data: [] })),
-      ]);
-      setMembers(membersRes.data || []);
-      setInvites(invitesRes.data || []);
-    } catch {
-      toast.error('Failed to load members');
-    } finally {
-      setLoading(false);
-    }
-  }, [workspaceId]);
-
-  useEffect(() => { fetchData(); }, [fetchData]);
-
   const handleInvite = async (e) => {
-    e.preventDefault();
+    e?.preventDefault?.();
     if (!inviteEmail.trim()) return;
-    setInviting(true);
     try {
-      await api('/workspaces/members/invite', {
-        method: 'POST',
-        headers: { 'X-Workspace-Id': workspaceId },
-        body: { email: inviteEmail.trim(), role: inviteRole },
-      });
+      await inviteMember.mutateAsync({ email: inviteEmail.trim(), role: inviteRole });
       toast.success(`Invitation sent to ${inviteEmail}`);
       closeInvite();
-      fetchData();
     } catch (err) {
       toast.error(err.message || 'Failed to send invitation');
-    } finally {
-      setInviting(false);
     }
   };
 
   const handleRoleChange = async (memberId, newRole) => {
     try {
-      await api(`/workspaces/members/${memberId}/role`, {
-        method: 'PATCH',
-        headers: { 'X-Workspace-Id': workspaceId },
-        body: { role: newRole },
-      });
+      await changeRole.mutateAsync({ memberId, role: newRole });
       toast.success('Role updated');
-      fetchData();
     } catch (err) {
       toast.error(err.message || 'Failed to update role');
     }
@@ -101,24 +77,31 @@ export function MembersTab() {
   const handleRemove = async (memberId, memberName) => {
     if (!confirm(`Remove ${memberName || 'this member'} from the workspace?`)) return;
     try {
-      await api(`/workspaces/members/${memberId}`, {
-        method: 'DELETE',
-        headers: { 'X-Workspace-Id': workspaceId },
-      });
+      await removeMember.mutateAsync(memberId);
       toast.success('Member removed');
-      fetchData();
     } catch (err) {
       toast.error(err.message || 'Failed to remove member');
     }
   };
 
-  if (loading) {
+  if (membersQ.isLoading) {
     return (
       <Card className="p-12 flex items-center justify-center">
         <I.refresh size={20} className="text-slate-400 animate-spin" />
       </Card>
     );
   }
+
+  if (membersQ.isError) {
+    return (
+      <Card className="p-6 border-red-200 bg-red-50/40">
+        <p className="text-sm text-red-700">Failed to load members. Please reload.</p>
+      </Card>
+    );
+  }
+
+  const members = membersQ.data || [];
+  const invites = invitesQ.data || [];
 
   return (
     <>
@@ -145,10 +128,10 @@ export function MembersTab() {
               <Button variant="outline" onClick={closeInvite}>Cancel</Button>
               <Button
                 variant="primary"
-                disabled={inviting || !inviteEmail.trim()}
+                disabled={inviteMember.isPending || !inviteEmail.trim()}
                 onClick={handleInvite}
               >
-                {inviting ? 'Sending…' : 'Send invitation'}
+                {inviteMember.isPending ? 'Sending…' : 'Send invitation'}
               </Button>
             </>
           }
@@ -217,6 +200,7 @@ export function MembersTab() {
                         value={m.role}
                         onChange={(e) => handleRoleChange(m.id, e.target.value)}
                         className="w-28"
+                        disabled={changeRole.isPending}
                       >
                         {ROLES.filter((r) => r !== 'owner').map((r) => (
                           <option key={r} value={r}>{r}</option>

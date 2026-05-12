@@ -1,6 +1,10 @@
 import { useState, useRef, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Sidebar } from '@/components/Sidebar';
+import { CommandPalette } from '@/components/CommandPalette';
+import { HelpModal } from '@/components/HelpModal';
+import { KeyboardShortcutsModal } from '@/components/KeyboardShortcutsModal';
+import { NotificationsDrawer } from '@/components/NotificationsDrawer';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/avatar';
@@ -36,6 +40,10 @@ export function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const userMenuRef = useRef(null);
 
   useEffect(() => {
@@ -48,6 +56,18 @@ export function AppLayout() {
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, [userMenuOpen]);
+
+  // ⌘K / Ctrl+K opens the command palette.
+  useEffect(() => {
+    const handler = (e) => {
+      if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        setCmdOpen((o) => !o);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
 
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -103,6 +123,7 @@ export function AppLayout() {
 
         <button
           type="button"
+          onClick={() => setCmdOpen(true)}
           className="hidden md:flex items-center gap-2 w-full max-w-md h-9 px-3 rounded-lg border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-slate-300 transition-colors text-left"
           aria-label="Search"
         >
@@ -123,6 +144,7 @@ export function AppLayout() {
 
         <button
           type="button"
+          onClick={() => setNotifOpen(true)}
           className="relative w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-600"
           aria-label="Notifications"
         >
@@ -157,8 +179,8 @@ export function AppLayout() {
                   { label: 'My profile', icon: I.users, onClick: () => navigate('/settings?tab=profile') },
                   { label: 'Settings', icon: I.settings, onClick: () => navigate('/settings') },
                   { label: 'Billing', icon: I.card, onClick: () => navigate('/settings?tab=billing') },
-                  { label: 'Help & docs', icon: I.help, onClick: () => {} },
-                  { label: 'Keyboard shortcuts', icon: I.keyboard, onClick: () => {} },
+                  { label: 'Help & docs', icon: I.help, onClick: () => setHelpOpen(true) },
+                  { label: 'Keyboard shortcuts', icon: I.keyboard, onClick: () => setShortcutsOpen(true) },
                 ].map(({ label, icon: Ic, onClick }) => (
                   <button
                     key={label}
@@ -191,6 +213,11 @@ export function AppLayout() {
       >
         <Outlet />
       </main>
+
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
+      <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <KeyboardShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <NotificationsDrawer open={notifOpen} onClose={() => setNotifOpen(false)} />
     </div>
   );
 }

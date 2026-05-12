@@ -22,7 +22,7 @@ function matchRoute(method, path) {
   const segments = clean.split('/').filter(Boolean);
   for (let i = segments.length - 1; i >= 0; i--) {
     // Try replacing this segment with common param names
-    const paramNames = [':id', ':memberId'];
+    const paramNames = [':id', ':memberId', ':sessionId', ':workspaceId', ':inviteId'];
     for (const param of paramNames) {
       const trial = [...segments];
       trial[i] = param;
@@ -71,6 +71,7 @@ export const authorize = async (req, _res, next) => {
   }
 
   req.userId = payload.sub;
+  req.sessionId = payload.sessionId || null;
 
   // ── Step 2: Platform role check ──
   if (rule.platform_role) {

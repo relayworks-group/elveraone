@@ -61,6 +61,15 @@ export const authRepository = {
     return count > 0;
   },
 
+  async getNotificationPreferences(userId) {
+    const user = await User.findByPk(userId, { attributes: ['notification_preferences'] });
+    return user?.notification_preferences || null;
+  },
+
+  async setNotificationPreferences(userId, preferences) {
+    await User.update({ notification_preferences: preferences }, { where: { id: userId } });
+  },
+
   async findByIdWithMemberships(userId) {
     return User.findByPk(userId, {
       attributes: ['id', 'email', 'name', 'email_verified_at', 'mfa_enabled', 'current_workspace_id', 'created_at'],

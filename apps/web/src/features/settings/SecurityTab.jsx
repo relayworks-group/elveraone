@@ -9,6 +9,7 @@ import { PasswordInput } from '@/components/ui/password-input';
 import { Modal } from '@/components/ui/modal';
 import { I } from '@/components/ui/icon';
 import { api } from '@/lib/api';
+import { useSessions, useRevokeSession } from '@/lib/queries/auth';
 import { MfaSettings } from './MfaSettings';
 import { SettingsCard } from './SettingsCard';
 
@@ -95,28 +96,114 @@ function PasswordCard() {
   );
 }
 
+/** Short label like "Chrome on macOS" extracted from a UA string. */
+function deviceFromUA(ua) {
+  if (!ua) return 'Unknown device';
+  const os = /Mac OS X/.test(ua) ? 'macOS'
+    : /Windows/.test(ua) ? 'Windows'
+    : /Android/.test(ua) ? 'Android'
+    : /iPhone|iPad/.test(ua) ? 'iOS'
+    : /Linux/.test(ua) ? 'Linux'
+    : 'Unknown OS';
+  const browser = /Edg\//.test(ua) ? 'Edge'
+    : /Chrome\//.test(ua) ? 'Chrome'
+    : /Firefox\//.test(ua) ? 'Firefox'
+    : /Safari\//.test(ua) ? 'Safari'
+    : 'Browser';
+  return `${browser} · ${os}`;
+}
+
+function ActiveSessionsCard() {
+  const sessionsQ = useSessions();
+  const revoke = useRevokeSession();
+  const [pending, setPending] = useState(null); // the session being asked about
+
+  const closeConfirm = () => setPending(null);
+
+  const confirmRevoke = async () => {
+    if (!pending) return;
+    try {
+      await revoke.mutateAsync(pending.id);
+      toast.success('Session revoked');
+      closeConfirm();
+    } catch (err) {
+      toast.error(err.message || 'Failed to revoke session');
+    }
+  };
+
+  const sessions = sessionsQ.data || [];
+
+  return (
+    <SettingsCard title="Active sessions" desc="Devices currently signed in to your account.">
+      {sessionsQ.isLoading && (
+        <div className="py-6 flex items-center justify-center">
+          <I.refresh size={18} className="text-slate-400 animate-spin" />
+        </div>
+      )}
+
+      {!sessionsQ.isLoading && sessions.length === 0 && (
+        <p className="text-sm text-slate-500 py-4">No active sessions found.</p>
+      )}
+
+      {sessions.map((s) => (
+        <div key={s.id} className="flex items-center gap-3 py-2.5 border-b border-slate-50 last:border-b-0">
+          <I.shieldCheck size={16} className="text-slate-400 shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium text-slate-900">{deviceFromUA(s.userAgent)}</p>
+            <p className="text-xs text-slate-500">
+              {s.ip || 'Unknown IP'} · started {s.createdAt ? new Date(s.createdAt).toLocaleString() : '—'}
+            </p>
+          </div>
+          {s.current ? (
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+              This device
+            </span>
+          ) : (
+            <button
+              onClick={() => setPending(s)}
+              disabled={revoke.isPending}
+              className="text-xs font-medium text-red-600 hover:text-red-700 disabled:opacity-50"
+            >
+              Revoke
+            </button>
+          )}
+        </div>
+      ))}
+
+      <Modal
+        open={!!pending}
+        onClose={closeConfirm}
+        title="Revoke this session?"
+        description={
+          pending
+            ? `${deviceFromUA(pending.userAgent)} · ${pending.ip || 'Unknown IP'} will be signed out immediately and will need to log in again.`
+            : ''
+        }
+        icon={<I.alertTri size={18} />}
+        tone="red"
+        footer={
+          <>
+            <Button variant="outline" onClick={closeConfirm}>Cancel</Button>
+            <Button
+              variant="destructive"
+              disabled={revoke.isPending}
+              onClick={confirmRevoke}
+            >
+              {revoke.isPending ? 'Revoking…' : 'Revoke session'}
+            </Button>
+          </>
+        }
+      />
+    </SettingsCard>
+  );
+}
+
 export function SecurityTab() {
   return (
     <>
       <PasswordCard />
       <MfaSettings />
-      <SettingsCard title="Active sessions" desc="Devices currently signed in to your account.">
-        <div className="space-y-0">
-          <div className="flex items-center gap-3 py-2.5">
-            <I.shieldCheck size={16} className="text-slate-400" />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium">This device</p>
-              <p className="text-xs text-slate-500">Current browser · Active now</p>
-            </div>
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-              Active
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-400 mt-3">
-            Multi-device session listing isn't available yet — coming with the session-management endpoint.
-          </p>
-        </div>
-      </SettingsCard>
+      <ActiveSessionsCard />
     </>
   );
 }

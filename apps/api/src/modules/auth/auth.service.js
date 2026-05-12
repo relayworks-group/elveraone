@@ -91,7 +91,7 @@ export const authService = {
    * @param {{ email: string, password: string, remember?: boolean }} data
    * @returns {Promise<{ user: object, accessToken: string, refreshToken: string, sessionId: string, remember: boolean }>}
    */
-  async login({ email, password, remember = false }) {
+  async login({ email, password, remember = false }, meta = {}) {
     const user = await authRepository.findByEmail(email);
 
     // Generic message — don't reveal whether account exists
@@ -116,11 +116,10 @@ export const authService = {
     }
 
     // Create session (access token + refresh token in Redis)
-    const { accessToken, refreshToken, sessionId } = await sessionManager.create({
-      id: user.id,
-      email: user.email,
-      name: user.name,
-    });
+    const { accessToken, refreshToken, sessionId } = await sessionManager.create(
+      { id: user.id, email: user.email, name: user.name },
+      meta,
+    );
 
     return {
       user: {
@@ -139,7 +138,7 @@ export const authService = {
   /**
    * Complete login with MFA code (TOTP or recovery code).
    */
-  async mfaLogin(userId, code) {
+  async mfaLogin(userId, code, meta = {}) {
     const user = await authRepository.findById(userId);
     if (!user || !user.mfa_enabled || !user.mfa_secret) {
       throw new UnauthorizedError('Invalid MFA request');
@@ -159,11 +158,10 @@ export const authService = {
     }
 
     // Create session
-    const { accessToken, refreshToken, sessionId } = await sessionManager.create({
-      id: user.id,
-      email: user.email,
-      name: user.name,
-    });
+    const { accessToken, refreshToken, sessionId } = await sessionManager.create(
+      { id: user.id, email: user.email, name: user.name },
+      meta,
+    );
 
     return {
       user: { id: user.id, email: user.email, name: user.name, email_verified_at: user.email_verified_at },
@@ -394,5 +392,40 @@ export const authService = {
     await sessionManager.destroyAllForUser(userId);
 
     return { message: 'Password updated' };
+  },
+
+  /**
+   * List the user's active sessions (one entry per browser/device with a
+   * valid refresh token). Marks the session id used by the current request
+   * so the UI can label it "This device".
+   */
+  async listSessions(userId, currentSessionId) {
+    const sessions = await sessionManager.listForUser(userId);
+    return sessions.map((s) => ({ ...s, current: s.id === currentSessionId }));
+  },
+
+  /**
+   * Revoke a single session. Refuses to revoke the current session through
+   * this endpoint — that's what /auth/logout is for and prevents the user
+   * from accidentally signing themselves out via the sessions list.
+   */
+  /** Notification preferences are stored as a free-form JSON map. */
+  async getNotificationPreferences(userId) {
+    const prefs = await authRepository.getNotificationPreferences(userId);
+    return prefs || {};
+  },
+
+  async setNotificationPreferences(userId, preferences) {
+    await authRepository.setNotificationPreferences(userId, preferences);
+    return { message: 'Preferences saved' };
+  },
+
+  async revokeSession(userId, sessionId, currentSessionId) {
+    if (sessionId === currentSessionId) {
+      throw new ValidationError('Use logout to end the current session.');
+    }
+    const ok = await sessionManager.revokeForUser(userId, sessionId);
+    if (!ok) throw new UnauthorizedError('Session not found');
+    return { message: 'Session revoked' };
   },
 };

@@ -1,5 +1,8 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
+import { queryClient } from '@/lib/query-client';
 import { AuthProvider } from '@/lib/auth';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { PublicOnlyRoute } from '@/components/PublicOnlyRoute';
@@ -13,13 +16,30 @@ import { VerifyEmail } from '@/features/auth/VerifyEmail';
 import { Onboarding } from '@/features/onboarding/Onboarding';
 import { GetStarted } from '@/features/onboarding/GetStarted';
 import { NotFound } from '@/features/NotFound';
-import { SettingsPage } from '@/features/settings/SettingsPage';
+import { I } from '@/components/ui/icon';
+
+// Dashboard pulls in echarts (~1MB) — load on demand, not in the main bundle.
+const Dashboard = lazy(() =>
+  import('@/features/dashboard/Dashboard').then((m) => ({ default: m.Dashboard })),
+);
+const SettingsPage = lazy(() =>
+  import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
+
+function RouteFallback() {
+  return (
+    <div className="flex items-center justify-center min-h-[50vh] text-slate-400">
+      <I.loader size={24} className="animate-spin" />
+    </div>
+  );
+}
 
 export function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <Toaster position="top-right" richColors closeButton />
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <Toaster position="top-right" richColors closeButton />
         <Routes>
           {/* Auth screens — only accessible when NOT logged in */}
           <Route element={<PublicOnlyRoute />}>
@@ -40,12 +60,14 @@ export function App() {
             {/* App — sidebar layout */}
             <Route element={<AppLayout />}>
               <Route path="/get-started" element={<GetStarted />} />
-              <Route path="/" element={
-                <div className="p-6">
-                  <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
-                  <p className="text-slate-500 mt-1">Coming soon.</p>
-                </div>
-              } />
+              <Route
+                path="/"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <Dashboard />
+                  </Suspense>
+                }
+              />
               <Route path="/expenses" element={<Placeholder title="Expenses" />} />
               <Route path="/inventory" element={<Placeholder title="Inventory" />} />
               <Route path="/products" element={<Placeholder title="Products" />} />
@@ -62,7 +84,14 @@ export function App() {
               <Route path="/payroll/staff" element={<Placeholder title="Staff Members" />} />
               <Route path="/payroll/payruns" element={<Placeholder title="Payrun" />} />
               <Route path="/payroll/super" element={<Placeholder title="Superannuation" />} />
-              <Route path="/settings" element={<SettingsPage />} />
+              <Route
+                path="/settings"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <SettingsPage />
+                  </Suspense>
+                }
+              />
               <Route path="/billing" element={<Navigate to="/settings?tab=billing" replace />} />
               <Route path="/settings/business" element={<Navigate to="/settings?tab=general" replace />} />
               <Route path="/settings/members" element={<Navigate to="/settings?tab=members" replace />} />
@@ -80,6 +109,7 @@ export function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </AuthProvider>
+      </QueryClientProvider>
     </BrowserRouter>
   );
 }

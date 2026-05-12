@@ -43,7 +43,10 @@ export const authController = {
   },
 
   async login(req, res) {
-    const result = await authService.login(req.body);
+    const result = await authService.login(req.body, {
+      userAgent: req.get('user-agent') || null,
+      ip: req.ip || null,
+    });
 
     // If MFA is required, return early with mfa_required flag
     if (result.mfa_required) {
@@ -64,7 +67,10 @@ export const authController = {
 
   async mfaLogin(req, res) {
     const { user_id, code } = req.body;
-    const { user, accessToken, refreshToken, sessionId } = await authService.mfaLogin(user_id, code);
+    const { user, accessToken, refreshToken, sessionId } = await authService.mfaLogin(user_id, code, {
+      userAgent: req.get('user-agent') || null,
+      ip: req.ip || null,
+    });
     // MFA login uses the persistent (remember-me) duration by default —
     // a user who set up 2FA explicitly opted into longer-lived sessions.
     const cookies = buildAuthCookies(true);
@@ -157,5 +163,25 @@ export const authController = {
   async changePassword(req, res) {
     await authService.changePassword(req.userId, req.body.current_password, req.body.new_password);
     res.json({ message: 'Password updated' });
+  },
+
+  async listSessions(req, res) {
+    const sessions = await authService.listSessions(req.userId, req.sessionId);
+    res.json({ data: sessions });
+  },
+
+  async revokeSession(req, res) {
+    const result = await authService.revokeSession(req.userId, req.params.sessionId, req.sessionId);
+    res.json(result);
+  },
+
+  async getNotificationPreferences(req, res) {
+    const prefs = await authService.getNotificationPreferences(req.userId);
+    res.json({ data: prefs });
+  },
+
+  async putNotificationPreferences(req, res) {
+    await authService.setNotificationPreferences(req.userId, req.body.preferences);
+    res.json({ message: 'Preferences saved' });
   },
 };

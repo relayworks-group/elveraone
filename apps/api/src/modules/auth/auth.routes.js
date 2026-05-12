@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { validate } from '../../middleware/validate.js';
 import { authRateLimiter } from '../../middleware/rate-limit.js';
-import { RegisterSchema, LoginSchema, VerifyEmailSchema, ForgotPasswordSchema, ResetPasswordSchema, UpdateProfileSchema, ChangePasswordSchema } from '@elvera/shared';
+import { RegisterSchema, LoginSchema, VerifyEmailSchema, ForgotPasswordSchema, ResetPasswordSchema, UpdateProfileSchema, ChangePasswordSchema, NotificationPreferencesSchema } from '@elvera/shared';
 import { authController } from './auth.controller.js';
 import { z } from 'zod';
 
@@ -14,6 +14,14 @@ authRoutes.use(authRateLimiter);
 authRoutes.get('/me', authController.me);
 authRoutes.patch('/me', validate({ body: UpdateProfileSchema }), authController.updateMe);
 authRoutes.post('/change-password', validate({ body: ChangePasswordSchema }), authController.changePassword);
+
+// Sessions — list + revoke (current device cannot be revoked via this endpoint)
+authRoutes.get('/sessions', authController.listSessions);
+authRoutes.delete('/sessions/:sessionId', authController.revokeSession);
+
+// Notification preferences
+authRoutes.get('/notification-preferences', authController.getNotificationPreferences);
+authRoutes.put('/notification-preferences', validate({ body: NotificationPreferencesSchema }), authController.putNotificationPreferences);
 authRoutes.post('/register', validate({ body: RegisterSchema }), authController.register);
 authRoutes.post('/login', validate({ body: LoginSchema }), authController.login);
 authRoutes.post('/refresh', authController.refresh);
