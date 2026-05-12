@@ -9,6 +9,7 @@ export const RegisterSchema = z.object({
 export const LoginSchema = z.object({
   email: z.string().email().max(255).transform(v => v.toLowerCase().trim()),
   password: z.string().min(1),
+  remember: z.boolean().optional().default(false),
 });
 
 export const VerifyEmailSchema = z.object({

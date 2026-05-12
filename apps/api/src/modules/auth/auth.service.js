@@ -85,10 +85,13 @@ export const authService = {
    * Login: verify credentials, check account status,
    * issue access token + refresh token, create Redis session.
    *
-   * @param {{ email: string, password: string }} data
-   * @returns {Promise<{ user: object, accessToken: string, refreshToken: string, sessionId: string }>}
+   * `remember` controls cookie lifetime: true → 30-day persistent cookies,
+   * false → session-only cookies that expire when the browser closes.
+   *
+   * @param {{ email: string, password: string, remember?: boolean }} data
+   * @returns {Promise<{ user: object, accessToken: string, refreshToken: string, sessionId: string, remember: boolean }>}
    */
-  async login({ email, password }) {
+  async login({ email, password, remember = false }) {
     const user = await authRepository.findByEmail(email);
 
     // Generic message — don't reveal whether account exists
@@ -129,6 +132,7 @@ export const authService = {
       accessToken,
       refreshToken,
       sessionId,
+      remember,
     };
   },
 

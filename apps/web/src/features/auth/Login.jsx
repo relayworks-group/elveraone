@@ -58,7 +58,7 @@ export function Login() {
     setUnverifiedEmail('');
     setResendStatus('');
     try {
-      const result = await login(data);
+      const result = await login({ ...data, remember });
 
       if (result.mfa_required) {
         setMfaRequired(true);

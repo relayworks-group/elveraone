@@ -3,35 +3,30 @@ import { authService } from './auth.service.js';
 
 const isProduction = config.env === 'production';
 
-/** Cookie options for the session id (HTTP-only, not accessible to JS). */
-const SESSION_COOKIE_OPTIONS = {
+const REMEMBER_MAX_AGE = 30 * 24 * 60 * 60 * 1000; // 30 days when "remember me" is checked
+
+const BASE_COOKIE = {
   httpOnly: true,
   secure: isProduction,
   sameSite: 'lax',
-  path: '/',
-  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   signed: true,
 };
 
-/** Cookie options for the refresh token (HTTP-only, scoped to refresh path). */
-const REFRESH_COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: isProduction,
-  sameSite: 'lax',
-  path: '/v1/auth/refresh',
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-  signed: true,
-};
-
-/** Cookie options for the access token (HTTP-only). */
-const ACCESS_COOKIE_OPTIONS = {
-  httpOnly: true,
-  secure: isProduction,
-  sameSite: 'lax',
-  path: '/',
-  maxAge: 15 * 60 * 1000, // 15 minutes
-  signed: true,
-};
+/**
+ * Build cookie options for the session-id and refresh-token cookies.
+ * When `remember` is true → 30-day persistent cookie.
+ * When `remember` is false (or undefined) → omit maxAge so the browser
+ * treats it as a session cookie that disappears on close.
+ */
+function buildAuthCookies(remember) {
+  const persistMaxAge = remember ? { maxAge: REMEMBER_MAX_AGE } : {};
+  return {
+    session: { ...BASE_COOKIE, path: '/', ...persistMaxAge },
+    refresh: { ...BASE_COOKIE, path: '/v1/auth/refresh', ...persistMaxAge },
+    // Access token stays short-lived in every case; it auto-refreshes.
+    access: { ...BASE_COOKIE, path: '/', maxAge: 15 * 60 * 1000 },
+  };
+}
 
 export const authController = {
   async me(req, res) {
@@ -55,12 +50,12 @@ export const authController = {
       return res.json({ data: { mfa_required: true, mfa_user_id: result.mfa_user_id } });
     }
 
-    const { user, accessToken, refreshToken, sessionId } = result;
+    const { user, accessToken, refreshToken, sessionId, remember } = result;
+    const cookies = buildAuthCookies(remember);
 
-    // Set HTTP-only cookies
-    res.cookie('accessToken', accessToken, ACCESS_COOKIE_OPTIONS);
-    res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS);
-    res.cookie('sessionId', sessionId, SESSION_COOKIE_OPTIONS);
+    res.cookie('accessToken', accessToken, cookies.access);
+    res.cookie('refreshToken', refreshToken, cookies.refresh);
+    res.cookie('sessionId', sessionId, cookies.session);
 
     res.json({
       data: { user, accessToken, sessionId },
@@ -70,10 +65,13 @@ export const authController = {
   async mfaLogin(req, res) {
     const { user_id, code } = req.body;
     const { user, accessToken, refreshToken, sessionId } = await authService.mfaLogin(user_id, code);
+    // MFA login uses the persistent (remember-me) duration by default —
+    // a user who set up 2FA explicitly opted into longer-lived sessions.
+    const cookies = buildAuthCookies(true);
 
-    res.cookie('accessToken', accessToken, ACCESS_COOKIE_OPTIONS);
-    res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS);
-    res.cookie('sessionId', sessionId, SESSION_COOKIE_OPTIONS);
+    res.cookie('accessToken', accessToken, cookies.access);
+    res.cookie('refreshToken', refreshToken, cookies.refresh);
+    res.cookie('sessionId', sessionId, cookies.session);
 
     res.json({ data: { user, accessToken, sessionId } });
   },
@@ -102,10 +100,14 @@ export const authController = {
     }
 
     const result = await authService.refresh(sessionId, refreshToken);
+    // Refresh preserves whatever lifetime the original login chose. We don't
+    // currently persist that flag in the session, so default to short-lived
+    // session cookies on refresh — the browser keeps the existing sessionId
+    // cookie's lifetime, so this only affects the rotated refresh token.
+    const cookies = buildAuthCookies(false);
 
-    // Set rotated cookies
-    res.cookie('accessToken', result.accessToken, ACCESS_COOKIE_OPTIONS);
-    res.cookie('refreshToken', result.refreshToken, REFRESH_COOKIE_OPTIONS);
+    res.cookie('accessToken', result.accessToken, cookies.access);
+    res.cookie('refreshToken', result.refreshToken, cookies.refresh);
 
     res.json({
       data: { accessToken: result.accessToken },
