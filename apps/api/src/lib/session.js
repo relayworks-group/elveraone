@@ -20,7 +20,7 @@ export const sessionManager = {
    * @param {{ id: string, email: string, name: string }} user
    * @returns {Promise<{ accessToken: string, refreshToken: string, sessionId: string }>}
    */
-  async create(user) {
+  async create(user, meta = {}) {
     const sessionId = generateId();
     const familyId = generateId(); // for refresh token reuse detection
 
@@ -35,7 +35,8 @@ export const sessionManager = {
     const refreshToken = randomBytes(48).toString('base64url');
     const refreshHash = hashToken(refreshToken);
 
-    // Store session in Redis
+    // Store session in Redis. meta is optional context (userAgent, ip)
+    // captured at login time so the user can later identify each session.
     await redis.set(
       `${SESSION_PREFIX}${sessionId}`,
       JSON.stringify({
@@ -43,6 +44,9 @@ export const sessionManager = {
         refreshHash,
         familyId,
         createdAt: Date.now(),
+        lastSeenAt: Date.now(),
+        userAgent: meta.userAgent || null,
+        ip: meta.ip || null,
       }),
       'EX',
       REFRESH_TTL
@@ -147,5 +151,60 @@ export const sessionManager = {
     }
 
     return keysToDelete.length;
+  },
+
+  /**
+   * List all sessions for a given user, ordered newest first.
+   * Each entry exposes safe metadata only — no refresh hashes.
+   *
+   * @param {string} userId
+   * @returns {Promise<Array<{ id: string, createdAt: number, lastSeenAt: number, userAgent: string|null, ip: string|null }>>}
+   */
+  async listForUser(userId) {
+    let cursor = '0';
+    const sessions = [];
+
+    do {
+      const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', `${SESSION_PREFIX}*`, 'COUNT', 100);
+      cursor = nextCursor;
+
+      for (const key of keys) {
+        const raw = await redis.get(key);
+        if (!raw) continue;
+        let s;
+        try { s = JSON.parse(raw); } catch { continue; }
+        if (s.userId !== userId) continue;
+        sessions.push({
+          id: key.slice(SESSION_PREFIX.length),
+          createdAt: s.createdAt || null,
+          lastSeenAt: s.lastSeenAt || s.createdAt || null,
+          userAgent: s.userAgent || null,
+          ip: s.ip || null,
+        });
+      }
+    } while (cursor !== '0');
+
+    sessions.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    return sessions;
+  },
+
+  /**
+   * Revoke a specific session id. Only succeeds if the session belongs
+   * to the given user — prevents lateral attempts to revoke other users.
+   *
+   * @returns {Promise<boolean>} true if a session was revoked
+   */
+  async revokeForUser(userId, sessionId) {
+    const key = `${SESSION_PREFIX}${sessionId}`;
+    const raw = await redis.get(key);
+    if (!raw) return false;
+    try {
+      const s = JSON.parse(raw);
+      if (s.userId !== userId) return false;
+    } catch {
+      return false;
+    }
+    await redis.del(key);
+    return true;
   },
 };

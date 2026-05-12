@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
-import { Loader2 } from 'lucide-react';
+import { I } from '@/components/ui/icon';
 
 /**
  * Route that's only accessible when NOT logged in.
@@ -13,8 +13,14 @@ export function PublicOnlyRoute() {
 
   if (isLoading) {
     return (
-      <div className="fixed inset-0 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 flex items-center justify-center">
-        <Loader2 className="w-7 h-7 animate-spin text-white/40" />
+      <div
+        className="fixed inset-0 flex items-center justify-center"
+        style={{
+          background:
+            'radial-gradient(at 30% 20%, oklch(0.25 0.06 260) 0%, transparent 50%), radial-gradient(at 70% 80%, oklch(0.22 0.08 280) 0%, transparent 50%), oklch(0.16 0.02 260)',
+        }}
+      >
+        <I.loader size={28} className="text-white/60 animate-spin" />
       </div>
     );
   }

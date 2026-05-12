@@ -4,7 +4,7 @@ import { UnauthorizedError } from '../lib/errors.js';
 
 /**
  * Extracts and verifies JWT from cookie or Authorization header.
- * Sets req.userId on success.
+ * Sets req.userId and req.sessionId on success.
  */
 export const authenticate = (req, _res, next) => {
   const token =
@@ -16,6 +16,7 @@ export const authenticate = (req, _res, next) => {
   try {
     const payload = jwt.verify(token, config.jwt.accessSecret);
     req.userId = payload.sub;
+    req.sessionId = payload.sessionId || null;
     next();
   } catch {
     throw new UnauthorizedError('Invalid or expired token');

@@ -10,6 +10,12 @@
 export const PERMISSIONS = {
   // ─── Auth (no workspace context) ───
   'GET /auth/me':                    { workspace_role: null, platform_role: null },
+  'PATCH /auth/me':                  { workspace_role: null, platform_role: null },
+  'POST /auth/change-password':      { workspace_role: null, platform_role: null },
+  'GET /auth/sessions':              { workspace_role: null, platform_role: null },
+  'DELETE /auth/sessions/:sessionId':{ workspace_role: null, platform_role: null },
+  'GET /auth/notification-preferences': { workspace_role: null, platform_role: null },
+  'PUT /auth/notification-preferences': { workspace_role: null, platform_role: null },
   'POST /auth/register':             { workspace_role: null, platform_role: null, public: true },
   'POST /auth/login':                { workspace_role: null, platform_role: null, public: true },
   'POST /auth/refresh':              { workspace_role: null, platform_role: null, public: true },
@@ -18,6 +24,10 @@ export const PERMISSIONS = {
   'POST /auth/resend-verification':  { workspace_role: null, platform_role: null, public: true },
   'POST /auth/forgot-password':      { workspace_role: null, platform_role: null, public: true },
   'POST /auth/reset-password':       { workspace_role: null, platform_role: null, public: true },
+  'POST /auth/mfa/login':            { workspace_role: null, platform_role: null, public: true },
+  'POST /auth/mfa/setup':            { workspace_role: null, platform_role: null },
+  'POST /auth/mfa/verify':           { workspace_role: null, platform_role: null },
+  'POST /auth/mfa/disable':          { workspace_role: null, platform_role: null },
 
   // ─── Workspaces (user-scoped, no workspace context) ───
   'POST /workspaces':                { workspace_role: null, platform_role: null },

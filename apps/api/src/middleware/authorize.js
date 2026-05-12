@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { config } from '../lib/config.js';
 import { db } from '../db/models/index.js';
+import { sessionManager } from '../lib/session.js';
 import { UnauthorizedError, ForbiddenError, ValidationError } from '../lib/errors.js';
 import { PERMISSIONS } from './permissions.js';
 
@@ -22,7 +23,7 @@ function matchRoute(method, path) {
   const segments = clean.split('/').filter(Boolean);
   for (let i = segments.length - 1; i >= 0; i--) {
     // Try replacing this segment with common param names
-    const paramNames = [':id', ':memberId'];
+    const paramNames = [':id', ':memberId', ':sessionId', ':workspaceId', ':inviteId'];
     for (const param of paramNames) {
       const trial = [...segments];
       trial[i] = param;
@@ -71,6 +72,12 @@ export const authorize = async (req, _res, next) => {
   }
 
   req.userId = payload.sub;
+  req.sessionId = payload.sessionId || req.signedCookies?.sessionId || null;
+
+  if (req.sessionId) {
+    const live = await sessionManager.get(req.sessionId);
+    if (!live) throw new UnauthorizedError('Session has been revoked');
+  }
 
   // ── Step 2: Platform role check ──
   if (rule.platform_role) {

@@ -1,4 +1,8 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { Toaster } from 'sonner';
+import { queryClient } from '@/lib/query-client';
 import { AuthProvider } from '@/lib/auth';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { PublicOnlyRoute } from '@/components/PublicOnlyRoute';
@@ -12,11 +16,30 @@ import { VerifyEmail } from '@/features/auth/VerifyEmail';
 import { Onboarding } from '@/features/onboarding/Onboarding';
 import { GetStarted } from '@/features/onboarding/GetStarted';
 import { NotFound } from '@/features/NotFound';
+import { I } from '@/components/ui/icon';
+
+// Dashboard pulls in echarts (~1MB) — load on demand, not in the main bundle.
+const Dashboard = lazy(() =>
+  import('@/features/dashboard/Dashboard').then((m) => ({ default: m.Dashboard })),
+);
+const SettingsPage = lazy(() =>
+  import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
+
+function RouteFallback() {
+  return (
+    <div className="flex items-center justify-center min-h-[50vh] text-slate-400">
+      <I.loader size={24} className="animate-spin" />
+    </div>
+  );
+}
 
 export function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <Toaster position="top-right" richColors closeButton />
         <Routes>
           {/* Auth screens — only accessible when NOT logged in */}
           <Route element={<PublicOnlyRoute />}>
@@ -37,12 +60,14 @@ export function App() {
             {/* App — sidebar layout */}
             <Route element={<AppLayout />}>
               <Route path="/get-started" element={<GetStarted />} />
-              <Route path="/" element={
-                <div className="p-6">
-                  <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
-                  <p className="text-slate-500 mt-1">Coming soon.</p>
-                </div>
-              } />
+              <Route
+                path="/"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <Dashboard />
+                  </Suspense>
+                }
+              />
               <Route path="/expenses" element={<Placeholder title="Expenses" />} />
               <Route path="/inventory" element={<Placeholder title="Inventory" />} />
               <Route path="/products" element={<Placeholder title="Products" />} />
@@ -53,19 +78,24 @@ export function App() {
               <Route path="/orders" element={<Placeholder title="Orders" />} />
               <Route path="/invoices" element={<Placeholder title="Invoices" />} />
               <Route path="/pos" element={<Placeholder title="Point of Sale" />} />
-              <Route path="/banking" element={<Placeholder title="Bank Reconciliation" />} />
+              <Route path="/banking" element={<Placeholder title="Banking" />} />
               <Route path="/accounts" element={<Placeholder title="Chart of Accounts" />} />
-              <Route path="/reports/trial-balance" element={<Placeholder title="Trial Balance" />} />
-              <Route path="/reports/profit-and-loss" element={<Placeholder title="Profit & Loss" />} />
-              <Route path="/reports/balance-sheet" element={<Placeholder title="Balance Sheet" />} />
-              <Route path="/reports/cash-flow" element={<Placeholder title="Cash Flow" />} />
-              <Route path="/reports/bas" element={<Placeholder title="Business Activity Statement" />} />
+              <Route path="/reports" element={<Placeholder title="Reports" />} />
               <Route path="/payroll/staff" element={<Placeholder title="Staff Members" />} />
               <Route path="/payroll/payruns" element={<Placeholder title="Payrun" />} />
               <Route path="/payroll/super" element={<Placeholder title="Superannuation" />} />
-              <Route path="/billing" element={<Placeholder title="Billing" />} />
-              <Route path="/settings/members" element={<Placeholder title="Members" />} />
-              <Route path="/settings/business" element={<Placeholder title="Business Setup" />} />
+              <Route
+                path="/settings"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <SettingsPage />
+                  </Suspense>
+                }
+              />
+              <Route path="/billing" element={<Navigate to="/settings?tab=billing" replace />} />
+              <Route path="/settings/business" element={<Navigate to="/settings?tab=general" replace />} />
+              <Route path="/settings/members" element={<Navigate to="/settings?tab=members" replace />} />
+              <Route path="/settings/security" element={<Navigate to="/settings?tab=security" replace />} />
             </Route>
           </Route>
 
@@ -79,6 +109,7 @@ export function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </AuthProvider>
+      </QueryClientProvider>
     </BrowserRouter>
   );
 }

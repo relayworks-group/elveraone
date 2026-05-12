@@ -1,167 +1,331 @@
-import { NavLink } from 'react-router-dom';
-import {
-  LayoutDashboard, PlayCircle, Receipt, Boxes, Package, Users, Mail, Store,
-  ShoppingCart, FileText, CreditCard, Building2, FileSpreadsheet, PieChart, BarChart3,
-  Wallet, Banknote, PiggyBank, X, Tag,
-} from 'lucide-react';
+import { useRef, useEffect, useState } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
+import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { Logo } from '@/components/ui/logo';
+import { Avatar } from '@/components/ui/avatar';
+import { I } from '@/components/ui/icon';
 
 const NAV_SECTIONS = [
   {
+    label: 'Overview',
     items: [
-      { label: 'Get Started', icon: PlayCircle, path: '/get-started' },
-      { label: 'Dashboard', icon: LayoutDashboard, path: '/' },
+      { label: 'Dashboard', icon: I.dashboard, path: '/' },
+      { label: 'Get started', icon: I.sparkles, path: '/get-started', badgeKey: 'getStarted' },
     ],
-    activeColor: 'bg-blue-100 text-blue-700',
-    hoverColor: 'hover:bg-blue-50 hover:text-blue-700',
   },
   {
     label: 'Purchasing',
     items: [
-      { label: 'Expenses', icon: Receipt, path: '/expenses' },
-      { label: 'Inventory', icon: Boxes, path: '/inventory' },
+      { label: 'Expenses', icon: I.receipt, path: '/expenses' },
+      { label: 'Inventory', icon: I.boxes, path: '/inventory' },
     ],
-    activeColor: 'bg-red-100 text-red-700',
-    hoverColor: 'hover:bg-red-50 hover:text-red-700',
   },
   {
     label: 'Ecommerce',
     items: [
-      { label: 'Products', icon: Package, path: '/products' },
-      { label: 'Customers', icon: Users, path: '/customers' },
-      { label: 'Email & SMS', icon: Mail, path: '/campaigns' },
-      { label: 'Storefront', icon: Store, path: '/storefront' },
-      { label: 'Discount Codes', icon: Tag, path: '/discount-codes' },
+      { label: 'Products', icon: I.pkg, path: '/products' },
+      { label: 'Customers', icon: I.users, path: '/customers' },
+      { label: 'Email & SMS', icon: I.mail, path: '/campaigns' },
+      { label: 'Storefront', icon: I.store, path: '/storefront' },
+      { label: 'Discount codes', icon: I.tag, path: '/discount-codes' },
     ],
-    activeColor: 'bg-emerald-100 text-emerald-700',
-    hoverColor: 'hover:bg-emerald-50 hover:text-emerald-700',
   },
   {
     label: 'Sales',
     items: [
-      { label: 'Orders', icon: ShoppingCart, path: '/orders' },
-      { label: 'Invoices', icon: FileText, path: '/invoices' },
-      { label: 'Point of Sale', icon: CreditCard, path: '/pos' },
+      { label: 'Orders', icon: I.cart, path: '/orders' },
+      { label: 'Invoices', icon: I.file, path: '/invoices', badgeKey: 'invoicesUnpaid' },
+      { label: 'Point of sale', icon: I.terminal, path: '/pos' },
     ],
-    activeColor: 'bg-blue-100 text-blue-700',
-    hoverColor: 'hover:bg-blue-50 hover:text-blue-700',
   },
   {
     label: 'Accounting',
     items: [
-      { label: 'Bank Reconciliation', icon: Building2, path: '/banking' },
-      { label: 'Chart of Accounts', icon: Building2, path: '/accounts' },
-      { label: 'Trial Balance', icon: FileSpreadsheet, path: '/reports/trial-balance' },
-      { label: 'Profit & Loss', icon: PieChart, path: '/reports/profit-and-loss' },
-      { label: 'Balance Sheet', icon: BarChart3, path: '/reports/balance-sheet' },
-      { label: 'Cash Flow', icon: Wallet, path: '/reports/cash-flow' },
-      { label: 'BAS', icon: FileSpreadsheet, path: '/reports/bas', requireGst: true },
+      { label: 'Banking', icon: I.bank, path: '/banking', badgeKey: 'bankingUnreconciled' },
+      { label: 'Chart of accounts', icon: I.layers, path: '/accounts' },
+      { label: 'Reports', icon: I.trend, path: '/reports' },
     ],
-    activeColor: 'bg-purple-100 text-purple-700',
-    hoverColor: 'hover:bg-purple-50 hover:text-purple-700',
   },
   {
     label: 'Payroll',
     requireStaff: true,
     items: [
-      { label: 'Staff Members', icon: Users, path: '/payroll/staff' },
-      { label: 'Payrun', icon: Banknote, path: '/payroll/payruns' },
-      { label: 'Superannuation', icon: PiggyBank, path: '/payroll/super' },
+      { label: 'Staff members', icon: I.users, path: '/payroll/staff' },
+      { label: 'Payrun', icon: I.banknote, path: '/payroll/payruns' },
+      { label: 'Superannuation', icon: I.piggy, path: '/payroll/super' },
     ],
-    activeColor: 'bg-orange-100 text-orange-700',
-    hoverColor: 'hover:bg-orange-50 hover:text-orange-700',
-  },
-  {
-    label: 'Settings',
-    items: [
-      { label: 'Billing', icon: CreditCard, path: '/billing' },
-      { label: 'Members', icon: Users, path: '/settings/members' },
-      { label: 'Business Setup', icon: Building2, path: '/settings/business' },
-    ],
-    activeColor: 'bg-slate-100 text-slate-700',
-    hoverColor: 'hover:bg-slate-50 hover:text-slate-700',
   },
 ];
 
-function NavItem({ item, activeColor, hoverColor }) {
+function NavItem({ item, collapsed, badge, onSelect }) {
   const Icon = item.icon;
+  const iconRef = useRef(null);
+  const animate = () => iconRef.current?.startAnimation?.();
+  const reset = () => iconRef.current?.stopAnimation?.();
 
   return (
     <NavLink
       to={item.path}
       end={item.path === '/'}
+      onClick={onSelect}
+      onMouseEnter={animate}
+      onMouseLeave={reset}
+      onFocus={animate}
+      onBlur={reset}
+      title={collapsed ? item.label : undefined}
       className={({ isActive }) =>
         cn(
-          'flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all duration-150 mb-0.5',
-          isActive
-            ? `${activeColor} font-medium shadow-sm`
-            : `text-slate-600 ${hoverColor}`
+          'w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm transition-colors text-left',
+          isActive ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100',
+          collapsed && 'justify-center',
         )
       }
     >
-      <Icon className="w-4 h-4 flex-shrink-0" />
-      {item.label}
+      {({ isActive }) => (
+        <>
+          <Icon ref={iconRef} size={15} className="shrink-0" />
+          {!collapsed && (
+            <>
+              <span className="flex-1 truncate">{item.label}</span>
+              {badge != null && (
+                <span
+                  className={cn(
+                    'text-[10px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums',
+                    isActive ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600',
+                  )}
+                >
+                  {badge}
+                </span>
+              )}
+            </>
+          )}
+        </>
+      )}
     </NavLink>
   );
 }
 
-export function Sidebar({ onClose }) {
+function WorkspaceSwitcher({ collapsed, onItemSelect }) {
+  const { currentWorkspace, memberships, refresh } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [switching, setSwitching] = useState(null);
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
+
+  const planLabel = currentWorkspace?.plan === 'trial'
+    ? 'Trial'
+    : currentWorkspace?.plan
+      ? currentWorkspace.plan.charAt(0).toUpperCase() + currentWorkspace.plan.slice(1)
+      : '';
+
+  const handleSwitch = async (workspaceId) => {
+    if (workspaceId === currentWorkspace?.id) {
+      setOpen(false);
+      return;
+    }
+    setSwitching(workspaceId);
+    try {
+      await api(`/workspaces/${workspaceId}/switch`, { method: 'POST' });
+      await refresh();
+      toast.success('Workspace switched');
+      setOpen(false);
+    } catch (err) {
+      toast.error(err.message || 'Failed to switch workspace');
+    } finally {
+      setSwitching(null);
+    }
+  };
+
+  const handleCreate = () => {
+    setOpen(false);
+    onItemSelect?.();
+    navigate('/onboarding');
+  };
+
+  if (collapsed) {
+    return (
+      <div className="relative" ref={containerRef}>
+        <button
+          onClick={() => setOpen((o) => !o)}
+          className="rounded-md hover:bg-slate-100 p-0.5 transition-colors"
+          title={`${currentWorkspace?.name || 'Workspace'}${planLabel ? ` · ${planLabel}` : ''}`}
+        >
+          <Logo size={28} />
+        </button>
+        {open && (
+          <SwitcherDropdown
+            memberships={memberships}
+            currentId={currentWorkspace?.id}
+            switching={switching}
+            onSwitch={handleSwitch}
+            onCreate={handleCreate}
+            anchor="left-12 top-0"
+          />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative flex-1 min-w-0" ref={containerRef}>
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-center gap-2 rounded-md hover:bg-slate-100 -mx-1 px-1 py-0.5 text-left"
+      >
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-bold text-slate-900 leading-tight tracking-tight truncate">
+            ElveraOne
+          </p>
+          <p className="text-[10px] text-slate-500 leading-tight truncate">
+            {currentWorkspace?.name || 'Workspace'}{planLabel && ` · ${planLabel}`}
+          </p>
+        </div>
+        <I.chevDown size={14} className="text-slate-400 shrink-0" />
+      </button>
+      {open && (
+        <SwitcherDropdown
+          memberships={memberships}
+          currentId={currentWorkspace?.id}
+          switching={switching}
+          onSwitch={handleSwitch}
+          onCreate={handleCreate}
+          anchor="left-0 right-0 top-full mt-2"
+        />
+      )}
+    </div>
+  );
+}
+
+function SwitcherDropdown({ memberships, currentId, switching, onSwitch, onCreate, anchor }) {
+  return (
+    <div className={cn('absolute z-50 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden anim-fade', anchor)} style={{ minWidth: 220 }}>
+      <p className="px-3 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+        Your workspaces
+      </p>
+      <div className="max-h-64 overflow-y-auto pb-1">
+        {memberships.map((m) => {
+          const ws = m.workspace || {};
+          const name = ws.name || m.workspace_name || m.workspace_id;
+          const isActive = m.workspace_id === currentId;
+          const isSwitching = switching === m.workspace_id;
+          return (
+            <button
+              key={m.workspace_id}
+              onClick={() => onSwitch(m.workspace_id)}
+              disabled={isSwitching}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-slate-50 text-left disabled:opacity-60"
+            >
+              <Avatar name={name} size={24} className="rounded-md" />
+              <span className="flex-1 min-w-0 truncate text-slate-700">{name}</span>
+              {isSwitching && <I.loader size={14} className="text-slate-400 animate-spin shrink-0" />}
+              {!isSwitching && isActive && <I.check size={14} className="text-emerald-500 shrink-0" />}
+            </button>
+          );
+        })}
+        {memberships.length === 0 && (
+          <p className="px-3 py-2 text-xs text-slate-400">No workspaces yet.</p>
+        )}
+      </div>
+      <button
+        onClick={onCreate}
+        className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50 border-t border-slate-100"
+      >
+        <I.plus size={14} className="text-slate-500" />
+        <span>Create new workspace</span>
+      </button>
+    </div>
+  );
+}
+
+export function Sidebar({ collapsed = false, onClose, onItemSelect }) {
   const { currentWorkspace } = useAuth();
 
   // TODO: fetch businessSettings to check is_gst_registered and has_staff
   const businessSettings = { is_gst_registered: true, has_staff: true };
 
+  // TODO: replace with real counts from a /workspaces/nav-counts endpoint.
+  // For now, mirror the design's static badges so the UI is wired end-to-end.
+  const badges = {
+    getStarted: 3,
+    invoicesUnpaid: 4,
+    bankingUnreconciled: 47,
+  };
+
   return (
     <div className="h-full flex flex-col">
-      {/* Header */}
-      <div className="px-5 h-14 border-b border-slate-200 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2.5">
-          <img src="/logo.jpg" alt="ElveraOne" className="w-8 h-8 rounded-lg object-cover" />
-          <div>
-            <p className="text-sm font-bold text-slate-900 leading-none">ElveraOne</p>
-            <p className="text-[10px] text-slate-400 mt-0.5">eERP</p>
-          </div>
-        </div>
-        <button
-          onClick={onClose}
-          className="p-1.5 rounded-lg hover:bg-slate-100 transition-colors lg:hidden"
-        >
-          <X className="w-4 h-4 text-slate-400" />
-        </button>
+      <div className={cn('h-14 flex items-center gap-2.5 border-b border-slate-100 shrink-0', collapsed ? 'px-3 justify-center' : 'px-4')}>
+        {!collapsed && <Logo size={26} />}
+        <WorkspaceSwitcher collapsed={collapsed} onItemSelect={onItemSelect} />
+        {!collapsed && (
+          <button
+            onClick={onClose}
+            className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700 lg:hidden"
+            aria-label="Close sidebar"
+          >
+            <I.x size={14} />
+          </button>
+        )}
       </div>
 
-      {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
+      <nav className="flex-1 overflow-y-auto p-2.5 space-y-4">
         {NAV_SECTIONS.map((section, i) => {
           if (section.requireStaff && !businessSettings.has_staff) return null;
-
           const items = section.items.filter((item) => {
             if (item.requireGst && !businessSettings.is_gst_registered) return false;
             return true;
           });
-
           if (items.length === 0) return null;
-
           return (
             <div key={i}>
-              {section.label && (
-                <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider px-3 mb-1">
+              {!collapsed && section.label && (
+                <p className="px-2.5 mb-1.5 text-[10px] uppercase tracking-wider font-semibold text-slate-400">
                   {section.label}
                 </p>
               )}
-              {items.map((item) => (
-                <NavItem
-                  key={item.path}
-                  item={item}
-                  activeColor={section.activeColor}
-                  hoverColor={section.hoverColor}
-                />
-              ))}
+              <div className="space-y-0.5">
+                {items.map((item) => (
+                  <NavItem
+                    key={item.path}
+                    item={item}
+                    collapsed={collapsed}
+                    badge={item.badgeKey ? badges[item.badgeKey] : undefined}
+                    onSelect={onItemSelect}
+                  />
+                ))}
+              </div>
             </div>
           );
         })}
       </nav>
+
+      <div className="border-t border-slate-100 p-2.5 space-y-2">
+        <NavItem
+          item={{ label: 'Settings', icon: I.settings, path: '/settings' }}
+          collapsed={collapsed}
+          onSelect={onItemSelect}
+        />
+        {!collapsed && currentWorkspace?.plan === 'trial' && (
+          <div className="p-3 rounded-lg bg-gradient-to-br from-purple-50 to-blue-50 border border-purple-100">
+            <p className="text-[11px] font-semibold text-slate-900">Upgrade your plan</p>
+            <p className="text-[10px] text-slate-500 mt-0.5 leading-tight">Keep your data and unlock more.</p>
+            <button className="w-full mt-2 px-2 py-1.5 rounded-md bg-slate-900 text-white text-[11px] font-semibold">
+              Upgrade plan
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,0 +1,219 @@
+import { useEffect } from 'react';
+import { useForm, Controller } from 'react-hook-form';
+import { toast } from 'sonner';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
+import { NativeSelect } from '@/components/ui/native-select';
+import { Switch } from '@/components/ui/switch';
+import { Avatar } from '@/components/ui/avatar';
+import { I } from '@/components/ui/icon';
+import { useAuth } from '@/lib/auth';
+import { useBusinessSettings, useUpdateBusinessSettings } from '@/lib/queries/workspace';
+import { SettingsCard } from './SettingsCard';
+
+const CURRENCIES = ['AUD', 'NZD', 'USD', 'GBP'];
+
+const TIMEZONES = [
+  { value: 'Australia/Sydney', label: 'Sydney (AEST/AEDT)' },
+  { value: 'Australia/Melbourne', label: 'Melbourne (AEST/AEDT)' },
+  { value: 'Australia/Brisbane', label: 'Brisbane (AEST)' },
+  { value: 'Australia/Perth', label: 'Perth (AWST)' },
+  { value: 'Australia/Adelaide', label: 'Adelaide (ACST/ACDT)' },
+  { value: 'Australia/Hobart', label: 'Hobart (AEST/AEDT)' },
+  { value: 'Australia/Darwin', label: 'Darwin (ACST)' },
+];
+
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+function formatAbn(value) {
+  const digits = (value || '').replace(/\D/g, '').slice(0, 11);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 5) return `${digits.slice(0, 2)} ${digits.slice(2)}`;
+  if (digits.length <= 8) return `${digits.slice(0, 2)} ${digits.slice(2, 5)} ${digits.slice(5)}`;
+  return `${digits.slice(0, 2)} ${digits.slice(2, 5)} ${digits.slice(5, 8)} ${digits.slice(8)}`;
+}
+
+export function GeneralTab() {
+  const { currentWorkspace } = useAuth();
+  const settingsQ = useBusinessSettings(currentWorkspace?.id);
+  const update = useUpdateBusinessSettings(currentWorkspace?.id);
+
+  const { register, handleSubmit, control, reset, setValue, watch } = useForm({
+    defaultValues: {
+      business_name: '',
+      abn: '',
+      currency: 'AUD',
+      timezone: 'Australia/Sydney',
+      financial_year_start_month: '7',
+      accounting_basis: 'accrual',
+      is_gst_registered: false,
+      has_staff: false,
+    },
+  });
+
+  // Hydrate the form when the query lands.
+  useEffect(() => {
+    const d = settingsQ.data;
+    if (!d) return;
+    reset({
+      business_name: d.business_name || '',
+      abn: formatAbn(d.abn || ''),
+      currency: d.currency || 'AUD',
+      timezone: d.timezone || 'Australia/Sydney',
+      financial_year_start_month: String(d.financial_year_start_month || '7'),
+      accounting_basis: d.accounting_basis || 'accrual',
+      is_gst_registered: !!d.is_gst_registered,
+      has_staff: !!d.has_staff,
+    });
+  }, [settingsQ.data, reset]);
+
+  useEffect(() => {
+    if (settingsQ.isError) toast.error('Failed to load business settings');
+  }, [settingsQ.isError]);
+
+  const onSubmit = async (values) => {
+    try {
+      await update.mutateAsync({
+        ...values,
+        abn: values.abn.replace(/\s/g, ''),
+        financial_year_start_month: Number(values.financial_year_start_month),
+      });
+      toast.success('Business settings saved');
+    } catch (err) {
+      toast.error(err.message || 'Failed to save settings');
+    }
+  };
+
+  if (settingsQ.isLoading) {
+    return (
+      <Card className="p-12 flex items-center justify-center">
+        <I.refresh size={20} className="text-slate-400 animate-spin" />
+      </Card>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)}>
+      <SettingsCard title="Workspace" desc="How your business shows up across Elvera.">
+        <div className="flex items-center gap-4 mb-4">
+          <Avatar name={watch('business_name') || currentWorkspace?.name || 'Workspace'} size={64} className="rounded-xl" />
+          <div>
+            <Button size="sm" variant="outline" type="button">Upload logo</Button>
+            <p className="text-[11px] text-slate-400 mt-1">PNG or SVG · max 2MB · square</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <Label htmlFor="business_name">Business name</Label>
+            <Input id="business_name" {...register('business_name')} placeholder="My Business Pty Ltd" className="mt-1.5" />
+          </div>
+          <div>
+            <Label htmlFor="abn">ABN</Label>
+            <Input
+              id="abn"
+              placeholder="XX XXX XXX XXX"
+              value={watch('abn')}
+              onChange={(e) => setValue('abn', formatAbn(e.target.value))}
+              className="mt-1.5"
+            />
+          </div>
+        </div>
+      </SettingsCard>
+
+      <SettingsCard title="Regional" desc="Locale, currency, financial year and tax basis.">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <Label>Currency</Label>
+            <Controller
+              name="currency"
+              control={control}
+              render={({ field }) => (
+                <NativeSelect value={field.value} onChange={(e) => field.onChange(e.target.value)} className="mt-1.5">
+                  {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </NativeSelect>
+              )}
+            />
+          </div>
+          <div>
+            <Label>Timezone</Label>
+            <Controller
+              name="timezone"
+              control={control}
+              render={({ field }) => (
+                <NativeSelect value={field.value} onChange={(e) => field.onChange(e.target.value)} className="mt-1.5">
+                  {TIMEZONES.map((tz) => <option key={tz.value} value={tz.value}>{tz.label}</option>)}
+                </NativeSelect>
+              )}
+            />
+          </div>
+          <div>
+            <Label>Financial year start</Label>
+            <Controller
+              name="financial_year_start_month"
+              control={control}
+              render={({ field }) => (
+                <NativeSelect value={field.value} onChange={(e) => field.onChange(e.target.value)} className="mt-1.5">
+                  {MONTHS.map((m, i) => <option key={i + 1} value={String(i + 1)}>{m}</option>)}
+                </NativeSelect>
+              )}
+            />
+          </div>
+          <div>
+            <Label>Accounting basis</Label>
+            <Controller
+              name="accounting_basis"
+              control={control}
+              render={({ field }) => (
+                <NativeSelect value={field.value} onChange={(e) => field.onChange(e.target.value)} className="mt-1.5">
+                  <option value="accrual">Accrual</option>
+                  <option value="cash">Cash</option>
+                </NativeSelect>
+              )}
+            />
+          </div>
+        </div>
+      </SettingsCard>
+
+      <SettingsCard title="Features" desc="Toggle modules to match how you run your business.">
+        <Controller
+          name="is_gst_registered"
+          control={control}
+          render={({ field }) => (
+            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+              <div>
+                <p className="text-sm font-medium text-slate-900">GST registered</p>
+                <p className="text-xs text-slate-500">Track GST and BAS lodgement.</p>
+              </div>
+              <Switch checked={field.value} onCheckedChange={field.onChange} />
+            </div>
+          )}
+        />
+        <div className="h-2" />
+        <Controller
+          name="has_staff"
+          control={control}
+          render={({ field }) => (
+            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+              <div>
+                <p className="text-sm font-medium text-slate-900">Pay staff</p>
+                <p className="text-xs text-slate-500">Enable payroll, super, and STP reporting.</p>
+              </div>
+              <Switch checked={field.value} onCheckedChange={field.onChange} />
+            </div>
+          )}
+        />
+      </SettingsCard>
+
+      <div className="flex justify-end">
+        <Button type="submit" disabled={update.isPending} variant="primary">
+          {update.isPending ? 'Saving…' : 'Save changes'}
+        </Button>
+      </div>
+    </form>
+  );
+}

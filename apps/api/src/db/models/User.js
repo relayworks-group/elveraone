@@ -40,6 +40,24 @@ const User = sequelize.define('User', {
     allowNull: false,
     defaultValue: 'user',
   },
+  mfa_secret: {
+    type: DataTypes.STRING(255),
+    allowNull: true,
+  },
+  mfa_enabled: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+  },
+  mfa_recovery_codes: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+  },
+  notification_preferences: {
+    type: DataTypes.JSON,
+    allowNull: true,
+    defaultValue: null,
+  },
 }, {
   tableName: 'users',
   underscored: true,

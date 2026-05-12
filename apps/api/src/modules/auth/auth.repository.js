@@ -31,9 +31,48 @@ export const authRepository = {
     return count > 0;
   },
 
+  async updateMfaSecret(userId, secret) {
+    await User.update({ mfa_secret: secret }, { where: { id: userId } });
+  },
+
+  async updateMfaRecoveryCodes(userId, codes) {
+    await User.update({ mfa_recovery_codes: codes }, { where: { id: userId } });
+  },
+
+  async enableMfa(userId, recoveryCodes) {
+    await User.update(
+      { mfa_enabled: true, mfa_recovery_codes: recoveryCodes },
+      { where: { id: userId } }
+    );
+  },
+
+  async disableMfa(userId) {
+    await User.update(
+      { mfa_enabled: false, mfa_secret: null, mfa_recovery_codes: null },
+      { where: { id: userId } }
+    );
+  },
+
+  async updateProfile(userId, fields) {
+    const allowed = {};
+    if (typeof fields.name === 'string') allowed.name = fields.name;
+    if (Object.keys(allowed).length === 0) return false;
+    const [count] = await User.update(allowed, { where: { id: userId } });
+    return count > 0;
+  },
+
+  async getNotificationPreferences(userId) {
+    const user = await User.findByPk(userId, { attributes: ['notification_preferences'] });
+    return user?.notification_preferences || null;
+  },
+
+  async setNotificationPreferences(userId, preferences) {
+    await User.update({ notification_preferences: preferences }, { where: { id: userId } });
+  },
+
   async findByIdWithMemberships(userId) {
     return User.findByPk(userId, {
-      attributes: ['id', 'email', 'name', 'email_verified_at', 'current_workspace_id', 'created_at'],
+      attributes: ['id', 'email', 'name', 'email_verified_at', 'mfa_enabled', 'current_workspace_id', 'created_at'],
       include: [{
         model: WorkspaceMember,
         as: 'memberships',
