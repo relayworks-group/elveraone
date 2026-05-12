@@ -44,13 +44,9 @@ const NAV_SECTIONS = [
   {
     label: 'Accounting',
     items: [
-      { label: 'Bank reconciliation', icon: I.bank, path: '/banking', badgeKey: 'bankingUnreconciled' },
+      { label: 'Banking', icon: I.bank, path: '/banking', badgeKey: 'bankingUnreconciled' },
       { label: 'Chart of accounts', icon: I.layers, path: '/accounts' },
-      { label: 'Trial balance', icon: I.sheet, path: '/reports/trial-balance' },
-      { label: 'Profit & loss', icon: I.pie, path: '/reports/profit-and-loss' },
-      { label: 'Balance sheet', icon: I.bar, path: '/reports/balance-sheet' },
-      { label: 'Cash flow', icon: I.wallet, path: '/reports/cash-flow' },
-      { label: 'BAS', icon: I.sheet, path: '/reports/bas', requireGst: true },
+      { label: 'Reports', icon: I.trend, path: '/reports' },
     ],
   },
   {

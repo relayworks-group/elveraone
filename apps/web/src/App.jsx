@@ -56,13 +56,9 @@ export function App() {
               <Route path="/orders" element={<Placeholder title="Orders" />} />
               <Route path="/invoices" element={<Placeholder title="Invoices" />} />
               <Route path="/pos" element={<Placeholder title="Point of Sale" />} />
-              <Route path="/banking" element={<Placeholder title="Bank Reconciliation" />} />
+              <Route path="/banking" element={<Placeholder title="Banking" />} />
               <Route path="/accounts" element={<Placeholder title="Chart of Accounts" />} />
-              <Route path="/reports/trial-balance" element={<Placeholder title="Trial Balance" />} />
-              <Route path="/reports/profit-and-loss" element={<Placeholder title="Profit & Loss" />} />
-              <Route path="/reports/balance-sheet" element={<Placeholder title="Balance Sheet" />} />
-              <Route path="/reports/cash-flow" element={<Placeholder title="Cash Flow" />} />
-              <Route path="/reports/bas" element={<Placeholder title="Business Activity Statement" />} />
+              <Route path="/reports" element={<Placeholder title="Reports" />} />
               <Route path="/payroll/staff" element={<Placeholder title="Staff Members" />} />
               <Route path="/payroll/payruns" element={<Placeholder title="Payrun" />} />
               <Route path="/payroll/super" element={<Placeholder title="Superannuation" />} />
