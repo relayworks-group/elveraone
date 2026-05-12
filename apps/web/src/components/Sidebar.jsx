@@ -1,8 +1,11 @@
-import { useRef } from 'react';
-import { NavLink } from 'react-router-dom';
+import { useRef, useEffect, useState } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
+import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Logo } from '@/components/ui/logo';
+import { Avatar } from '@/components/ui/avatar';
 import { I } from '@/components/ui/icon';
 
 const NAV_SECTIONS = [
@@ -109,6 +112,147 @@ function NavItem({ item, collapsed, badge, onSelect }) {
   );
 }
 
+function WorkspaceSwitcher({ collapsed, onItemSelect }) {
+  const { currentWorkspace, memberships, refresh } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [switching, setSwitching] = useState(null);
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
+
+  const planLabel = currentWorkspace?.plan === 'trial'
+    ? 'Trial'
+    : currentWorkspace?.plan
+      ? currentWorkspace.plan.charAt(0).toUpperCase() + currentWorkspace.plan.slice(1)
+      : '';
+
+  const handleSwitch = async (workspaceId) => {
+    if (workspaceId === currentWorkspace?.id) {
+      setOpen(false);
+      return;
+    }
+    setSwitching(workspaceId);
+    try {
+      await api(`/workspaces/${workspaceId}/switch`, { method: 'POST' });
+      await refresh();
+      toast.success('Workspace switched');
+      setOpen(false);
+    } catch (err) {
+      toast.error(err.message || 'Failed to switch workspace');
+    } finally {
+      setSwitching(null);
+    }
+  };
+
+  const handleCreate = () => {
+    setOpen(false);
+    onItemSelect?.();
+    navigate('/onboarding');
+  };
+
+  if (collapsed) {
+    return (
+      <div className="relative" ref={containerRef}>
+        <button
+          onClick={() => setOpen((o) => !o)}
+          className="rounded-md hover:bg-slate-100 p-0.5 transition-colors"
+          title={`${currentWorkspace?.name || 'Workspace'}${planLabel ? ` · ${planLabel}` : ''}`}
+        >
+          <Logo size={28} />
+        </button>
+        {open && (
+          <SwitcherDropdown
+            memberships={memberships}
+            currentId={currentWorkspace?.id}
+            switching={switching}
+            onSwitch={handleSwitch}
+            onCreate={handleCreate}
+            anchor="left-12 top-0"
+          />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative flex-1 min-w-0" ref={containerRef}>
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-center gap-2 rounded-md hover:bg-slate-100 -mx-1 px-1 py-0.5 text-left"
+      >
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-bold text-slate-900 leading-tight tracking-tight truncate">
+            ElveraOne
+          </p>
+          <p className="text-[10px] text-slate-500 leading-tight truncate">
+            {currentWorkspace?.name || 'Workspace'}{planLabel && ` · ${planLabel}`}
+          </p>
+        </div>
+        <I.chevDown size={14} className="text-slate-400 shrink-0" />
+      </button>
+      {open && (
+        <SwitcherDropdown
+          memberships={memberships}
+          currentId={currentWorkspace?.id}
+          switching={switching}
+          onSwitch={handleSwitch}
+          onCreate={handleCreate}
+          anchor="left-0 right-0 top-full mt-2"
+        />
+      )}
+    </div>
+  );
+}
+
+function SwitcherDropdown({ memberships, currentId, switching, onSwitch, onCreate, anchor }) {
+  return (
+    <div className={cn('absolute z-50 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden anim-fade', anchor)} style={{ minWidth: 220 }}>
+      <p className="px-3 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+        Your workspaces
+      </p>
+      <div className="max-h-64 overflow-y-auto pb-1">
+        {memberships.map((m) => {
+          const ws = m.workspace || {};
+          const name = ws.name || m.workspace_name || m.workspace_id;
+          const isActive = m.workspace_id === currentId;
+          const isSwitching = switching === m.workspace_id;
+          return (
+            <button
+              key={m.workspace_id}
+              onClick={() => onSwitch(m.workspace_id)}
+              disabled={isSwitching}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-slate-50 text-left disabled:opacity-60"
+            >
+              <Avatar name={name} size={24} className="rounded-md" />
+              <span className="flex-1 min-w-0 truncate text-slate-700">{name}</span>
+              {isSwitching && <I.loader size={14} className="text-slate-400 animate-spin shrink-0" />}
+              {!isSwitching && isActive && <I.check size={14} className="text-emerald-500 shrink-0" />}
+            </button>
+          );
+        })}
+        {memberships.length === 0 && (
+          <p className="px-3 py-2 text-xs text-slate-400">No workspaces yet.</p>
+        )}
+      </div>
+      <button
+        onClick={onCreate}
+        className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50 border-t border-slate-100"
+      >
+        <I.plus size={14} className="text-slate-500" />
+        <span>Create new workspace</span>
+      </button>
+    </div>
+  );
+}
+
 export function Sidebar({ collapsed = false, onClose, onItemSelect }) {
   const { currentWorkspace } = useAuth();
 
@@ -123,32 +267,19 @@ export function Sidebar({ collapsed = false, onClose, onItemSelect }) {
     bankingUnreconciled: 47,
   };
 
-  const planLabel = currentWorkspace?.plan === 'trial'
-    ? 'Trial'
-    : currentWorkspace?.plan
-      ? currentWorkspace.plan.charAt(0).toUpperCase() + currentWorkspace.plan.slice(1)
-      : '';
-
   return (
     <div className="h-full flex flex-col">
       <div className={cn('h-14 flex items-center gap-2.5 border-b border-slate-100 shrink-0', collapsed ? 'px-3 justify-center' : 'px-4')}>
-        <Logo size={26} />
+        {!collapsed && <Logo size={26} />}
+        <WorkspaceSwitcher collapsed={collapsed} onItemSelect={onItemSelect} />
         {!collapsed && (
-          <>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-slate-900 leading-tight tracking-tight">ElveraOne</p>
-              <p className="text-[10px] text-slate-500 leading-tight truncate">
-                {currentWorkspace?.name || 'Workspace'}{planLabel && ` · ${planLabel}`}
-              </p>
-            </div>
-            <button
-              onClick={onClose}
-              className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700 lg:hidden"
-              aria-label="Close sidebar"
-            >
-              <I.x size={14} />
-            </button>
-          </>
+          <button
+            onClick={onClose}
+            className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700 lg:hidden"
+            aria-label="Close sidebar"
+          >
+            <I.x size={14} />
+          </button>
         )}
       </div>
 

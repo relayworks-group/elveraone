@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,7 +22,7 @@ const sym = (code) => CURRENCY_SYMBOLS[code] || '$';
 
 export function Onboarding() {
   const navigate = useNavigate();
-  const { hasWorkspace, refresh } = useAuth();
+  const { refresh } = useAuth();
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
@@ -34,10 +34,6 @@ export function Onboarding() {
     is_gst_registered: true,
     has_staff: false,
   });
-
-  useEffect(() => {
-    if (hasWorkspace) navigate('/get-started', { replace: true });
-  }, [hasWorkspace, navigate]);
 
   const update = (field, value) => setFormData((prev) => ({ ...prev, [field]: value }));
 

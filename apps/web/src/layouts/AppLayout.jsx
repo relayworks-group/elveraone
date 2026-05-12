@@ -2,7 +2,6 @@ import { useState, useRef, useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Sidebar } from '@/components/Sidebar';
 import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -54,7 +53,7 @@ export function AppLayout() {
     return () => document.removeEventListener('mousedown', handleClick);
   }, [userMenuOpen]);
 
-  const { user, currentWorkspace, memberships, logout, refresh } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const pageTitle = PAGE_TITLES[location.pathname] || '';
@@ -156,34 +155,6 @@ export function AppLayout() {
                   <p className="text-xs text-slate-500 truncate">{user?.email}</p>
                 </div>
               </div>
-
-              {memberships.length > 1 && (
-                <div className="border-t border-slate-100 py-1">
-                  <p className="px-3 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                    Workspaces
-                  </p>
-                  {memberships.map((m) => (
-                    <button
-                      key={m.workspace_id}
-                      onClick={async () => {
-                        if (m.workspace_id === currentWorkspace?.id) return;
-                        try {
-                          await api(`/workspaces/${m.workspace_id}/switch`, { method: 'POST' });
-                          await refresh();
-                          setUserMenuOpen(false);
-                        } catch { /* error surfaced by API client */ }
-                      }}
-                      className="flex items-center gap-2.5 w-full px-3 py-1.5 text-sm hover:bg-slate-50 text-left"
-                    >
-                      <I.building size={14} className="text-slate-400" />
-                      <span className="truncate flex-1 text-slate-700">{m.workspace_name || m.workspace_id}</span>
-                      {m.workspace_id === currentWorkspace?.id && (
-                        <I.check size={14} className="text-emerald-500" />
-                      )}
-                    </button>
-                  ))}
-                </div>
-              )}
 
               <div className="py-1 border-t border-slate-100">
                 {[
