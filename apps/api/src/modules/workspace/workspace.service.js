@@ -31,9 +31,25 @@ export const workspaceService = {
 
     const result = await db.sequelize.transaction(async (transaction) => {
       return workspaceRepository.createWithOwner({
-        workspaceData: { id: workspaceId, name: business_name, slug, plan: 'trial', trial_ends_at: trialEndsAt },
+        workspaceData: {
+          id: workspaceId,
+          name: business_name,
+          slug,
+          plan: 'trial',
+          trial_ends_at: trialEndsAt,
+        },
         memberData: { id: generateId(), workspace_id: workspaceId, user_id: userId, role: 'owner' },
-        settingsData: { id: generateId(), workspace_id: workspaceId, business_name, abn: abn || null, currency, timezone, accounting_basis, is_gst_registered, has_staff },
+        settingsData: {
+          id: generateId(),
+          workspace_id: workspaceId,
+          business_name,
+          abn: abn || null,
+          currency,
+          timezone,
+          accounting_basis,
+          is_gst_registered,
+          has_staff,
+        },
         userId,
         transaction,
       });
@@ -43,11 +59,13 @@ export const workspaceService = {
     const user = await db.User.findByPk(userId, { attributes: ['name', 'email'] });
     if (user) {
       const loginUrl = `${config.corsAllowlist[0]}/login`;
-      sendEmail(buildWelcomeEmail({
-        name: user.name,
-        businessName: business_name,
-        loginUrl,
-      })).catch(() => {}); // fire and forget
+      sendEmail(
+        buildWelcomeEmail({
+          name: user.name,
+          businessName: business_name,
+          loginUrl,
+        }),
+      ).catch(() => {}); // fire and forget
     }
 
     return workspaceRepository.findById(result.id);
@@ -83,7 +101,10 @@ export const workspaceService = {
 
     await workspaceRepository.updateCurrentWorkspace(userId, workspaceId);
 
-    return { workspace: { id: workspace.id, name: workspace.name, slug: workspace.slug, plan: workspace.plan }, role: membership.role };
+    return {
+      workspace: { id: workspace.id, name: workspace.name, slug: workspace.slug, plan: workspace.plan },
+      role: membership.role,
+    };
   },
 
   async listForUser(userId) {
@@ -111,7 +132,7 @@ export const workspaceService = {
 
     // Cannot change owner role
     if (member.role === 'owner') {
-      throw new ForbiddenError('Cannot change the owner\'s role');
+      throw new ForbiddenError("Cannot change the owner's role");
     }
 
     // Actor must outrank the target's new role
@@ -146,7 +167,7 @@ export const workspaceService = {
     // If removed user had this as current_workspace, clear it
     await db.User.update(
       { current_workspace_id: null },
-      { where: { id: member.user_id, current_workspace_id: workspaceId } }
+      { where: { id: member.user_id, current_workspace_id: workspaceId } },
     );
 
     return { removed: true };
@@ -190,12 +211,14 @@ export const workspaceService = {
     const inviter = await db.User.findByPk(invitedByUserId, { attributes: ['name'] });
     const acceptUrl = `${config.corsAllowlist[0]}/invite/accept?token=${token}`;
 
-    await sendEmail(buildWorkspaceInviteEmail({
-      inviterName: inviter?.name || 'A team member',
-      workspaceName: workspace.name,
-      role,
-      acceptUrl,
-    }));
+    await sendEmail(
+      buildWorkspaceInviteEmail({
+        inviterName: inviter?.name || 'A team member',
+        workspaceName: workspace.name,
+        role,
+        acceptUrl,
+      }),
+    );
 
     return { id: invite.id, email, role, status: 'pending', expires_at: expiresAt };
   },
@@ -227,7 +250,9 @@ export const workspaceService = {
       await workspaceRepository.markInviteAccepted(invite.id, transaction);
 
       return {
-        workspace: invite.Workspace ? { id: invite.Workspace.id, name: invite.Workspace.name, slug: invite.Workspace.slug } : null,
+        workspace: invite.Workspace
+          ? { id: invite.Workspace.id, name: invite.Workspace.name, slug: invite.Workspace.slug }
+          : null,
         role: invite.role,
       };
     });

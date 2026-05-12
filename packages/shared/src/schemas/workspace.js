@@ -11,7 +11,11 @@ export const CreateWorkspaceSchema = z.object({
 });
 
 export const InviteMemberSchema = z.object({
-  email: z.string().email('Invalid email').max(255).transform(v => v.toLowerCase().trim()),
+  email: z
+    .string()
+    .email('Invalid email')
+    .max(255)
+    .transform((v) => v.toLowerCase().trim()),
   role: z.enum(['admin', 'member', 'viewer']).default('member'),
 });
 
@@ -23,14 +27,16 @@ export const AcceptInviteSchema = z.object({
   token: z.string().min(1, 'Invite token is required'),
 });
 
-export const UpdateBusinessSettingsSchema = z.object({
-  business_name: z.string().min(1).max(255).trim().optional(),
-  abn: z.string().max(20).optional(),
-  currency: z.enum(['AUD', 'USD', 'EUR', 'GBP', 'NZD']).optional(),
-  timezone: z.string().max(50).optional(),
-  accounting_basis: z.enum(['accrual', 'cash']).optional(),
-  is_gst_registered: z.boolean().optional(),
-  has_staff: z.boolean().optional(),
-  financial_year_start_month: z.number().int().min(1).max(12).optional(),
-  default_invoice_due_days: z.number().int().min(0).max(365).optional(),
-}).refine(data => Object.keys(data).length > 0, { message: 'At least one field is required' });
+export const UpdateBusinessSettingsSchema = z
+  .object({
+    business_name: z.string().min(1).max(255).trim().optional(),
+    abn: z.string().max(20).optional(),
+    currency: z.enum(['AUD', 'USD', 'EUR', 'GBP', 'NZD']).optional(),
+    timezone: z.string().max(50).optional(),
+    accounting_basis: z.enum(['accrual', 'cash']).optional(),
+    is_gst_registered: z.boolean().optional(),
+    has_staff: z.boolean().optional(),
+    financial_year_start_month: z.number().int().min(1).max(12).optional(),
+    default_invoice_due_days: z.number().int().min(0).max(365).optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, { message: 'At least one field is required' });

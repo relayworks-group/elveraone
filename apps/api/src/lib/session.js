@@ -25,11 +25,9 @@ export const sessionManager = {
     const familyId = generateId(); // for refresh token reuse detection
 
     // Access token — short-lived JWT
-    const accessToken = jwt.sign(
-      { sub: user.id, email: user.email, sessionId },
-      config.jwt.accessSecret,
-      { expiresIn: config.jwt.accessExpiresIn }
-    );
+    const accessToken = jwt.sign({ sub: user.id, email: user.email, sessionId }, config.jwt.accessSecret, {
+      expiresIn: config.jwt.accessExpiresIn,
+    });
 
     // Refresh token — opaque random value
     const refreshToken = randomBytes(48).toString('base64url');
@@ -49,7 +47,7 @@ export const sessionManager = {
         ip: meta.ip || null,
       }),
       'EX',
-      REFRESH_TTL
+      REFRESH_TTL,
     );
 
     return { accessToken, refreshToken, sessionId };
@@ -84,11 +82,9 @@ export const sessionManager = {
     const newRefreshToken = randomBytes(48).toString('base64url');
     const newRefreshHash = hashToken(newRefreshToken);
 
-    const accessToken = jwt.sign(
-      { sub: userId, sessionId },
-      config.jwt.accessSecret,
-      { expiresIn: config.jwt.accessExpiresIn }
-    );
+    const accessToken = jwt.sign({ sub: userId, sessionId }, config.jwt.accessSecret, {
+      expiresIn: config.jwt.accessExpiresIn,
+    });
 
     // Update session with new refresh hash
     await redis.set(
@@ -99,7 +95,7 @@ export const sessionManager = {
         rotatedAt: Date.now(),
       }),
       'EX',
-      REFRESH_TTL
+      REFRESH_TTL,
     );
 
     return { accessToken, refreshToken: newRefreshToken };
@@ -172,7 +168,11 @@ export const sessionManager = {
         const raw = await redis.get(key);
         if (!raw) continue;
         let s;
-        try { s = JSON.parse(raw); } catch { continue; }
+        try {
+          s = JSON.parse(raw);
+        } catch {
+          continue;
+        }
         if (s.userId !== userId) continue;
         sessions.push({
           id: key.slice(SESSION_PREFIX.length),

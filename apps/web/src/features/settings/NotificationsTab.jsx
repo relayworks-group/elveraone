@@ -88,7 +88,9 @@ export function NotificationsTab() {
       action={
         dirty ? (
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="ghost" onClick={handleReset}>Reset</Button>
+            <Button size="sm" variant="ghost" onClick={handleReset}>
+              Reset
+            </Button>
             <Button size="sm" variant="primary" disabled={update.isPending} onClick={handleSave}>
               {update.isPending ? 'Saving…' : 'Save changes'}
             </Button>
@@ -114,10 +116,7 @@ export function NotificationsTab() {
               </td>
               {CHANNELS.map((c) => (
                 <td key={c} className="text-center">
-                  <Switch
-                    checked={prefs[e.id][c]}
-                    onCheckedChange={() => toggle(e.id, c)}
-                  />
+                  <Switch checked={prefs[e.id][c]} onCheckedChange={() => toggle(e.id, c)} />
                 </td>
               ))}
             </tr>

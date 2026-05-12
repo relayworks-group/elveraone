@@ -1,13 +1,18 @@
 import dotenv from 'dotenv';
 
 // Load the correct .env file based on NODE_ENV
-const envFile = {
-  staging: '.env.staging',
-  production: '.env.production',
-  development: '.env',
-}[process.env.NODE_ENV] || '.env';
+const envFile =
+  {
+    staging: '.env.staging',
+    production: '.env.production',
+    development: '.env',
+  }[process.env.NODE_ENV] || '.env';
 
 dotenv.config({ path: envFile });
+
+// Sentry must initialise before importing the app so it can hook into Node internals
+import { initSentry } from './lib/sentry.js';
+initSentry();
 
 import { app } from './app.js';
 import { config } from './lib/config.js';

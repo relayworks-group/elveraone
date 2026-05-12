@@ -18,16 +18,13 @@ export const authRepository = {
   async markEmailVerified(userId) {
     const [count] = await User.update(
       { email_verified_at: new Date() },
-      { where: { id: userId, email_verified_at: null } }
+      { where: { id: userId, email_verified_at: null } },
     );
     return count > 0;
   },
 
   async updatePasswordHash(userId, password_hash) {
-    const [count] = await User.update(
-      { password_hash },
-      { where: { id: userId } }
-    );
+    const [count] = await User.update({ password_hash }, { where: { id: userId } });
     return count > 0;
   },
 
@@ -40,16 +37,13 @@ export const authRepository = {
   },
 
   async enableMfa(userId, recoveryCodes) {
-    await User.update(
-      { mfa_enabled: true, mfa_recovery_codes: recoveryCodes },
-      { where: { id: userId } }
-    );
+    await User.update({ mfa_enabled: true, mfa_recovery_codes: recoveryCodes }, { where: { id: userId } });
   },
 
   async disableMfa(userId) {
     await User.update(
       { mfa_enabled: false, mfa_secret: null, mfa_recovery_codes: null },
-      { where: { id: userId } }
+      { where: { id: userId } },
     );
   },
 
@@ -72,18 +66,30 @@ export const authRepository = {
 
   async findByIdWithMemberships(userId) {
     return User.findByPk(userId, {
-      attributes: ['id', 'email', 'name', 'email_verified_at', 'mfa_enabled', 'current_workspace_id', 'created_at'],
-      include: [{
-        model: WorkspaceMember,
-        as: 'memberships',
-        attributes: ['id', 'workspace_id', 'role', 'created_at'],
-        where: { deleted_at: null },
-        required: false,
-        include: [{
-          model: Workspace,
-          attributes: ['id', 'name', 'slug', 'plan', 'subscription_status', 'trial_ends_at'],
-        }],
-      }],
+      attributes: [
+        'id',
+        'email',
+        'name',
+        'email_verified_at',
+        'mfa_enabled',
+        'current_workspace_id',
+        'created_at',
+      ],
+      include: [
+        {
+          model: WorkspaceMember,
+          as: 'memberships',
+          attributes: ['id', 'workspace_id', 'role', 'created_at'],
+          where: { deleted_at: null },
+          required: false,
+          include: [
+            {
+              model: Workspace,
+              attributes: ['id', 'name', 'slug', 'plan', 'subscription_status', 'trial_ends_at'],
+            },
+          ],
+        },
+      ],
     });
   },
 };

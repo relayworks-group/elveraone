@@ -35,7 +35,9 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  useEffect(() => { fetchMe(); }, [fetchMe]);
+  useEffect(() => {
+    fetchMe();
+  }, [fetchMe]);
 
   // Auto-logout when the API reports an unrecoverable 401 (refresh failed).
   useEffect(() => {
@@ -57,38 +59,44 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('elvera:session-expired', onExpired);
   }, []);
 
-  const login = useCallback(async (credentials) => {
-    // Set hydrating before anything else — prevents ProtectedRoute from
-    // seeing stale hasWorkspace=false and flashing the onboarding page
-    setHydrating(true);
-    try {
-      const res = await api('/auth/login', { method: 'POST', body: credentials });
-      // MFA required — cookies not set yet, don't fetchMe
-      if (res.data.mfa_required) {
-        setHydrating(false);
+  const login = useCallback(
+    async (credentials) => {
+      // Set hydrating before anything else — prevents ProtectedRoute from
+      // seeing stale hasWorkspace=false and flashing the onboarding page
+      setHydrating(true);
+      try {
+        const res = await api('/auth/login', { method: 'POST', body: credentials });
+        // MFA required — cookies not set yet, don't fetchMe
+        if (res.data.mfa_required) {
+          setHydrating(false);
+          return res.data;
+        }
+        setUser(res.data.user);
+        await fetchMe();
         return res.data;
+      } catch (err) {
+        setHydrating(false);
+        throw err;
       }
-      setUser(res.data.user);
-      await fetchMe();
-      return res.data;
-    } catch (err) {
-      setHydrating(false);
-      throw err;
-    }
-  }, [fetchMe]);
+    },
+    [fetchMe],
+  );
 
-  const mfaLogin = useCallback(async (userId, code) => {
-    setHydrating(true);
-    try {
-      const res = await api('/auth/mfa/login', { method: 'POST', body: { user_id: userId, code } });
-      setUser(res.data.user);
-      await fetchMe();
-      return res.data;
-    } catch (err) {
-      setHydrating(false);
-      throw err;
-    }
-  }, [fetchMe]);
+  const mfaLogin = useCallback(
+    async (userId, code) => {
+      setHydrating(true);
+      try {
+        const res = await api('/auth/mfa/login', { method: 'POST', body: { user_id: userId, code } });
+        setUser(res.data.user);
+        await fetchMe();
+        return res.data;
+      } catch (err) {
+        setHydrating(false);
+        throw err;
+      }
+    },
+    [fetchMe],
+  );
 
   const logout = useCallback(async () => {
     try {

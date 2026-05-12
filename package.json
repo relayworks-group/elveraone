@@ -14,7 +14,10 @@
     "build:prod": "npm run build:prod --workspace=apps/web",
     "start:staging": "npm run start:staging --workspace=apps/api",
     "start:prod": "npm run start:prod --workspace=apps/api",
-    "lint": "eslint . --ext .js,.jsx",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "npm run lint && npm run test --workspaces --if-present",
     "migrate": "npm run migrate --workspace=apps/api",
     "migrate:staging": "npm run migrate:staging --workspace=apps/api",
@@ -27,5 +30,14 @@
   },
   "engines": {
     "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.13.0",
+    "eslint": "^9.13.0",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-react": "^7.37.0",
+    "eslint-plugin-react-hooks": "^5.0.0",
+    "globals": "^15.11.0",
+    "prettier": "^3.3.0"
   }
 }

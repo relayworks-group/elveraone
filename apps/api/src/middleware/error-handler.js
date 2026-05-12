@@ -8,9 +8,7 @@ import { logger } from '../lib/logger.js';
 export const errorHandler = (err, _req, res, _next) => {
   const statusCode = err.statusCode || 500;
   const code = err.code || 'internal_error';
-  const message = statusCode === 500 && config.env === 'production'
-    ? 'Internal server error'
-    : err.message;
+  const message = statusCode === 500 && config.env === 'production' ? 'Internal server error' : err.message;
 
   if (statusCode >= 500) {
     logger.error(err, 'Unhandled error');

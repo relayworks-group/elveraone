@@ -1,0 +1,33 @@
+# /etc/systemd/system/elvera-api-prod.service
+# Production API process — listens on 127.0.0.1:3000, fronted by Nginx.
+
+[Unit]
+Description=ElveraOne API (production)
+After=network-online.target redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=elvera
+Group=elvera
+WorkingDirectory=/var/www/elvera/prod/api
+EnvironmentFile=/etc/elvera/prod.env
+Environment=NODE_ENV=production
+Environment=API_PORT=3000
+ExecStart=/usr/bin/node src/server.js
+Restart=on-failure
+RestartSec=5s
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=elvera-api-prod
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/www/elvera/prod
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

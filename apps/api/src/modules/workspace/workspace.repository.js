@@ -34,15 +34,18 @@ export const workspaceRepository = {
 
   async listByUserId(userId) {
     return Workspace.findAll({
-      include: [{
-        model: WorkspaceMember,
-        where: { user_id: userId },
-        attributes: ['role'],
-      }, {
-        model: BusinessSettings,
-        as: 'businessSettings',
-        attributes: ['business_name', 'currency', 'timezone'],
-      }],
+      include: [
+        {
+          model: WorkspaceMember,
+          where: { user_id: userId },
+          attributes: ['role'],
+        },
+        {
+          model: BusinessSettings,
+          as: 'businessSettings',
+          attributes: ['business_name', 'currency', 'timezone'],
+        },
+      ],
     });
   },
 
@@ -64,10 +67,12 @@ export const workspaceRepository = {
   async listMembers(workspaceId) {
     return WorkspaceMember.findAll({
       where: { workspace_id: workspaceId },
-      include: [{
-        model: User,
-        attributes: ['id', 'email', 'name'],
-      }],
+      include: [
+        {
+          model: User,
+          attributes: ['id', 'email', 'name'],
+        },
+      ],
       order: [['created_at', 'ASC']],
     });
   },
@@ -75,7 +80,7 @@ export const workspaceRepository = {
   async updateMemberRole(memberId, workspaceId, role) {
     const [count] = await WorkspaceMember.update(
       { role },
-      { where: { id: memberId, workspace_id: workspaceId } }
+      { where: { id: memberId, workspace_id: workspaceId } },
     );
     return count > 0;
   },
@@ -87,10 +92,7 @@ export const workspaceRepository = {
   },
 
   async addMember({ id, workspaceId, userId, role, transaction }) {
-    return WorkspaceMember.create(
-      { id, workspace_id: workspaceId, user_id: userId, role },
-      { transaction }
-    );
+    return WorkspaceMember.create({ id, workspace_id: workspaceId, user_id: userId, role }, { transaction });
   },
 
   async countOwners(workspaceId) {

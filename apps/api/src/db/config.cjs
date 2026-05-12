@@ -1,11 +1,12 @@
 'use strict';
 
 require('dotenv').config({
-  path: {
-    staging: '.env.staging',
-    production: '.env.production',
-    test: '.env.test',
-  }[process.env.NODE_ENV] || '.env',
+  path:
+    {
+      staging: '.env.staging',
+      production: '.env.production',
+      test: '.env.test',
+    }[process.env.NODE_ENV] || '.env',
 });
 
 module.exports = {
