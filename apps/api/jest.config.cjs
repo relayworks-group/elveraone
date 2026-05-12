@@ -13,7 +13,6 @@ module.exports = {
   testEnvironment: 'node',
   testMatch: ['**/test/**/*.test.js'],
   transform: {},
-  setupFilesAfterEach: ['<rootDir>/test/teardown.js'],
   globalSetup: '<rootDir>/test/global-setup.js',
   globalTeardown: '<rootDir>/test/global-teardown.js',
   testTimeout: 30000,

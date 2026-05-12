@@ -82,13 +82,13 @@ describe('Multi-tenancy isolation', () => {
         .post('/v1/workspaces/members/invite')
         .set('X-Workspace-Id', wsA.id)
         .send({ email: 'invitee-a@example.com', role: 'member' })
-        .expect(200);
+        .expect(201);
 
       await bob.agent
         .post('/v1/workspaces/members/invite')
         .set('X-Workspace-Id', wsB.id)
         .send({ email: 'invitee-b@example.com', role: 'member' })
-        .expect(200);
+        .expect(201);
 
       const aRes = await alice.agent
         .get('/v1/workspaces/invites')
