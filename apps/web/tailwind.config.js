@@ -6,6 +6,7 @@ export default {
       fontFamily: {
         sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        display: ['"Fraunces"', 'ui-serif', 'serif'],
       },
       colors: {
         border: 'hsl(var(--border))',

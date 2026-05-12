@@ -25,6 +25,9 @@ const Dashboard = lazy(() =>
 const SettingsPage = lazy(() =>
   import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
+const Landing = lazy(() =>
+  import('@/features/landing/Landing').then((m) => ({ default: m.Landing })),
+);
 
 function RouteFallback() {
   return (
@@ -100,6 +103,14 @@ export function App() {
           </Route>
 
           {/* Public routes — no auth needed, no guard */}
+          <Route
+            path="/welcome"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Landing />
+              </Suspense>
+            }
+          />
           {/* <Route path="/storefront/:slug" element={<Storefront />} /> */}
           {/* <Route path="/product/:slug" element={<ProductDetail />} /> */}
           {/* <Route path="/cart" element={<Cart />} /> */}
