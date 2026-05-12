@@ -9,6 +9,10 @@ const envFile = {
 
 dotenv.config({ path: envFile });
 
+// Sentry must initialise before importing the app so it can hook into Node internals
+import { initSentry } from './lib/sentry.js';
+initSentry();
+
 import { app } from './app.js';
 import { config } from './lib/config.js';
 import { logger } from './lib/logger.js';

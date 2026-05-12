@@ -1,0 +1,33 @@
+# /etc/systemd/system/elvera-api-staging.service
+# Staging API process — listens on 127.0.0.1:3001, fronted by Nginx.
+
+[Unit]
+Description=ElveraOne API (staging)
+After=network-online.target redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=elvera
+Group=elvera
+WorkingDirectory=/var/www/elvera/staging/api
+EnvironmentFile=/etc/elvera/staging.env
+Environment=NODE_ENV=staging
+Environment=API_PORT=3001
+ExecStart=/usr/bin/node src/server.js
+Restart=on-failure
+RestartSec=5s
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=elvera-api-staging
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/www/elvera/staging
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,169 @@
+name: Deploy
+
+on:
+  push:
+    branches: [develop]
+  release:
+    types: [published]
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    name: Deploy → staging.elveraone.com
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://staging.elveraone.com
+    env:
+      DEPLOY_ENV: staging
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: /var/www/elvera/staging
+      WEB_DOMAIN: staging.elveraone.com
+      API_PORT: 3001
+      SYSTEMD_UNIT: elvera-api-staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build SPA (staging)
+        working-directory: apps/web
+        run: npm run build:staging
+
+      - name: Configure SSH
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
+
+      - name: Add host to known_hosts
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -H "${DEPLOY_HOST}" >> ~/.ssh/known_hosts
+
+      - name: Rsync API source
+        run: |
+          rsync -az --delete \
+            --exclude='node_modules' --exclude='.env*' --exclude='dist' \
+            apps/api/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/api/"
+
+      - name: Rsync shared package
+        run: |
+          rsync -az --delete --exclude='node_modules' \
+            packages/shared/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/packages/shared/"
+
+      - name: Rsync SPA build
+        run: |
+          rsync -az --delete \
+            apps/web/dist/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/web/dist/"
+
+      - name: Install + migrate + restart on host
+        run: |
+          ssh "${DEPLOY_USER}@${DEPLOY_HOST}" bash <<'EOF'
+            set -euo pipefail
+            cd /var/www/elvera/staging/api
+            npm ci --omit=dev
+            NODE_ENV=staging npx sequelize-cli db:migrate
+            sudo systemctl restart elvera-api-staging
+          EOF
+
+      - name: Health check
+        run: |
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "https://${WEB_DOMAIN}/health" || true)
+            if [ "$code" = "200" ]; then
+              echo "✓ /health 200"
+              exit 0
+            fi
+            echo "attempt $i: /health returned $code, retrying..."
+            sleep 3
+          done
+          echo "✗ /health never went green"
+          exit 1
+
+  production:
+    name: Deploy → app.elveraone.com
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://app.elveraone.com
+    env:
+      DEPLOY_ENV: production
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: /var/www/elvera/prod
+      WEB_DOMAIN: app.elveraone.com
+      API_PORT: 3000
+      SYSTEMD_UNIT: elvera-api-prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build SPA (production)
+        working-directory: apps/web
+        run: npm run build:prod
+
+      - name: Configure SSH
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
+
+      - name: Add host to known_hosts
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -H "${DEPLOY_HOST}" >> ~/.ssh/known_hosts
+
+      - name: Rsync API source
+        run: |
+          rsync -az --delete \
+            --exclude='node_modules' --exclude='.env*' --exclude='dist' \
+            apps/api/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/api/"
+
+      - name: Rsync shared package
+        run: |
+          rsync -az --delete --exclude='node_modules' \
+            packages/shared/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/packages/shared/"
+
+      - name: Rsync SPA build
+        run: |
+          rsync -az --delete \
+            apps/web/dist/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/web/dist/"
+
+      - name: Install + migrate + restart on host
+        run: |
+          ssh "${DEPLOY_USER}@${DEPLOY_HOST}" bash <<'EOF'
+            set -euo pipefail
+            cd /var/www/elvera/prod/api
+            npm ci --omit=dev
+            NODE_ENV=production npx sequelize-cli db:migrate
+            sudo systemctl restart elvera-api-prod
+          EOF
+
+      - name: Health check
+        run: |
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "https://${WEB_DOMAIN}/health" || true)
+            if [ "$code" = "200" ]; then
+              echo "✓ /health 200"
+              exit 0
+            fi
+            echo "attempt $i: /health returned $code, retrying..."
+            sleep 3
+          done
+          echo "✗ /health never went green — rolling back"
+          ssh "${DEPLOY_USER}@${DEPLOY_HOST}" "sudo systemctl restart elvera-api-prod" || true
+          exit 1

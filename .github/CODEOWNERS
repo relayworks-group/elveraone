@@ -1,0 +1,18 @@
+# Default owner for everything in the repo.
+# Replace with the GitHub team or username for the Elvera tech lead.
+*                       @elveraone/maintainers
+
+# Backend (API + DB)
+/apps/api/              @elveraone/backend
+/packages/shared/       @elveraone/backend
+
+# Frontend
+/apps/web/              @elveraone/frontend
+
+# Infra, deployment, CI
+/infra/                 @elveraone/devops
+/.github/               @elveraone/devops
+
+# Authoritative product/spec docs — require lead review
+/docs/                  @elveraone/leads
+/CLAUDE.md              @elveraone/leads
