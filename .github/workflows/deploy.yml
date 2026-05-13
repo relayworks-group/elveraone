@@ -91,7 +91,11 @@ jobs:
             cd /var/www/elvera/staging
             npm ci --omit=dev
 
-            # Migrations run from apps/api
+            # Migrations run from apps/api with env loaded from the same file
+            # systemd reads on service start.
+            set -a
+            . /etc/elvera/staging.env
+            set +a
             cd apps/api
             NODE_ENV=staging npx sequelize-cli db:migrate
 
@@ -190,6 +194,9 @@ jobs:
             cd /var/www/elvera/prod
             npm ci --omit=dev
 
+            set -a
+            . /etc/elvera/prod.env
+            set +a
             cd apps/api
             NODE_ENV=production npx sequelize-cli db:migrate
 
