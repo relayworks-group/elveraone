@@ -16,6 +16,8 @@ import { redis } from './lib/redis.js';
 
 const app = express();
 
+app.set('trust proxy', 'loopback');
+
 // 1. Security headers
 app.use(helmet());
 
