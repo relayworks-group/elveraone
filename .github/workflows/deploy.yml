@@ -69,6 +69,13 @@ jobs:
         run: |
           ssh "${DEPLOY_USER}@${DEPLOY_HOST}" bash <<'EOF'
             set -euo pipefail
+            # Ensure PATH picks up node/npm regardless of install method (apt, NVM, fnm).
+            export NVM_DIR="$HOME/.nvm"
+            [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+            [ -f "$HOME/.profile" ] && . "$HOME/.profile"
+            [ -f "$HOME/.bashrc" ]  && . "$HOME/.bashrc"
+            command -v npm >/dev/null || { echo "ERROR: npm not on PATH. node=$(command -v node || echo missing)"; exit 127; }
+
             cd /var/www/elvera/staging/api
             npm ci --omit=dev
             NODE_ENV=staging npx sequelize-cli db:migrate
@@ -147,6 +154,12 @@ jobs:
         run: |
           ssh "${DEPLOY_USER}@${DEPLOY_HOST}" bash <<'EOF'
             set -euo pipefail
+            export NVM_DIR="$HOME/.nvm"
+            [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+            [ -f "$HOME/.profile" ] && . "$HOME/.profile"
+            [ -f "$HOME/.bashrc" ]  && . "$HOME/.bashrc"
+            command -v npm >/dev/null || { echo "ERROR: npm not on PATH. node=$(command -v node || echo missing)"; exit 127; }
+
             cd /var/www/elvera/prod/api
             npm ci --omit=dev
             NODE_ENV=production npx sequelize-cli db:migrate
