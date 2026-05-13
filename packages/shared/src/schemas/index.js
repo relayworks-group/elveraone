@@ -15,3 +15,4 @@ export {
   AcceptInviteSchema,
   UpdateBusinessSettingsSchema,
 } from './workspace.js';
+export { ProductCreateSchema, ProductUpdateSchema, ProductQuerySchema } from './product.js';

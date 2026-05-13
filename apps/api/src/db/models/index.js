@@ -4,6 +4,7 @@ import { Workspace } from './Workspace.js';
 import { WorkspaceMember } from './WorkspaceMember.js';
 import { BusinessSettings } from './BusinessSettings.js';
 import { WorkspaceInvite } from './WorkspaceInvite.js';
+import { Product } from './Product.js';
 
 // User <-> Workspace (through WorkspaceMember)
 User.belongsToMany(Workspace, {
@@ -33,6 +34,10 @@ Workspace.hasMany(WorkspaceInvite, { foreignKey: 'workspace_id', as: 'invites' }
 WorkspaceInvite.belongsTo(Workspace, { foreignKey: 'workspace_id' });
 WorkspaceInvite.belongsTo(User, { foreignKey: 'invited_by', as: 'inviter' });
 
+// Workspace <-> Product
+Workspace.hasMany(Product, { foreignKey: 'workspace_id', as: 'products' });
+Product.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+
 const db = {
   sequelize,
   User,
@@ -40,6 +45,7 @@ const db = {
   WorkspaceMember,
   BusinessSettings,
   WorkspaceInvite,
+  Product,
 };
 
 export { db };
