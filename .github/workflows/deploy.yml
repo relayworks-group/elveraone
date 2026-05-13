@@ -49,26 +49,31 @@ jobs:
           mkdir -p ~/.ssh
           ssh-keyscan -H "${DEPLOY_HOST}" >> ~/.ssh/known_hosts
 
+      - name: Ensure deploy directories exist
+        run: |
+          ssh "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "mkdir -p ${DEPLOY_PATH}/apps/api ${DEPLOY_PATH}/packages/shared ${DEPLOY_PATH}/web/dist"
+
       - name: Rsync workspace root (package.json + lockfile)
         run: |
-          rsync -az \
+          rsync -az --mkpath \
             package.json package-lock.json \
             "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/"
 
       - name: Rsync API source
         run: |
-          rsync -az --delete \
+          rsync -az --delete --mkpath \
             --exclude='node_modules' --exclude='.env*' --exclude='dist' \
             apps/api/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/apps/api/"
 
       - name: Rsync shared package
         run: |
-          rsync -az --delete --exclude='node_modules' \
+          rsync -az --delete --mkpath --exclude='node_modules' \
             packages/shared/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/packages/shared/"
 
       - name: Rsync SPA build
         run: |
-          rsync -az --delete \
+          rsync -az --delete --mkpath \
             apps/web/dist/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/web/dist/"
 
       - name: Install + migrate + restart on host
@@ -145,26 +150,31 @@ jobs:
           mkdir -p ~/.ssh
           ssh-keyscan -H "${DEPLOY_HOST}" >> ~/.ssh/known_hosts
 
+      - name: Ensure deploy directories exist
+        run: |
+          ssh "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "mkdir -p ${DEPLOY_PATH}/apps/api ${DEPLOY_PATH}/packages/shared ${DEPLOY_PATH}/web/dist"
+
       - name: Rsync workspace root (package.json + lockfile)
         run: |
-          rsync -az \
+          rsync -az --mkpath \
             package.json package-lock.json \
             "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/"
 
       - name: Rsync API source
         run: |
-          rsync -az --delete \
+          rsync -az --delete --mkpath \
             --exclude='node_modules' --exclude='.env*' --exclude='dist' \
             apps/api/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/apps/api/"
 
       - name: Rsync shared package
         run: |
-          rsync -az --delete --exclude='node_modules' \
+          rsync -az --delete --mkpath --exclude='node_modules' \
             packages/shared/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/packages/shared/"
 
       - name: Rsync SPA build
         run: |
-          rsync -az --delete \
+          rsync -az --delete --mkpath \
             apps/web/dist/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/web/dist/"
 
       - name: Install + migrate + restart on host
