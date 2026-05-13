@@ -124,11 +124,12 @@ function WorkspaceSwitcher({ collapsed, onItemSelect }) {
     return () => document.removeEventListener('mousedown', handler);
   }, [open]);
 
-  const planLabel = currentWorkspace?.plan === 'trial'
-    ? 'Trial'
-    : currentWorkspace?.plan
-      ? currentWorkspace.plan.charAt(0).toUpperCase() + currentWorkspace.plan.slice(1)
-      : '';
+  const planLabel =
+    currentWorkspace?.plan === 'trial'
+      ? 'Trial'
+      : currentWorkspace?.plan
+        ? currentWorkspace.plan.charAt(0).toUpperCase() + currentWorkspace.plan.slice(1)
+        : '';
 
   const handleSwitch = async (workspaceId) => {
     if (workspaceId === currentWorkspace?.id) {
@@ -185,11 +186,10 @@ function WorkspaceSwitcher({ collapsed, onItemSelect }) {
         className="w-full flex items-center gap-2 rounded-md hover:bg-slate-100 -mx-1 px-1 py-0.5 text-left"
       >
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-bold text-slate-900 leading-tight tracking-tight truncate">
-            ElveraOne
-          </p>
+          <p className="text-sm font-bold text-slate-900 leading-tight tracking-tight truncate">ElveraOne</p>
           <p className="text-[10px] text-slate-500 leading-tight truncate">
-            {currentWorkspace?.name || 'Workspace'}{planLabel && ` · ${planLabel}`}
+            {currentWorkspace?.name || 'Workspace'}
+            {planLabel && ` · ${planLabel}`}
           </p>
         </div>
         <I.chevDown size={14} className="text-slate-400 shrink-0" />
@@ -210,7 +210,13 @@ function WorkspaceSwitcher({ collapsed, onItemSelect }) {
 
 function SwitcherDropdown({ memberships, currentId, switching, onSwitch, onCreate, anchor }) {
   return (
-    <div className={cn('absolute z-50 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden anim-fade', anchor)} style={{ minWidth: 220 }}>
+    <div
+      className={cn(
+        'absolute z-50 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden anim-fade',
+        anchor,
+      )}
+      style={{ minWidth: 220 }}
+    >
       <p className="px-3 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
         Your workspaces
       </p>
@@ -234,9 +240,7 @@ function SwitcherDropdown({ memberships, currentId, switching, onSwitch, onCreat
             </button>
           );
         })}
-        {memberships.length === 0 && (
-          <p className="px-3 py-2 text-xs text-slate-400">No workspaces yet.</p>
-        )}
+        {memberships.length === 0 && <p className="px-3 py-2 text-xs text-slate-400">No workspaces yet.</p>}
       </div>
       <button
         onClick={onCreate}
@@ -265,7 +269,12 @@ export function Sidebar({ collapsed = false, onClose, onItemSelect }) {
 
   return (
     <div className="h-full flex flex-col">
-      <div className={cn('h-14 flex items-center gap-2.5 border-b border-slate-100 shrink-0', collapsed ? 'px-3 justify-center' : 'px-4')}>
+      <div
+        className={cn(
+          'h-14 flex items-center gap-2.5 border-b border-slate-100 shrink-0',
+          collapsed ? 'px-3 justify-center' : 'px-4',
+        )}
+      >
         {!collapsed && <Logo size={26} />}
         <WorkspaceSwitcher collapsed={collapsed} onItemSelect={onItemSelect} />
         {!collapsed && (

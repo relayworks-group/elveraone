@@ -30,14 +30,16 @@ export const authService = {
       workspace_id: m.workspace_id,
       role: m.role,
       joined_at: m.created_at,
-      workspace: m.Workspace ? {
-        id: m.Workspace.id,
-        name: m.Workspace.name,
-        slug: m.Workspace.slug,
-        plan: m.Workspace.plan,
-        subscription_status: m.Workspace.subscription_status,
-        trial_ends_at: m.Workspace.trial_ends_at,
-      } : null,
+      workspace: m.Workspace
+        ? {
+            id: m.Workspace.id,
+            name: m.Workspace.name,
+            slug: m.Workspace.slug,
+            plan: m.Workspace.plan,
+            subscription_status: m.Workspace.subscription_status,
+            trial_ends_at: m.Workspace.trial_ends_at,
+          }
+        : null,
     }));
 
     // Determine current workspace and role
@@ -242,11 +244,9 @@ export const authService = {
    * Generate a signed verification token and send the email.
    */
   async sendVerificationEmail(user) {
-    const token = jwt.sign(
-      { sub: user.id, purpose: 'email_verification' },
-      config.jwt.accessSecret,
-      { expiresIn: VERIFICATION_TOKEN_EXPIRY }
-    );
+    const token = jwt.sign({ sub: user.id, purpose: 'email_verification' }, config.jwt.accessSecret, {
+      expiresIn: VERIFICATION_TOKEN_EXPIRY,
+    });
 
     const verificationUrl = `${config.corsAllowlist[0]}/verify?token=${token}`;
     const emailContent = buildVerificationEmail({ name: user.name, verificationUrl });
@@ -304,11 +304,9 @@ export const authService = {
     const user = await authRepository.findByEmail(email);
     if (!user) return; // silent — no account enumeration
 
-    const token = jwt.sign(
-      { sub: user.id, purpose: 'password_reset' },
-      config.jwt.refreshSecret,
-      { expiresIn: RESET_TOKEN_EXPIRY }
-    );
+    const token = jwt.sign({ sub: user.id, purpose: 'password_reset' }, config.jwt.refreshSecret, {
+      expiresIn: RESET_TOKEN_EXPIRY,
+    });
 
     const resetUrl = `${config.corsAllowlist[0]}/reset-password?token=${token}`;
     const emailContent = buildPasswordResetEmail({ name: user.name, resetUrl });

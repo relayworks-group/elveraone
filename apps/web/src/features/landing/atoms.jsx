@@ -32,17 +32,28 @@ export function Logo({ size = 32, mark = true, wordmark = true, dark = false }) 
 
 /** Landing-specific button — distinct from app `Button` because variants
  *  here (white, outline-dark, ghost-dark) only make sense over marketing surfaces. */
-export function Btn({ variant = 'primary', size = 'md', children, className = '', icon, iconRight, ...rest }) {
+export function Btn({
+  variant = 'primary',
+  size = 'md',
+  children,
+  className = '',
+  icon,
+  iconRight,
+  ...rest
+}) {
   const sizes = {
     sm: 'h-8 px-3 text-[12px] rounded-lg gap-1.5',
     md: 'h-10 px-4 text-[13px] rounded-lg gap-2',
     lg: 'h-12 px-5 text-[14px] rounded-xl gap-2',
   };
   const variants = {
-    primary: 'bg-[var(--accent)] text-white shadow-[0_1px_2px_rgba(0,0,0,.08),0_4px_12px_-2px_var(--accent-ring)] hover:brightness-110',
+    primary:
+      'bg-[var(--accent)] text-white shadow-[0_1px_2px_rgba(0,0,0,.08),0_4px_12px_-2px_var(--accent-ring)] hover:brightness-110',
     dark: 'bg-slate-900 text-white hover:bg-slate-800 shadow-[0_1px_2px_rgba(0,0,0,.1)]',
-    outline: 'border border-slate-200 bg-white text-slate-900 hover:bg-slate-50 hover:border-slate-300 shadow-[0_1px_2px_rgba(0,0,0,.04)]',
-    'outline-dark': 'border border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.08] hover:border-white/25 backdrop-blur',
+    outline:
+      'border border-slate-200 bg-white text-slate-900 hover:bg-slate-50 hover:border-slate-300 shadow-[0_1px_2px_rgba(0,0,0,.04)]',
+    'outline-dark':
+      'border border-white/15 bg-white/[0.04] text-white hover:bg-white/[0.08] hover:border-white/25 backdrop-blur',
     ghost: 'text-slate-700 hover:bg-slate-100',
     'ghost-dark': 'text-slate-300 hover:bg-white/10',
     white: 'bg-white text-slate-900 hover:bg-slate-100 shadow-[0_1px_2px_rgba(0,0,0,.1)]',
@@ -102,10 +113,24 @@ export function Section({
     <section id={id} className={cn('relative px-6 md:px-10 py-20 md:py-28', className)}>
       <div className={cn('mx-auto', maxW)}>
         {(eyebrow || title || sub) && (
-          <div className={cn('mb-12 md:mb-16', align === 'center' ? 'text-center mx-auto max-w-2xl' : 'max-w-3xl')}>
-            {eyebrow && <Pill tone={dark ? 'dark' : 'accent'} className="mb-4">{eyebrow}</Pill>}
+          <div
+            className={cn(
+              'mb-12 md:mb-16',
+              align === 'center' ? 'text-center mx-auto max-w-2xl' : 'max-w-3xl',
+            )}
+          >
+            {eyebrow && (
+              <Pill tone={dark ? 'dark' : 'accent'} className="mb-4">
+                {eyebrow}
+              </Pill>
+            )}
             {kicker && (
-              <p className={cn('text-xs font-mono uppercase tracking-[0.15em] mb-3', dark ? 'text-slate-500' : 'text-slate-500')}>
+              <p
+                className={cn(
+                  'text-xs font-mono uppercase tracking-[0.15em] mb-3',
+                  dark ? 'text-slate-500' : 'text-slate-500',
+                )}
+              >
                 {kicker}
               </p>
             )}
@@ -121,7 +146,12 @@ export function Section({
               </h2>
             )}
             {sub && (
-              <p className={cn('text-[16px] md:text-[17px] leading-relaxed mt-4', dark ? 'text-slate-400' : 'text-slate-600')}>
+              <p
+                className={cn(
+                  'text-[16px] md:text-[17px] leading-relaxed mt-4',
+                  dark ? 'text-slate-400' : 'text-slate-600',
+                )}
+              >
                 {sub}
               </p>
             )}
@@ -182,7 +212,14 @@ export const fmt = {
   moneyFull: (n) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
 };
 
-export function Sparkline({ points, color = 'currentColor', width = 100, height = 32, fill = true, strokeWidth = 1.5 }) {
+export function Sparkline({
+  points,
+  color = 'currentColor',
+  width = 100,
+  height = 32,
+  fill = true,
+  strokeWidth = 1.5,
+}) {
   if (!points?.length) return null;
   const max = Math.max(...points);
   const min = Math.min(...points);
@@ -195,7 +232,14 @@ export function Sparkline({ points, color = 'currentColor', width = 100, height 
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block">
       {fill && <path d={fillD} fill={color} opacity="0.12" />}
-      <path d={d} fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d={d}
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

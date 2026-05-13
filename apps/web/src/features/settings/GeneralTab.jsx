@@ -26,8 +26,18 @@ const TIMEZONES = [
 ];
 
 const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 function formatAbn(value) {
@@ -101,16 +111,27 @@ export function GeneralTab() {
     <form onSubmit={handleSubmit(onSubmit)}>
       <SettingsCard title="Workspace" desc="How your business shows up across Elvera.">
         <div className="flex items-center gap-4 mb-4">
-          <Avatar name={watch('business_name') || currentWorkspace?.name || 'Workspace'} size={64} className="rounded-xl" />
+          <Avatar
+            name={watch('business_name') || currentWorkspace?.name || 'Workspace'}
+            size={64}
+            className="rounded-xl"
+          />
           <div>
-            <Button size="sm" variant="outline" type="button">Upload logo</Button>
+            <Button size="sm" variant="outline" type="button">
+              Upload logo
+            </Button>
             <p className="text-[11px] text-slate-400 mt-1">PNG or SVG · max 2MB · square</p>
           </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <Label htmlFor="business_name">Business name</Label>
-            <Input id="business_name" {...register('business_name')} placeholder="My Business Pty Ltd" className="mt-1.5" />
+            <Input
+              id="business_name"
+              {...register('business_name')}
+              placeholder="My Business Pty Ltd"
+              className="mt-1.5"
+            />
           </div>
           <div>
             <Label htmlFor="abn">ABN</Label>
@@ -133,8 +154,16 @@ export function GeneralTab() {
               name="currency"
               control={control}
               render={({ field }) => (
-                <NativeSelect value={field.value} onChange={(e) => field.onChange(e.target.value)} className="mt-1.5">
-                  {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                <NativeSelect
+                  value={field.value}
+                  onChange={(e) => field.onChange(e.target.value)}
+                  className="mt-1.5"
+                >
+                  {CURRENCIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
                 </NativeSelect>
               )}
             />
@@ -145,8 +174,16 @@ export function GeneralTab() {
               name="timezone"
               control={control}
               render={({ field }) => (
-                <NativeSelect value={field.value} onChange={(e) => field.onChange(e.target.value)} className="mt-1.5">
-                  {TIMEZONES.map((tz) => <option key={tz.value} value={tz.value}>{tz.label}</option>)}
+                <NativeSelect
+                  value={field.value}
+                  onChange={(e) => field.onChange(e.target.value)}
+                  className="mt-1.5"
+                >
+                  {TIMEZONES.map((tz) => (
+                    <option key={tz.value} value={tz.value}>
+                      {tz.label}
+                    </option>
+                  ))}
                 </NativeSelect>
               )}
             />
@@ -157,8 +194,16 @@ export function GeneralTab() {
               name="financial_year_start_month"
               control={control}
               render={({ field }) => (
-                <NativeSelect value={field.value} onChange={(e) => field.onChange(e.target.value)} className="mt-1.5">
-                  {MONTHS.map((m, i) => <option key={i + 1} value={String(i + 1)}>{m}</option>)}
+                <NativeSelect
+                  value={field.value}
+                  onChange={(e) => field.onChange(e.target.value)}
+                  className="mt-1.5"
+                >
+                  {MONTHS.map((m, i) => (
+                    <option key={i + 1} value={String(i + 1)}>
+                      {m}
+                    </option>
+                  ))}
                 </NativeSelect>
               )}
             />
@@ -169,7 +214,11 @@ export function GeneralTab() {
               name="accounting_basis"
               control={control}
               render={({ field }) => (
-                <NativeSelect value={field.value} onChange={(e) => field.onChange(e.target.value)} className="mt-1.5">
+                <NativeSelect
+                  value={field.value}
+                  onChange={(e) => field.onChange(e.target.value)}
+                  className="mt-1.5"
+                >
                   <option value="accrual">Accrual</option>
                   <option value="cash">Cash</option>
                 </NativeSelect>

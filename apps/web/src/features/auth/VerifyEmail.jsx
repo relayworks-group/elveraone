@@ -6,8 +6,7 @@ import { I } from '@/components/ui/icon';
 import { api } from '@/lib/api';
 import { CheckInboxCard } from './CheckInbox';
 
-const resendVerification = (email) =>
-  api('/auth/resend-verification', { method: 'POST', body: { email } });
+const resendVerification = (email) => api('/auth/resend-verification', { method: 'POST', body: { email } });
 
 export function VerifyEmail() {
   const [searchParams] = useSearchParams();
@@ -42,7 +41,12 @@ export function VerifyEmail() {
         subline={
           <>
             We sent a verification link
-            {emailFromUrl ? <> to <span className="font-medium text-slate-700">{emailFromUrl}</span></> : null}
+            {emailFromUrl ? (
+              <>
+                {' '}
+                to <span className="font-medium text-slate-700">{emailFromUrl}</span>
+              </>
+            ) : null}
             . Click the link to activate your account.
           </>
         }
@@ -73,7 +77,9 @@ export function VerifyEmail() {
         <h2 className="text-lg font-semibold text-slate-900 mb-2">Email verified</h2>
         <p className="text-sm text-slate-500 mb-6">{message} You're all set.</p>
         <Link to="/login">
-          <Button className="w-full">Continue to sign in <I.arrowRight size={14} /></Button>
+          <Button className="w-full">
+            Continue to sign in <I.arrowRight size={14} />
+          </Button>
         </Link>
       </Card>
     );
@@ -87,7 +93,14 @@ export function VerifyEmail() {
       subline={
         <>
           {message} The link may have expired or already been used
-          {emailFromUrl ? <> — we can send a fresh one to <span className="font-medium text-slate-700">{emailFromUrl}</span>.</> : '.'}
+          {emailFromUrl ? (
+            <>
+              {' '}
+              — we can send a fresh one to <span className="font-medium text-slate-700">{emailFromUrl}</span>.
+            </>
+          ) : (
+            '.'
+          )}
         </>
       }
       onResend={emailFromUrl ? resendVerification : undefined}

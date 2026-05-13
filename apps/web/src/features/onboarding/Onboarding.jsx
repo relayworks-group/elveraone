@@ -15,7 +15,11 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
 const slugify = (name) =>
-  (name || 'your-business').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'your-business';
+  (name || 'your-business')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'your-business';
 
 const CURRENCY_SYMBOLS = { AUD: '$', USD: '$', NZD: '$', EUR: '€', GBP: '£' };
 const sym = (code) => CURRENCY_SYMBOLS[code] || '$';
@@ -123,15 +127,15 @@ export function Onboarding() {
                 />
                 {abnTouched && (
                   <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                    {abnValid
-                      ? <I.checkCircle size={16} className="text-emerald-500" />
-                      : <I.x size={16} className="text-red-400" />}
+                    {abnValid ? (
+                      <I.checkCircle size={16} className="text-emerald-500" />
+                    ) : (
+                      <I.x size={16} className="text-red-400" />
+                    )}
                   </div>
                 )}
               </div>
-              {abnTouched && !abnValid && (
-                <p className="text-xs text-red-500 mt-1">ABN must be 11 digits</p>
-              )}
+              {abnTouched && !abnValid && <p className="text-xs text-red-500 mt-1">ABN must be 11 digits</p>}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -196,10 +200,7 @@ export function Onboarding() {
                 </div>
               </label>
               <label className="flex items-center gap-2.5 p-3 border border-slate-200 rounded-lg cursor-pointer hover:bg-slate-50">
-                <Checkbox
-                  checked={formData.has_staff}
-                  onCheckedChange={(v) => update('has_staff', v)}
-                />
+                <Checkbox checked={formData.has_staff} onCheckedChange={(v) => update('has_staff', v)} />
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-900">Pay staff</p>
                   <p className="text-xs text-slate-500">Payroll & super</p>
@@ -213,7 +214,13 @@ export function Onboarding() {
               disabled={!formData.business_name.trim() || isSubmitting}
               className="w-full mt-2"
             >
-              {isSubmitting ? 'Creating workspace…' : <>Create workspace <I.arrowRight size={14} /></>}
+              {isSubmitting ? (
+                'Creating workspace…'
+              ) : (
+                <>
+                  Create workspace <I.arrowRight size={14} />
+                </>
+              )}
             </Button>
           </div>
         </form>
@@ -234,7 +241,9 @@ export function Onboarding() {
             <div className="absolute -top-12 -right-10 w-52 bg-white rounded-xl shadow-xl border border-slate-200 p-3.5 rotate-[7deg] z-0">
               <div className="flex items-center justify-between mb-2">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Team</p>
-                <Badge tone="green" size="xs">Online</Badge>
+                <Badge tone="green" size="xs">
+                  Online
+                </Badge>
               </div>
               <div className="flex items-center gap-2">
                 <div className="flex -space-x-2">
@@ -303,7 +312,9 @@ export function Onboarding() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <p className="text-sm font-bold text-slate-900 truncate">{previewName}</p>
-                      <Badge tone="amber" size="xs">Trial</Badge>
+                      <Badge tone="amber" size="xs">
+                        Trial
+                      </Badge>
                     </div>
                     <p className="text-[10px] text-slate-400 truncate">
                       {formData.currency}
@@ -325,7 +336,12 @@ export function Onboarding() {
                   ))}
                 </div>
                 <div className="h-20 rounded-lg bg-gradient-to-br from-blue-50 to-emerald-50 flex items-end p-3 overflow-hidden">
-                  <Sparkline points={[2, 3, 2, 4, 3, 5, 4, 6, 5, 7, 6, 8, 7, 9]} color="#0ea5e9" width={300} height={50} />
+                  <Sparkline
+                    points={[2, 3, 2, 4, 3, 5, 4, 6, 5, 7, 6, 8, 7, 9]}
+                    color="#0ea5e9"
+                    width={300}
+                    height={50}
+                  />
                 </div>
               </div>
             </div>
@@ -340,7 +356,9 @@ export function Onboarding() {
                   <p className="text-xs font-semibold text-slate-900 truncate">Invoice INV-1042 paid</p>
                   <p className="text-[10px] text-slate-400">Atlas Coffee · 2m ago</p>
                 </div>
-                <p className="text-xs font-bold text-emerald-600 tabular-nums">+{sym(formData.currency)}1.2K</p>
+                <p className="text-xs font-bold text-emerald-600 tabular-nums">
+                  +{sym(formData.currency)}1.2K
+                </p>
               </div>
             </div>
           </div>

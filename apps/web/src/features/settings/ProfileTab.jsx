@@ -13,7 +13,12 @@ import { SettingsCard } from './SettingsCard';
 export function ProfileTab() {
   const { user, refresh } = useAuth();
 
-  const { register, handleSubmit, formState: { errors, isSubmitting, isDirty }, reset } = useForm({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting, isDirty },
+    reset,
+  } = useForm({
     resolver: zodResolver(UpdateProfileSchema),
     defaultValues: { name: user?.name || '' },
   });
@@ -44,12 +49,7 @@ export function ProfileTab() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <Label htmlFor="profile-name">Full name</Label>
-            <Input
-              id="profile-name"
-              placeholder="Jordan Smith"
-              className="mt-1.5"
-              {...register('name')}
-            />
+            <Input id="profile-name" placeholder="Jordan Smith" className="mt-1.5" {...register('name')} />
             {errors.name && <p className="mt-1.5 text-xs text-red-500">{errors.name.message}</p>}
           </div>
           <div>

@@ -58,9 +58,7 @@ export const authorize = async (req, _res, next) => {
   if (rule.public) return next();
 
   // ── Step 1: Authenticate ──
-  const token =
-    req.signedCookies?.accessToken ||
-    req.headers.authorization?.replace('Bearer ', '');
+  const token = req.signedCookies?.accessToken || req.headers.authorization?.replace('Bearer ', '');
 
   if (!token) throw new UnauthorizedError();
 

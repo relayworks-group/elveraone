@@ -72,8 +72,12 @@ export function DashboardMock({ scale = 1, dark = false }) {
                 className={cn(
                   'h-7 px-2 rounded-md flex items-center gap-2 text-[11px]',
                   active
-                    ? dark ? 'bg-white/[0.08] text-white' : 'bg-slate-900 text-white'
-                    : dark ? 'text-slate-400' : 'text-slate-600',
+                    ? dark
+                      ? 'bg-white/[0.08] text-white'
+                      : 'bg-slate-900 text-white'
+                    : dark
+                      ? 'text-slate-400'
+                      : 'text-slate-600',
                 )}
               >
                 <Ic size={12} />
@@ -82,7 +86,11 @@ export function DashboardMock({ scale = 1, dark = false }) {
                   <span
                     className={cn(
                       'text-[9px] px-1 rounded',
-                      active ? 'bg-white/20 text-white' : dark ? 'bg-white/10 text-slate-300' : 'bg-slate-200 text-slate-600',
+                      active
+                        ? 'bg-white/20 text-white'
+                        : dark
+                          ? 'bg-white/10 text-slate-300'
+                          : 'bg-slate-200 text-slate-600',
                     )}
                   >
                     {badge}
@@ -111,10 +119,34 @@ export function DashboardMock({ scale = 1, dark = false }) {
 
           <div className="grid grid-cols-4 gap-2">
             {[
-              { l: 'Revenue', v: '$84,210', d: '+12.4%', c: '#10b981', s: [3, 4, 3, 5, 4, 6, 5, 7, 6, 8, 7, 9] },
-              { l: 'Expenses', v: '$32,480', d: '−3.1%', c: '#f59e0b', s: [5, 4, 5, 3, 4, 3, 4, 3, 3, 2, 3, 2] },
-              { l: 'Net profit', v: '$51,730', d: '+18.2%', c: 'var(--accent)', s: [2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 8, 9] },
-              { l: 'Outstanding', v: '$20,280', d: '14 inv.', c: '#8b5cf6', s: [8, 7, 8, 7, 6, 7, 6, 5, 6, 5, 5, 4] },
+              {
+                l: 'Revenue',
+                v: '$84,210',
+                d: '+12.4%',
+                c: '#10b981',
+                s: [3, 4, 3, 5, 4, 6, 5, 7, 6, 8, 7, 9],
+              },
+              {
+                l: 'Expenses',
+                v: '$32,480',
+                d: '−3.1%',
+                c: '#f59e0b',
+                s: [5, 4, 5, 3, 4, 3, 4, 3, 3, 2, 3, 2],
+              },
+              {
+                l: 'Net profit',
+                v: '$51,730',
+                d: '+18.2%',
+                c: 'var(--accent)',
+                s: [2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 8, 9],
+              },
+              {
+                l: 'Outstanding',
+                v: '$20,280',
+                d: '14 inv.',
+                c: '#8b5cf6',
+                s: [8, 7, 8, 7, 6, 7, 6, 5, 6, 5, 5, 4],
+              },
             ].map((s) => (
               <div key={s.l} className={cn('p-2.5 rounded-lg border', tone.card)}>
                 <p className={cn('text-[8px] font-bold uppercase tracking-wider', tone.mute)}>{s.l}</p>
@@ -145,18 +177,37 @@ export function DashboardMock({ scale = 1, dark = false }) {
               </div>
             </div>
             <div className="flex items-end gap-1.5" style={{ height: 90 }}>
-              {[[42, 18], [38, 16], [45, 22], [51, 21], [49, 20], [58, 24], [62, 28], [55, 23], [71, 30], [68, 28], [79, 32], [84, 35]].map(
-                ([a, b], i) => (
-                  <div key={i} className="flex-1 flex items-end gap-0.5 h-full">
-                    <div className="flex-1 rounded-t" style={{ height: `${a}%`, background: 'var(--accent)' }} />
-                    <div className={cn('flex-1 rounded-t', dark ? 'bg-slate-700' : 'bg-slate-300')} style={{ height: `${b}%` }} />
-                  </div>
-                ),
-              )}
+              {[
+                [42, 18],
+                [38, 16],
+                [45, 22],
+                [51, 21],
+                [49, 20],
+                [58, 24],
+                [62, 28],
+                [55, 23],
+                [71, 30],
+                [68, 28],
+                [79, 32],
+                [84, 35],
+              ].map(([a, b], i) => (
+                <div key={i} className="flex-1 flex items-end gap-0.5 h-full">
+                  <div
+                    className="flex-1 rounded-t"
+                    style={{ height: `${a}%`, background: 'var(--accent)' }}
+                  />
+                  <div
+                    className={cn('flex-1 rounded-t', dark ? 'bg-slate-700' : 'bg-slate-300')}
+                    style={{ height: `${b}%` }}
+                  />
+                </div>
+              ))}
             </div>
             <div className={cn('flex gap-1.5 mt-1 text-[8px] font-mono', tone.mute)}>
               {['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'].map((m, i) => (
-                <div key={i} className="flex-1 text-center">{m}</div>
+                <div key={i} className="flex-1 text-center">
+                  {m}
+                </div>
               ))}
             </div>
           </div>
@@ -175,7 +226,12 @@ export function StorefrontMock({ dark = false }) {
         dark ? 'bg-[#0a0d12] border-white/[0.08]' : 'bg-white border-slate-200',
       )}
     >
-      <div className={cn('h-9 px-3 flex items-center gap-2 border-b', dark ? 'border-white/[0.06]' : 'border-slate-100')}>
+      <div
+        className={cn(
+          'h-9 px-3 flex items-center gap-2 border-b',
+          dark ? 'border-white/[0.06]' : 'border-slate-100',
+        )}
+      >
         <div className="flex gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-red-400/80" />
           <span className="w-2.5 h-2.5 rounded-full bg-amber-400/80" />
@@ -199,9 +255,16 @@ export function StorefrontMock({ dark = false }) {
         </div>
       </div>
 
-      <div className={cn('px-5 py-4 flex items-center justify-between border-b', dark ? 'border-white/[0.06]' : 'border-slate-100')}>
+      <div
+        className={cn(
+          'px-5 py-4 flex items-center justify-between border-b',
+          dark ? 'border-white/[0.06]' : 'border-slate-100',
+        )}
+      >
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-md bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-white text-[11px] font-bold">N</div>
+          <div className="w-7 h-7 rounded-md bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-white text-[11px] font-bold">
+            N
+          </div>
           <div>
             <p className={cn('text-[13px] font-bold tracking-tight', dark ? 'text-white' : 'text-slate-900')}>
               Northstar Goods
@@ -215,7 +278,13 @@ export function StorefrontMock({ dark = false }) {
               key={l}
               className={cn(
                 'text-[10px] font-medium',
-                i === 3 ? (dark ? 'text-white' : 'text-slate-900') : dark ? 'text-slate-400' : 'text-slate-500',
+                i === 3
+                  ? dark
+                    ? 'text-white'
+                    : 'text-slate-900'
+                  : dark
+                    ? 'text-slate-400'
+                    : 'text-slate-500',
               )}
             >
               {l}
@@ -227,10 +296,20 @@ export function StorefrontMock({ dark = false }) {
 
       <div className="px-5 pt-5 pb-3 flex items-center justify-between">
         <div className="max-w-[200px]">
-          <p className={cn('text-[10px] font-mono uppercase tracking-wider mb-1', dark ? 'text-amber-400' : 'text-amber-700')}>
+          <p
+            className={cn(
+              'text-[10px] font-mono uppercase tracking-wider mb-1',
+              dark ? 'text-amber-400' : 'text-amber-700',
+            )}
+          >
             New release
           </p>
-          <p className={cn('text-[18px] font-bold tracking-tight leading-tight', dark ? 'text-white' : 'text-slate-900')}>
+          <p
+            className={cn(
+              'text-[18px] font-bold tracking-tight leading-tight',
+              dark ? 'text-white' : 'text-slate-900',
+            )}
+          >
             Single-origin Ethiopia, light-roast.
           </p>
           <div className="flex items-center gap-2 mt-2">
@@ -245,15 +324,22 @@ export function StorefrontMock({ dark = false }) {
             <span className={cn('text-[10px]', dark ? 'text-slate-400' : 'text-slate-500')}>from $24</span>
           </div>
         </div>
-        <div className="w-[120px] h-[100px] rounded-xl overflow-hidden relative" style={{ background: 'linear-gradient(135deg, #c98a4b, #6b3a1a)' }}>
+        <div
+          className="w-[120px] h-[100px] rounded-xl overflow-hidden relative"
+          style={{ background: 'linear-gradient(135deg, #c98a4b, #6b3a1a)' }}
+        >
           <div className="absolute inset-0 noise opacity-60" />
-          <div className="absolute bottom-1 right-2 text-[8px] font-mono text-white/70">250g · whole bean</div>
+          <div className="absolute bottom-1 right-2 text-[8px] font-mono text-white/70">
+            250g · whole bean
+          </div>
         </div>
       </div>
 
       <div className="px-5 pb-5">
         <div className="flex items-center justify-between mb-2">
-          <p className={cn('text-[11px] font-bold tracking-tight', dark ? 'text-white' : 'text-slate-900')}>Best sellers</p>
+          <p className={cn('text-[11px] font-bold tracking-tight', dark ? 'text-white' : 'text-slate-900')}>
+            Best sellers
+          </p>
           <span className={cn('text-[10px]', dark ? 'text-slate-500' : 'text-slate-400')}>View all →</span>
         </div>
         <div className="grid grid-cols-3 gap-2.5">
@@ -274,7 +360,14 @@ export function StorefrontMock({ dark = false }) {
                   {p.tag}
                 </span>
               </div>
-              <p className={cn('text-[10px] font-semibold mt-1.5 leading-tight', dark ? 'text-white' : 'text-slate-900')}>{p.n}</p>
+              <p
+                className={cn(
+                  'text-[10px] font-semibold mt-1.5 leading-tight',
+                  dark ? 'text-white' : 'text-slate-900',
+                )}
+              >
+                {p.n}
+              </p>
               <p className={cn('text-[9px]', dark ? 'text-slate-400' : 'text-slate-500')}>{p.p}</p>
             </div>
           ))}
@@ -287,7 +380,9 @@ export function StorefrontMock({ dark = false }) {
 /** Floating compact cards that overlay the hero composition. */
 export function InvoiceCard({ className = '' }) {
   return (
-    <div className={cn('rounded-xl bg-white border border-slate-200 p-3.5 w-[260px] card-shadow-lg', className)}>
+    <div
+      className={cn('rounded-xl bg-white border border-slate-200 p-3.5 w-[260px] card-shadow-lg', className)}
+    >
       <div className="flex items-center justify-between mb-2">
         <span className="text-[10px] font-mono text-slate-400">INV-2031</span>
         <Badge tone="green">Paid</Badge>
@@ -332,7 +427,9 @@ export function POSCard({ className = '' }) {
           <p className="text-[9px] text-slate-400 uppercase tracking-wider font-bold">Total</p>
           <p className="text-[20px] font-bold tracking-tight leading-none">$42.50</p>
         </div>
-        <div className="h-7 px-3 rounded-md bg-emerald-500 text-[10px] font-semibold flex items-center">Charge</div>
+        <div className="h-7 px-3 rounded-md bg-emerald-500 text-[10px] font-semibold flex items-center">
+          Charge
+        </div>
       </div>
     </div>
   );
@@ -340,7 +437,9 @@ export function POSCard({ className = '' }) {
 
 export function ReconcileCard({ className = '' }) {
   return (
-    <div className={cn('rounded-xl bg-white border border-slate-200 p-3.5 w-[280px] card-shadow-lg', className)}>
+    <div
+      className={cn('rounded-xl bg-white border border-slate-200 p-3.5 w-[280px] card-shadow-lg', className)}
+    >
       <div className="flex items-center justify-between mb-2.5">
         <p className="text-[11px] font-bold text-slate-900">Bank feed · NAB</p>
         <Badge tone="amber">47 to match</Badge>
@@ -352,9 +451,18 @@ export function ReconcileCard({ className = '' }) {
           ['Adobe CC', '−$98.99', 'matched'],
         ].map(([n, a, s]) => (
           <div key={n} className="flex items-center gap-2 text-[11px]">
-            <span className={cn('w-1.5 h-1.5 rounded-full', s === 'matched' ? 'bg-emerald-500' : 'bg-amber-500')} />
+            <span
+              className={cn('w-1.5 h-1.5 rounded-full', s === 'matched' ? 'bg-emerald-500' : 'bg-amber-500')}
+            />
             <span className="flex-1 text-slate-700 truncate">{n}</span>
-            <span className={cn('font-mono font-semibold', a.startsWith('+') ? 'text-emerald-600' : 'text-slate-700')}>{a}</span>
+            <span
+              className={cn(
+                'font-mono font-semibold',
+                a.startsWith('+') ? 'text-emerald-600' : 'text-slate-700',
+              )}
+            >
+              {a}
+            </span>
           </div>
         ))}
       </div>

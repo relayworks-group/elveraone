@@ -36,7 +36,12 @@ export const workspaceController = {
   },
 
   async changeRole(req, res) {
-    const result = await workspaceService.changeRole(req.workspaceId, req.params.memberId, req.body.role, req.role);
+    const result = await workspaceService.changeRole(
+      req.workspaceId,
+      req.params.memberId,
+      req.body.role,
+      req.role,
+    );
     res.json({ data: result });
   },
 

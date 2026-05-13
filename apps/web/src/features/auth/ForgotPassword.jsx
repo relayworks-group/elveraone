@@ -11,13 +11,16 @@ import { I } from '@/components/ui/icon';
 import { api } from '@/lib/api';
 import { CheckInboxCard } from './CheckInbox';
 
-const requestReset = (email) =>
-  api('/auth/forgot-password', { method: 'POST', body: { email } });
+const requestReset = (email) => api('/auth/forgot-password', { method: 'POST', body: { email } });
 
 export function ForgotPassword() {
   const [error, setError] = useState('');
   const [sentEmail, setSentEmail] = useState('');
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
     resolver: zodResolver(ForgotPasswordSchema),
   });
 
@@ -42,7 +45,8 @@ export function ForgotPassword() {
         headline="Check your inbox"
         subline={
           <>
-            If an account exists for <span className="font-medium text-slate-700">{sentEmail}</span>, we've sent a password reset link. It expires in 1 hour.
+            If an account exists for <span className="font-medium text-slate-700">{sentEmail}</span>, we've
+            sent a password reset link. It expires in 1 hour.
           </>
         }
         onResend={requestReset}
@@ -80,7 +84,13 @@ export function ForgotPassword() {
         </div>
 
         <Button type="submit" disabled={isSubmitting} className="w-full mt-2">
-          {isSubmitting ? 'Sending…' : <>Send reset link <I.arrowRight size={14} /></>}
+          {isSubmitting ? (
+            'Sending…'
+          ) : (
+            <>
+              Send reset link <I.arrowRight size={14} />
+            </>
+          )}
         </Button>
       </form>
 

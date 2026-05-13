@@ -7,9 +7,7 @@ import { UnauthorizedError } from '../lib/errors.js';
  * Sets req.userId and req.sessionId on success.
  */
 export const authenticate = (req, _res, next) => {
-  const token =
-    req.signedCookies?.accessToken ||
-    req.headers.authorization?.replace('Bearer ', '');
+  const token = req.signedCookies?.accessToken || req.headers.authorization?.replace('Bearer ', '');
 
   if (!token) throw new UnauthorizedError();
 

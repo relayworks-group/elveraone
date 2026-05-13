@@ -29,7 +29,9 @@ export function useInvites(workspaceId) {
     queryKey: wsKey(workspaceId).invites,
     enabled: !!workspaceId,
     queryFn: async () => {
-      const res = await api('/workspaces/invites', { headers: wsHeaders(workspaceId) }).catch(() => ({ data: [] }));
+      const res = await api('/workspaces/invites', { headers: wsHeaders(workspaceId) }).catch(() => ({
+        data: [],
+      }));
       return res.data || [];
     },
   });

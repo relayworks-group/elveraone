@@ -45,9 +45,7 @@ export function verifyTotpCode(secret, code) {
  * Generate recovery codes (8 random hex strings).
  */
 export function generateRecoveryCodes() {
-  return Array.from({ length: RECOVERY_CODE_COUNT }, () =>
-    crypto.randomBytes(4).toString('hex')
-  );
+  return Array.from({ length: RECOVERY_CODE_COUNT }, () => crypto.randomBytes(4).toString('hex'));
 }
 
 /**

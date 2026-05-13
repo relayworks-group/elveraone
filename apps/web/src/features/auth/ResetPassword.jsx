@@ -16,7 +16,11 @@ export function ResetPassword() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
     resolver: zodResolver(ResetPasswordSchema),
     defaultValues: { token },
   });
@@ -44,7 +48,9 @@ export function ResetPassword() {
         <h2 className="text-lg font-semibold text-slate-900 mb-2">Invalid link</h2>
         <p className="text-sm text-slate-500 mb-6">This reset link is missing or invalid.</p>
         <Link to="/forgot-password">
-          <Button variant="outline" className="w-full">Request a new link</Button>
+          <Button variant="outline" className="w-full">
+            Request a new link
+          </Button>
         </Link>
       </Card>
     );
@@ -61,7 +67,9 @@ export function ResetPassword() {
           Your password has been reset. You can now sign in with your new password.
         </p>
         <Link to="/login">
-          <Button className="w-full">Sign in <I.arrowRight size={14} /></Button>
+          <Button className="w-full">
+            Sign in <I.arrowRight size={14} />
+          </Button>
         </Link>
       </Card>
     );

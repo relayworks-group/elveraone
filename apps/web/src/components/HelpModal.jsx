@@ -39,7 +39,11 @@ export function HelpModal({ open, onClose }) {
       icon={<I.help size={18} />}
       tone="blue"
       size="lg"
-      footer={<Button variant="outline" onClick={onClose}>Close</Button>}
+      footer={
+        <Button variant="outline" onClick={onClose}>
+          Close
+        </Button>
+      }
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {RESOURCES.map((r) => {

@@ -8,13 +8,76 @@ import { cn } from '@/lib/cn';
 // notifications module ships. Shape kept stable so the swap is
 // just a useQuery wrap around the same item objects.
 const SEED = [
-  { id: 1, kind: 'invoice_paid', title: 'Invoice INV-2031 paid', body: 'Atlas Coffee paid $1,240.00 via card', time: '2m ago', unread: true, tone: 'green', icon: I.checkCircle },
-  { id: 2, kind: 'low_stock', title: 'Low stock: Espresso beans 1kg', body: 'Only 4 units left — reorder point is 12', time: '14m ago', unread: true, tone: 'amber', icon: I.alertTri },
-  { id: 3, kind: 'order', title: 'New online order #2287', body: '3 items · $84.50 · Sydney NSW', time: '32m ago', unread: true, tone: 'blue', icon: I.cart },
-  { id: 4, kind: 'reconcile', title: 'Bank reconciliation ready', body: '47 new transactions need matching', time: '1h ago', unread: false, tone: 'purple', icon: I.bank },
-  { id: 5, kind: 'payroll', title: 'Payrun draft created', body: 'Pay period 1–14 Nov · 12 employees · $34,920', time: '3h ago', unread: false, tone: 'amber', icon: I.banknote },
-  { id: 6, kind: 'invoice_due', title: 'Invoice INV-2014 overdue', body: 'Northstar Logistics · 6 days overdue · $4,200', time: '5h ago', unread: false, tone: 'red', icon: I.file },
-  { id: 7, kind: 'team', title: 'Maya joined the workspace', body: 'Accepted your invite as a Bookkeeper', time: 'Yesterday', unread: false, tone: 'slate', icon: I.users },
+  {
+    id: 1,
+    kind: 'invoice_paid',
+    title: 'Invoice INV-2031 paid',
+    body: 'Atlas Coffee paid $1,240.00 via card',
+    time: '2m ago',
+    unread: true,
+    tone: 'green',
+    icon: I.checkCircle,
+  },
+  {
+    id: 2,
+    kind: 'low_stock',
+    title: 'Low stock: Espresso beans 1kg',
+    body: 'Only 4 units left — reorder point is 12',
+    time: '14m ago',
+    unread: true,
+    tone: 'amber',
+    icon: I.alertTri,
+  },
+  {
+    id: 3,
+    kind: 'order',
+    title: 'New online order #2287',
+    body: '3 items · $84.50 · Sydney NSW',
+    time: '32m ago',
+    unread: true,
+    tone: 'blue',
+    icon: I.cart,
+  },
+  {
+    id: 4,
+    kind: 'reconcile',
+    title: 'Bank reconciliation ready',
+    body: '47 new transactions need matching',
+    time: '1h ago',
+    unread: false,
+    tone: 'purple',
+    icon: I.bank,
+  },
+  {
+    id: 5,
+    kind: 'payroll',
+    title: 'Payrun draft created',
+    body: 'Pay period 1–14 Nov · 12 employees · $34,920',
+    time: '3h ago',
+    unread: false,
+    tone: 'amber',
+    icon: I.banknote,
+  },
+  {
+    id: 6,
+    kind: 'invoice_due',
+    title: 'Invoice INV-2014 overdue',
+    body: 'Northstar Logistics · 6 days overdue · $4,200',
+    time: '5h ago',
+    unread: false,
+    tone: 'red',
+    icon: I.file,
+  },
+  {
+    id: 7,
+    kind: 'team',
+    title: 'Maya joined the workspace',
+    body: 'Accepted your invite as a Bookkeeper',
+    time: 'Yesterday',
+    unread: false,
+    tone: 'slate',
+    icon: I.users,
+  },
 ];
 
 const TONES = {
@@ -52,12 +115,18 @@ export function NotificationsDrawer({ open, onClose }) {
 
   const markAllRead = () => setItems((all) => all.map((n) => ({ ...n, unread: false })));
   const dismiss = (id) => setItems((all) => all.filter((n) => n.id !== id));
-  const toggleRead = (id) => setItems((all) => all.map((n) => (n.id === id ? { ...n, unread: !n.unread } : n)));
+  const toggleRead = (id) =>
+    setItems((all) => all.map((n) => (n.id === id ? { ...n, unread: !n.unread } : n)));
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[90] anim-fade" role="dialog" aria-modal="true" aria-label="Notifications">
+    <div
+      className="fixed inset-0 z-[90] anim-fade"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Notifications"
+    >
       <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" onClick={onClose} />
 
       <div className="absolute right-0 top-0 bottom-0 w-full max-w-md bg-white shadow-2xl flex flex-col anim-slide-right">
@@ -69,7 +138,7 @@ export function NotificationsDrawer({ open, onClose }) {
             <div className="min-w-0">
               <p className="text-base font-semibold text-slate-900">Notifications</p>
               <p className="text-xs text-slate-500">
-                {unreadCount > 0 ? `${unreadCount} unread` : 'You\'re all caught up'}
+                {unreadCount > 0 ? `${unreadCount} unread` : "You're all caught up"}
               </p>
             </div>
           </div>
@@ -126,19 +195,29 @@ export function NotificationsDrawer({ open, onClose }) {
                     )}
                     onClick={() => toggleRead(n.id)}
                   >
-                    <div className={cn('w-9 h-9 rounded-full flex items-center justify-center shrink-0', TONES[n.tone])}>
+                    <div
+                      className={cn(
+                        'w-9 h-9 rounded-full flex items-center justify-center shrink-0',
+                        TONES[n.tone],
+                      )}
+                    >
                       <Icon size={15} />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start gap-2">
                         <p className="text-sm font-medium text-slate-900 leading-tight flex-1">{n.title}</p>
-                        {n.unread && <span className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" />}
+                        {n.unread && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" />
+                        )}
                       </div>
                       <p className="text-xs text-slate-500 leading-snug mt-0.5">{n.body}</p>
                       <div className="flex items-center justify-between mt-1.5">
                         <p className="text-[10px] text-slate-400">{n.time}</p>
                         <button
-                          onClick={(e) => { e.stopPropagation(); dismiss(n.id); }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            dismiss(n.id);
+                          }}
                           className="text-[11px] text-slate-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity"
                         >
                           Dismiss
@@ -156,7 +235,9 @@ export function NotificationsDrawer({ open, onClose }) {
           <p className="text-[11px] text-slate-400">
             Local preview · real feed ships with the notifications module
           </p>
-          <Badge tone="amber" size="xs">Preview</Badge>
+          <Badge tone="amber" size="xs">
+            Preview
+          </Badge>
         </div>
       </div>
     </div>

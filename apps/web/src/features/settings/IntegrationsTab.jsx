@@ -17,8 +17,8 @@ export function IntegrationsTab() {
     <>
       <div className="mb-4">
         <p className="text-sm text-slate-500">
-          Connect third-party services to power payments, bank feeds, email and SMS. Available
-          after the integrations module ships.
+          Connect third-party services to power payments, bank feeds, email and SMS. Available after the
+          integrations module ships.
         </p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -36,9 +36,13 @@ export function IntegrationsTab() {
               <p className="text-sm font-semibold truncate">{a.name}</p>
               <p className="text-xs text-slate-500 truncate">{a.desc}</p>
             </div>
-            {a.connected
-              ? <Badge tone="green">Connected</Badge>
-              : <Button size="sm" variant="outline" disabled>Connect</Button>}
+            {a.connected ? (
+              <Badge tone="green">Connected</Badge>
+            ) : (
+              <Button size="sm" variant="outline" disabled>
+                Connect
+              </Button>
+            )}
           </Card>
         ))}
       </div>

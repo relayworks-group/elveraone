@@ -10,7 +10,17 @@ let sessionExpiredFired = false;
  * trigger the "session expired" auto-logout — otherwise users get bounced
  * the moment they land on /login.
  */
-const AUTH_BYPASS_PATHS = ['/auth/refresh', '/auth/login', '/auth/me', '/auth/register', '/auth/mfa/login', '/auth/forgot-password', '/auth/reset-password', '/auth/verify-email', '/auth/resend-verification'];
+const AUTH_BYPASS_PATHS = [
+  '/auth/refresh',
+  '/auth/login',
+  '/auth/me',
+  '/auth/register',
+  '/auth/mfa/login',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/verify-email',
+  '/auth/resend-verification',
+];
 
 function fireSessionExpired() {
   if (sessionExpiredFired) return;
@@ -18,7 +28,9 @@ function fireSessionExpired() {
   window.dispatchEvent(new CustomEvent('elvera:session-expired'));
   // Reset the flag after the AuthProvider has had a chance to process it,
   // so a future re-login can fire again if its session also expires.
-  setTimeout(() => { sessionExpiredFired = false; }, 1000);
+  setTimeout(() => {
+    sessionExpiredFired = false;
+  }, 1000);
 }
 
 /**

@@ -23,7 +23,10 @@ export function Nav() {
           ))}
         </div>
         <div className="flex-1" />
-        <Link to="/login" className="hidden md:inline-flex text-[13px] font-medium text-slate-700 hover:text-slate-900">
+        <Link
+          to="/login"
+          className="hidden md:inline-flex text-[13px] font-medium text-slate-700 hover:text-slate-900"
+        >
           Sign in
         </Link>
         <Link to="/register">
@@ -42,7 +45,10 @@ export function Hero() {
       <div className="absolute inset-0 grid-bg opacity-60 pointer-events-none" />
       <div
         className="absolute -top-32 left-1/2 -translate-x-1/2 w-[900px] h-[600px] rounded-full pointer-events-none opacity-30"
-        style={{ background: 'radial-gradient(closest-side, var(--accent), transparent 70%)', filter: 'blur(60px)' }}
+        style={{
+          background: 'radial-gradient(closest-side, var(--accent), transparent 70%)',
+          filter: 'blur(60px)',
+        }}
       />
 
       <div className="relative max-w-7xl mx-auto px-6 md:px-10 pt-16 md:pt-20 pb-12">
@@ -51,7 +57,9 @@ export function Hero() {
             href="#modules"
             className="inline-flex items-center gap-2 h-8 pl-1 pr-3 rounded-full text-[12px] font-medium hover:opacity-80 transition-opacity bg-white border border-slate-200/80 shadow-sm text-slate-700"
           >
-            <Badge tone="accent" className="!h-6 !px-2">NEW</Badge>
+            <Badge tone="accent" className="!h-6 !px-2">
+              NEW
+            </Badge>
             <span>ElveraOne Banking is live in Australia</span>
             <I.arrowRight size={12} />
           </a>
@@ -66,8 +74,8 @@ export function Hero() {
         </h1>
 
         <p className="text-center text-[17px] md:text-[19px] mt-6 max-w-2xl mx-auto leading-relaxed text-slate-600">
-          ElveraOne replaces Xero, Square, MYOB and your Shopify checkout with one workspace built for modern Australian
-          small business. Set up in 12 minutes — no migration anxiety.
+          ElveraOne replaces Xero, Square, MYOB and your Shopify checkout with one workspace built for modern
+          Australian small business. Set up in 12 minutes — no migration anxiety.
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-3 mt-8">
@@ -88,7 +96,9 @@ export function Hero() {
         <div className="mt-16 md:mt-20 relative">
           <div
             className="absolute -inset-x-10 -inset-y-6 -bottom-12 rounded-[40px] pointer-events-none opacity-50"
-            style={{ background: 'radial-gradient(closest-side at 30% 50%, var(--accent-soft), transparent 70%)' }}
+            style={{
+              background: 'radial-gradient(closest-side at 30% 50%, var(--accent-soft), transparent 70%)',
+            }}
           />
 
           <div className="relative grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-5 items-end">
