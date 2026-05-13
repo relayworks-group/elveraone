@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { appUrl } from '@/lib/host';
 import { cn } from '@/lib/cn';
 import { Section, Pill, Btn, Logo } from './atoms';
 import { I } from './icons';
@@ -159,7 +159,7 @@ export function Pricing() {
               ))}
             </ul>
             <div className="mt-7">
-              <Link to="/register" className="block">
+              <a href={appUrl('/register')} className="block">
                 <Btn
                   size="lg"
                   variant={p.featured ? 'white' : 'dark'}
@@ -168,7 +168,7 @@ export function Pricing() {
                 >
                   {p.cta}
                 </Btn>
-              </Link>
+              </a>
             </div>
           </div>
         ))}
@@ -514,11 +514,11 @@ export function FinalCTA() {
           Try ElveraOne free for 30 days. Bring your books with you — our team will move them for free.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3 mt-9">
-          <Link to="/register">
+          <a href={appUrl('/register')}>
             <Btn size="lg" variant="white" iconRight={<I.arrowRight size={14} />}>
               Start free 30-day trial
             </Btn>
-          </Link>
+          </a>
           <Btn size="lg" variant="outline-dark" icon={<I.calendar size={13} />}>
             Book a 20-min demo
           </Btn>

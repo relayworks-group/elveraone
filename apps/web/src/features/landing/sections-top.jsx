@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom';
 import { cn } from '@/lib/cn';
+import { appUrl } from '@/lib/host';
 import { Logo, Btn, Badge } from './atoms';
 import { I } from './icons';
 import { DashboardMock, StorefrontMock, POSCard, ReconcileCard } from './product-visuals';
@@ -23,17 +23,17 @@ export function Nav() {
           ))}
         </div>
         <div className="flex-1" />
-        <Link
-          to="/login"
+        <a
+          href={appUrl('/login')}
           className="hidden md:inline-flex text-[13px] font-medium text-slate-700 hover:text-slate-900"
         >
           Sign in
-        </Link>
-        <Link to="/register">
+        </a>
+        <a href={appUrl('/register')}>
           <Btn size="sm" variant="primary" iconRight={<I.arrowRight size={13} />}>
             Start free trial
           </Btn>
-        </Link>
+        </a>
       </div>
     </nav>
   );
@@ -79,11 +79,11 @@ export function Hero() {
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-3 mt-8">
-          <Link to="/register">
+          <a href={appUrl('/register')}>
             <Btn size="lg" variant="primary" iconRight={<I.arrowRight size={14} />}>
               Start free 30-day trial
             </Btn>
-          </Link>
+          </a>
           <Btn size="lg" variant="outline" icon={<I.play size={13} />}>
             Watch 2-min product tour
           </Btn>

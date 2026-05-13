@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { queryClient } from '@/lib/query-client';
 import { AuthProvider } from '@/lib/auth';
+import { isApex, appOrigin } from '@/lib/host';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { PublicOnlyRoute } from '@/components/PublicOnlyRoute';
 import { AuthLayout } from '@/layouts/AuthLayout';
@@ -35,13 +36,51 @@ function RouteFallback() {
   );
 }
 
+/**
+ * On the apex domain, every path other than `/` belongs on the app subdomain.
+ * Do a full-page replace so auth cookies are issued on the right host.
+ */
+function ApexRedirect() {
+  const location = useLocation();
+  useEffect(() => {
+    const target = `${appOrigin()}${location.pathname}${location.search}${location.hash}`;
+    window.location.replace(target);
+  }, [location]);
+  return <RouteFallback />;
+}
+
 export function App() {
   return (
     <BrowserRouter>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <Toaster position="top-right" richColors closeButton />
-          <Routes>
+          {isApex() ? <ApexRoutes /> : <AppRoutes />}
+        </AuthProvider>
+      </QueryClientProvider>
+    </BrowserRouter>
+  );
+}
+
+function ApexRoutes() {
+  return (
+    <Routes>
+      <Route
+        path="/"
+        element={
+          <Suspense fallback={<RouteFallback />}>
+            <Landing />
+          </Suspense>
+        }
+      />
+      <Route path="*" element={<ApexRedirect />} />
+    </Routes>
+  );
+}
+
+function AppRoutes() {
+  return (
+    <Routes>
             {/* Auth screens — only accessible when NOT logged in */}
             <Route element={<PublicOnlyRoute />}>
               <Route element={<AuthLayout />}>
@@ -114,12 +153,9 @@ export function App() {
             {/* <Route path="/cart" element={<Cart />} /> */}
             {/* <Route path="/checkout" element={<Checkout />} /> */}
 
-            {/* 404 */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </AuthProvider>
-      </QueryClientProvider>
-    </BrowserRouter>
+      {/* 404 */}
+      <Route path="*" element={<NotFound />} />
+    </Routes>
   );
 }
 
