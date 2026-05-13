@@ -170,9 +170,7 @@ describe('Multi-tenancy isolation', () => {
         .expect(201);
 
       // Bob spoofs Alice's workspace id — authorize middleware should reject.
-      const res = await bob.agent
-        .get(`/v1/products/${created.body.data.id}`)
-        .set('X-Workspace-Id', wsA.id);
+      const res = await bob.agent.get(`/v1/products/${created.body.data.id}`).set('X-Workspace-Id', wsA.id);
 
       expect([403, 404]).toContain(res.status);
     });
