@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { isApex } from '@/lib/host';
 import { cn } from '@/lib/cn';
 
-/** Logo lockup. */
+/** Logo lockup. On apex points to "/" (Landing). On app subdomain points to "/welcome". */
 export function Logo({ size = 32, mark = true, wordmark = true, dark = false }) {
   const fg = dark ? '#f1f5f9' : '#0f172a';
+  const href = isApex() ? '/#top' : '/welcome#top';
   return (
-    <Link to="/welcome#top" className="inline-flex items-center gap-2.5 group">
+    <a href={href} className="inline-flex items-center gap-2.5 group">
       {mark && (
         <span className="rounded-[22%] overflow-hidden shrink-0" style={{ width: size, height: size }}>
           <img
@@ -26,7 +27,7 @@ export function Logo({ size = 32, mark = true, wordmark = true, dark = false }) 
           ElveraOne
         </span>
       )}
-    </Link>
+    </a>
   );
 }
 
