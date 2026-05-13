@@ -10,7 +10,7 @@ Wants=network-online.target
 Type=simple
 User=elvera
 Group=elvera
-WorkingDirectory=/var/www/elvera/prod/api
+WorkingDirectory=/var/www/elvera/prod/apps/api
 EnvironmentFile=/etc/elvera/prod.env
 Environment=NODE_ENV=production
 Environment=API_PORT=3000

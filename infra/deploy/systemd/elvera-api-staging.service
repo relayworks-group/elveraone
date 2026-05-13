@@ -10,7 +10,7 @@ Wants=network-online.target
 Type=simple
 User=elvera
 Group=elvera
-WorkingDirectory=/var/www/elvera/staging/api
+WorkingDirectory=/var/www/elvera/staging/apps/api
 EnvironmentFile=/etc/elvera/staging.env
 Environment=NODE_ENV=staging
 Environment=API_PORT=3001

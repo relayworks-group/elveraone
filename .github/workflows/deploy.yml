@@ -49,11 +49,17 @@ jobs:
           mkdir -p ~/.ssh
           ssh-keyscan -H "${DEPLOY_HOST}" >> ~/.ssh/known_hosts
 
+      - name: Rsync workspace root (package.json + lockfile)
+        run: |
+          rsync -az \
+            package.json package-lock.json \
+            "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/"
+
       - name: Rsync API source
         run: |
           rsync -az --delete \
             --exclude='node_modules' --exclude='.env*' --exclude='dist' \
-            apps/api/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/api/"
+            apps/api/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/apps/api/"
 
       - name: Rsync shared package
         run: |
@@ -76,9 +82,14 @@ jobs:
             [ -f "$HOME/.bashrc" ]  && . "$HOME/.bashrc"
             command -v npm >/dev/null || { echo "ERROR: npm not on PATH. node=$(command -v node || echo missing)"; exit 127; }
 
-            cd /var/www/elvera/staging/api
+            # Install from monorepo root so workspaces resolve.
+            cd /var/www/elvera/staging
             npm ci --omit=dev
+
+            # Migrations run from apps/api
+            cd apps/api
             NODE_ENV=staging npx sequelize-cli db:migrate
+
             sudo systemctl restart elvera-api-staging
           EOF
 
@@ -134,11 +145,17 @@ jobs:
           mkdir -p ~/.ssh
           ssh-keyscan -H "${DEPLOY_HOST}" >> ~/.ssh/known_hosts
 
+      - name: Rsync workspace root (package.json + lockfile)
+        run: |
+          rsync -az \
+            package.json package-lock.json \
+            "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/"
+
       - name: Rsync API source
         run: |
           rsync -az --delete \
             --exclude='node_modules' --exclude='.env*' --exclude='dist' \
-            apps/api/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/api/"
+            apps/api/ "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/apps/api/"
 
       - name: Rsync shared package
         run: |
@@ -160,9 +177,12 @@ jobs:
             [ -f "$HOME/.bashrc" ]  && . "$HOME/.bashrc"
             command -v npm >/dev/null || { echo "ERROR: npm not on PATH. node=$(command -v node || echo missing)"; exit 127; }
 
-            cd /var/www/elvera/prod/api
+            cd /var/www/elvera/prod
             npm ci --omit=dev
+
+            cd apps/api
             NODE_ENV=production npx sequelize-cli db:migrate
+
             sudo systemctl restart elvera-api-prod
           EOF
 
