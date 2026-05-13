@@ -1,0 +1,10 @@
+node_modules
+dist
+build
+coverage
+apps/web/.vite
+apps/web/dist
+apps/api/src/db/migrations
+apps/api/src/db/seeds
+*.lock
+package-lock.json

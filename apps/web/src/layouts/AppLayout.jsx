@@ -1,0 +1,232 @@
+import { useState, useRef, useEffect } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Sidebar } from '@/components/Sidebar';
+import { CommandPalette } from '@/components/CommandPalette';
+import { HelpModal } from '@/components/HelpModal';
+import { KeyboardShortcutsModal } from '@/components/KeyboardShortcutsModal';
+import { NotificationsDrawer } from '@/components/NotificationsDrawer';
+import { useAuth } from '@/lib/auth';
+import { cn } from '@/lib/cn';
+import { Avatar } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { I } from '@/components/ui/icon';
+
+const PAGE_TITLES = {
+  '/': 'Dashboard',
+  '/get-started': 'Get started',
+  '/expenses': 'Expenses',
+  '/inventory': 'Inventory',
+  '/products': 'Products',
+  '/customers': 'Customers',
+  '/campaigns': 'Email & SMS',
+  '/storefront': 'Storefront',
+  '/discount-codes': 'Discount codes',
+  '/orders': 'Orders',
+  '/invoices': 'Invoices',
+  '/pos': 'Point of sale',
+  '/banking': 'Banking',
+  '/accounts': 'Chart of accounts',
+  '/reports': 'Reports',
+  '/payroll/staff': 'Staff members',
+  '/payroll/payruns': 'Payrun',
+  '/payroll/super': 'Superannuation',
+  '/billing': 'Billing',
+  '/settings/members': 'Members',
+  '/settings/business': 'Business setup',
+  '/settings/security': 'Security',
+};
+
+export function AppLayout() {
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const userMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const handleClick = (e) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [userMenuOpen]);
+
+  // ⌘K / Ctrl+K opens the command palette.
+  useEffect(() => {
+    const handler = (e) => {
+      if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        setCmdOpen((o) => !o);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
+
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const pageTitle = PAGE_TITLES[location.pathname] || '';
+  const sidebarWidth = collapsed ? 64 : 240;
+
+  return (
+    <div className="h-screen overflow-hidden bg-slate-100">
+      {/* Mobile overlay */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm z-40 lg:hidden"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside
+        style={{ width: sidebarWidth }}
+        className={cn(
+          'fixed top-0 left-0 bottom-0 z-50 bg-white border-r border-slate-200 flex flex-col transition-[width,transform] duration-200',
+          mobileOpen ? 'translate-x-0' : '-translate-x-full',
+          'lg:translate-x-0',
+        )}
+      >
+        <Sidebar
+          collapsed={collapsed}
+          onClose={() => setMobileOpen(false)}
+          onItemSelect={() => setMobileOpen(false)}
+        />
+      </aside>
+
+      {/* TopBar */}
+      <header
+        style={{ '--sb-w': `${sidebarWidth}px` }}
+        className="fixed top-0 right-0 left-0 lg:left-[var(--sb-w)] h-14 glass border-b border-slate-200 z-30 flex items-center gap-3 px-4 lg:px-5 transition-[left] duration-200"
+      >
+        <button
+          onClick={() => setMobileOpen(true)}
+          className="text-slate-400 hover:text-slate-700 lg:hidden"
+          aria-label="Open sidebar"
+        >
+          <I.menu size={18} />
+        </button>
+        <button
+          onClick={() => setCollapsed((c) => !c)}
+          className="text-slate-400 hover:text-slate-700 hidden lg:inline-flex"
+          aria-label="Toggle sidebar"
+        >
+          <I.menu size={16} />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setCmdOpen(true)}
+          className="hidden md:flex items-center gap-2 w-full max-w-md h-9 px-3 rounded-lg border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-slate-300 transition-colors text-left"
+          aria-label="Search"
+        >
+          <I.search size={14} className="text-slate-400" />
+          <span className="text-xs text-slate-400 flex-1">Search anything · jump to...</span>
+          <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-500 font-mono">
+            ⌘K
+          </kbd>
+        </button>
+
+        <div className="flex-1 md:hidden">
+          <h1 className="text-sm font-semibold text-slate-900 truncate">{pageTitle}</h1>
+        </div>
+
+        <div className="hidden md:block flex-1" />
+
+        <Button size="sm" variant="outline" className="hidden md:inline-flex">
+          <I.plus size={14} /> New
+        </Button>
+
+        <button
+          type="button"
+          onClick={() => setNotifOpen(true)}
+          className="relative w-9 h-9 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-600"
+          aria-label="Notifications"
+        >
+          <I.bell size={16} />
+          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-white" />
+        </button>
+
+        <div className="relative" ref={userMenuRef}>
+          <button
+            onClick={() => setUserMenuOpen((o) => !o)}
+            className="flex items-center gap-2 pl-1.5 pr-3 h-9 rounded-lg hover:bg-slate-100"
+          >
+            <Avatar name={user?.name} size={24} />
+            <span className="hidden sm:inline text-xs font-medium text-slate-700">
+              {user?.name?.split(' ')[0]}
+            </span>
+            <I.chevDown size={12} className="text-slate-400 hidden sm:inline" />
+          </button>
+
+          {userMenuOpen && (
+            <div className="absolute right-0 top-full mt-1 w-64 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden z-50 anim-fade">
+              <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-3">
+                <Avatar name={user?.name} size={36} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold truncate">{user?.name}</p>
+                  <p className="text-xs text-slate-500 truncate">{user?.email}</p>
+                </div>
+              </div>
+
+              <div className="py-1 border-t border-slate-100">
+                {[
+                  { label: 'My profile', icon: I.users, onClick: () => navigate('/settings?tab=profile') },
+                  { label: 'Settings', icon: I.settings, onClick: () => navigate('/settings') },
+                  { label: 'Billing', icon: I.card, onClick: () => navigate('/settings?tab=billing') },
+                  { label: 'Help & docs', icon: I.help, onClick: () => setHelpOpen(true) },
+                  { label: 'Keyboard shortcuts', icon: I.keyboard, onClick: () => setShortcutsOpen(true) },
+                ].map(({ label, icon: Ic, onClick }) => (
+                  <button
+                    key={label}
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      onClick();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-slate-50 text-left"
+                  >
+                    <Ic size={14} className="text-slate-500" />
+                    <span className="text-slate-700">{label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="border-t border-slate-100 py-1">
+                <button
+                  onClick={async () => {
+                    setUserMenuOpen(false);
+                    await logout();
+                    navigate('/login');
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-slate-50 text-left"
+                >
+                  <I.logout size={14} className="text-slate-500" />
+                  <span className="text-slate-700">Sign out</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </header>
+
+      <main
+        style={{ '--sb-w': `${sidebarWidth}px`, paddingTop: 56 }}
+        className="lg:pl-[var(--sb-w)] h-screen overflow-y-auto transition-[padding] duration-200"
+      >
+        <Outlet />
+      </main>
+
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
+      <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <KeyboardShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <NotificationsDrawer open={notifOpen} onClose={() => setNotifOpen(false)} />
+    </div>
+  );
+}
