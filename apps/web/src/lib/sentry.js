@@ -7,7 +7,10 @@ export async function initSentry() {
   if (!dsn) return null;
 
   try {
-    const Sentry = await import('@sentry/react');
+    // Hide module spec from Vite's static analyser so the optional dep can be
+    // genuinely absent without breaking the import-analysis pass in dev.
+    const pkg = '@sentry/react';
+    const Sentry = await import(/* @vite-ignore */ pkg);
     Sentry.init({
       dsn,
       environment: import.meta.env.VITE_SENTRY_ENVIRONMENT || import.meta.env.MODE,
