@@ -86,7 +86,7 @@ export const authService = {
     // Welcome email is fire-and-forget — registration must not block on it,
     // and verification (above) is the critical send.
     const welcomeContent = buildWelcomeEmail({ name: user.name });
-    sendEmail({ to: user.email, ...welcomeContent }).catch(() => {});
+    sendEmail({ to: user.email, ...welcomeContent, trackClicks: false }).catch(() => {});
 
     return { id: user.id, email: user.email, name: user.name };
   },
@@ -264,6 +264,8 @@ export const authService = {
       subject: emailContent.subject,
       html: emailContent.html,
       text: emailContent.text,
+      // The verification URL IS the token — never wrap it in a tracking redirector.
+      trackClicks: false,
     });
   },
 
@@ -324,6 +326,8 @@ export const authService = {
       subject: emailContent.subject,
       html: emailContent.html,
       text: emailContent.text,
+      // The reset URL IS the token — never wrap it in a tracking redirector.
+      trackClicks: false,
     });
   },
 
