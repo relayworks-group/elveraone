@@ -37,9 +37,12 @@ export const ResetPasswordSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters').max(128),
 });
 
-export const UpdateProfileSchema = z.object({
-  name: z.string().min(1, 'Name is required').max(255).trim(),
-});
+export const UpdateProfileSchema = z
+  .object({
+    name: z.string().min(1, 'Name is required').max(255).trim().optional(),
+    avatar_url: z.string().url('Must be a valid URL').max(500).nullable().optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, { message: 'At least one field is required' });
 
 export const ChangePasswordSchema = z.object({
   current_password: z.string().min(1, 'Current password is required'),

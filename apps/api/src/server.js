@@ -1,24 +1,17 @@
-import dotenv from 'dotenv';
+// MUST be first import — populates process.env before any other module reads it.
+// ES modules evaluate imports depth-first; loading dotenv inline below the
+// other imports is too late, because config.js / sequelize have already
+// captured empty env vars by then.
+import './env.js';
 
-// Load the correct .env file based on NODE_ENV
-const envFile =
-  {
-    staging: '.env.staging',
-    production: '.env.production',
-    development: '.env',
-  }[process.env.NODE_ENV] || '.env';
-
-dotenv.config({ path: envFile });
-
-// Sentry must initialise before importing the app so it can hook into Node internals
 import { initSentry } from './lib/sentry.js';
-initSentry();
-
 import { app } from './app.js';
 import { config } from './lib/config.js';
 import { logger } from './lib/logger.js';
 import { sequelize } from './db/connection.js';
 import { redis } from './lib/redis.js';
+
+initSentry();
 
 const start = async () => {
   // Verify database connection

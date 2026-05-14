@@ -32,6 +32,16 @@ export const workspaceRepository = {
     await User.update({ current_workspace_id: workspaceId }, { where: { id: userId } });
   },
 
+  async updateWorkspace(workspaceId, fields) {
+    const allowed = {};
+    if (fields.logo_url === null || typeof fields.logo_url === 'string') {
+      allowed.logo_url = fields.logo_url;
+    }
+    if (Object.keys(allowed).length === 0) return false;
+    const [count] = await Workspace.update(allowed, { where: { id: workspaceId } });
+    return count > 0;
+  },
+
   async listByUserId(userId) {
     return Workspace.findAll({
       include: [

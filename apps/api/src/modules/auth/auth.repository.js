@@ -50,6 +50,9 @@ export const authRepository = {
   async updateProfile(userId, fields) {
     const allowed = {};
     if (typeof fields.name === 'string') allowed.name = fields.name;
+    if (fields.avatar_url === null || typeof fields.avatar_url === 'string') {
+      allowed.avatar_url = fields.avatar_url;
+    }
     if (Object.keys(allowed).length === 0) return false;
     const [count] = await User.update(allowed, { where: { id: userId } });
     return count > 0;
@@ -74,6 +77,7 @@ export const authRepository = {
         'mfa_enabled',
         'current_workspace_id',
         'created_at',
+        'avatar_url',
       ],
       include: [
         {
@@ -85,7 +89,7 @@ export const authRepository = {
           include: [
             {
               model: Workspace,
-              attributes: ['id', 'name', 'slug', 'plan', 'subscription_status', 'trial_ends_at'],
+              attributes: ['id', 'name', 'slug', 'plan', 'subscription_status', 'trial_ends_at', 'logo_url'],
             },
           ],
         },

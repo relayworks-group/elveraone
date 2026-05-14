@@ -233,7 +233,7 @@ function SwitcherDropdown({ memberships, currentId, switching, onSwitch, onCreat
               disabled={isSwitching}
               className="w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-slate-50 text-left disabled:opacity-60"
             >
-              <Avatar name={name} size={24} className="rounded-md" />
+              <Avatar name={name} src={ws.logo_url} size={24} className="rounded-md" />
               <span className="flex-1 min-w-0 truncate text-slate-700">{name}</span>
               {isSwitching && <I.loader size={14} className="text-slate-400 animate-spin shrink-0" />}
               {!isSwitching && isActive && <I.check size={14} className="text-emerald-500 shrink-0" />}

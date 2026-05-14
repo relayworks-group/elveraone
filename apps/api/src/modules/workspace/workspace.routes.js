@@ -6,6 +6,7 @@ import {
   ChangeRoleSchema,
   AcceptInviteSchema,
   UpdateBusinessSettingsSchema,
+  UpdateWorkspaceSchema,
 } from '@elvera/shared';
 import { workspaceController } from './workspace.controller.js';
 
@@ -24,6 +25,11 @@ workspaceRoutes.post(
 workspaceRoutes.post('/:id/switch', workspaceController.switchWorkspace);
 
 // Workspace context resolved by authorize middleware (X-Workspace-Id header)
+workspaceRoutes.patch(
+  '/current',
+  validate({ body: UpdateWorkspaceSchema }),
+  workspaceController.updateCurrent,
+);
 workspaceRoutes.get('/business-settings', workspaceController.getBusinessSettings);
 workspaceRoutes.patch(
   '/business-settings',

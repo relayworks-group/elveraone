@@ -45,6 +45,11 @@ export const PERMISSIONS = {
   // ─── Business settings ───
   'GET /workspaces/business-settings': { workspace_role: 'viewer' },
   'PATCH /workspaces/business-settings': { workspace_role: 'owner' },
+  'PATCH /workspaces/current': { workspace_role: 'admin' },
+
+  // ─── Uploads ───
+  // Baseline = viewer. The upload service enforces admin/owner for `workspace_logo`.
+  'POST /uploads/presign': { workspace_role: 'viewer' },
 
   // ─── Products ───
   'GET /products': { workspace_role: 'viewer' },

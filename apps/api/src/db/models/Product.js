@@ -30,6 +30,10 @@ const Product = sequelize.define(
       allowNull: false,
       defaultValue: 0,
     },
+    sale_price: {
+      type: DataTypes.DECIMAL(12, 2),
+      allowNull: true,
+    },
     cost_price: {
       type: DataTypes.DECIMAL(12, 2),
       allowNull: true,
@@ -56,9 +60,18 @@ const Product = sequelize.define(
       type: DataTypes.INTEGER,
       allowNull: true,
     },
+    low_stock_threshold: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
     image_url: {
       type: DataTypes.STRING(1024),
       allowNull: true,
+    },
+    images: {
+      type: DataTypes.JSON,
+      allowNull: true,
+      defaultValue: null,
     },
   },
   {

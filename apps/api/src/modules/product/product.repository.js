@@ -1,4 +1,4 @@
-import { Op } from 'sequelize';
+import { Op, col, where as sqWhere } from 'sequelize';
 import { db } from '../../db/models/index.js';
 
 const { Product } = db;
@@ -36,8 +36,9 @@ export const productRepository = {
    * can paginate deterministically even when many rows share the same
    * created_at (rare with ms precision, but defensive).
    */
-  async list(workspaceId, { q, categoryId, isActive, minPrice, maxPrice, cursor, limit }) {
+  async list(workspaceId, { q, categoryId, isActive, lowStock, minPrice, maxPrice, cursor, limit }) {
     const where = { workspace_id: workspaceId };
+    const and = [];
 
     if (typeof isActive === 'boolean') where.is_active = isActive;
     if (categoryId) where.category_id = categoryId;
@@ -56,23 +57,33 @@ export const productRepository = {
       ];
     }
 
+    // Low-stock filter: only meaningful when inventory tracking is on AND
+    // a threshold is set. Compares one column against another, so we use
+    // sequelize.where() rather than the regular { Op.lte: ... } shape.
+    if (lowStock) {
+      and.push(
+        { track_inventory: true },
+        { low_stock_threshold: { [Op.ne]: null } },
+        sqWhere(col('stock_quantity'), Op.lte, col('low_stock_threshold')),
+      );
+    }
+
     if (cursor) {
       const [createdMs, lastId] = decodeCursor(cursor);
       if (createdMs && lastId) {
         // strictly-older-than (createdAt, id) tuple
-        where[Op.and] = [
-          ...(where[Op.and] ?? []),
-          {
-            [Op.or]: [
-              { created_at: { [Op.lt]: new Date(createdMs) } },
-              {
-                [Op.and]: [{ created_at: new Date(createdMs) }, { id: { [Op.lt]: lastId } }],
-              },
-            ],
-          },
-        ];
+        and.push({
+          [Op.or]: [
+            { created_at: { [Op.lt]: new Date(createdMs) } },
+            {
+              [Op.and]: [{ created_at: new Date(createdMs) }, { id: { [Op.lt]: lastId } }],
+            },
+          ],
+        });
       }
     }
+
+    if (and.length) where[Op.and] = and;
 
     const rows = await Product.findAll({
       where,
