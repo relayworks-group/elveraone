@@ -102,8 +102,7 @@ export function resizeImageToFit(file, opts = {}) {
 export async function uploadImage(file, purpose, workspaceId) {
   if (!workspaceId) throw new Error('Workspace context is required for upload');
 
-  const blob =
-    purpose === 'product_image' ? await resizeImageToFit(file) : await resizeImageToSquare(file);
+  const blob = purpose === 'product_image' ? await resizeImageToFit(file) : await resizeImageToSquare(file);
 
   const { data } = await api('/uploads/presign', {
     method: 'POST',

@@ -9,28 +9,26 @@ const WORKSPACE_ROLE_HIERARCHY = { viewer: 0, member: 1, admin: 2, owner: 3 };
 
 /**
  * Normalize an Express route path to match the permission table.
- * e.g. "/v1/products/01HYQZ123" → "GET /products/:id"
+ * Replaces every ULID-shape segment (26 chars, base32 Crockford alphabet) with
+ * `:id`, so `/v1/products/01HYQZ.../variations/01HZA...` becomes
+ * `GET /products/:id/variations/:id`. Param names in the permission table are
+ * documentation-only; the matcher treats every ULID slot the same.
  */
+const ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/i;
+
 function matchRoute(method, path) {
   // Strip /v1 prefix
   const clean = path.replace(/^\/v1/, '');
 
-  // Try exact match first
+  // Try exact match first (covers static paths like /auth/login)
   const exact = `${method} ${clean}`;
   if (PERMISSIONS[exact]) return PERMISSIONS[exact];
 
-  // Replace ULID-like segments (26 chars) or any ID-like segment with :param patterns
+  // Replace every ULID-shape segment with :id, then look up
   const segments = clean.split('/').filter(Boolean);
-  for (let i = segments.length - 1; i >= 0; i--) {
-    // Try replacing this segment with common param names
-    const paramNames = [':id', ':memberId', ':sessionId', ':workspaceId', ':inviteId'];
-    for (const param of paramNames) {
-      const trial = [...segments];
-      trial[i] = param;
-      const key = `${method} /${trial.join('/')}`;
-      if (PERMISSIONS[key]) return PERMISSIONS[key];
-    }
-  }
+  const normalised = segments.map((seg) => (ULID_RE.test(seg) ? ':id' : seg));
+  const normalisedKey = `${method} /${normalised.join('/')}`;
+  if (PERMISSIONS[normalisedKey]) return PERMISSIONS[normalisedKey];
 
   return null;
 }

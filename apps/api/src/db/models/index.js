@@ -5,6 +5,7 @@ import { WorkspaceMember } from './WorkspaceMember.js';
 import { BusinessSettings } from './BusinessSettings.js';
 import { WorkspaceInvite } from './WorkspaceInvite.js';
 import { Product } from './Product.js';
+import { ProductVariation } from './ProductVariation.js';
 
 // User <-> Workspace (through WorkspaceMember)
 User.belongsToMany(Workspace, {
@@ -38,6 +39,14 @@ WorkspaceInvite.belongsTo(User, { foreignKey: 'invited_by', as: 'inviter' });
 Workspace.hasMany(Product, { foreignKey: 'workspace_id', as: 'products' });
 Product.belongsTo(Workspace, { foreignKey: 'workspace_id' });
 
+// Product <-> ProductVariation (one-to-many)
+Product.hasMany(ProductVariation, { foreignKey: 'product_id', as: 'variations' });
+ProductVariation.belongsTo(Product, { foreignKey: 'product_id' });
+// Workspace also tracks variations directly (denormalised workspace_id on
+// the row) so workspace-scoped queries don't need a JOIN through products.
+Workspace.hasMany(ProductVariation, { foreignKey: 'workspace_id' });
+ProductVariation.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+
 const db = {
   sequelize,
   User,
@@ -46,6 +55,7 @@ const db = {
   BusinessSettings,
   WorkspaceInvite,
   Product,
+  ProductVariation,
 };
 
 export { db };

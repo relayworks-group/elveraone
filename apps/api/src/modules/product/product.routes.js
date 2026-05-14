@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { validate } from '../../middleware/validate.js';
 import { ProductCreateSchema, ProductUpdateSchema, ProductQuerySchema } from '@elvera/shared';
 import { productController } from './product.controller.js';
+import { variationRoutes } from './variation.routes.js';
 
 const productRoutes = Router();
 
@@ -13,5 +14,8 @@ productRoutes.post('/', validate({ body: ProductCreateSchema }), productControll
 productRoutes.get('/:id', productController.getById);
 productRoutes.patch('/:id', validate({ body: ProductUpdateSchema }), productController.update);
 productRoutes.delete('/:id', productController.remove);
+
+// Nested variation routes — /v1/products/:id/variations[/:variationId]
+productRoutes.use('/:id/variations', variationRoutes);
 
 export { productRoutes };
