@@ -70,6 +70,12 @@ export const workspaceService = {
     return workspaceRepository.findById(result.id);
   },
 
+  async updateWorkspace(workspaceId, fields) {
+    const updated = await workspaceRepository.updateWorkspace(workspaceId, fields);
+    if (!updated) throw new ValidationError('No valid fields to update');
+    return workspaceRepository.findById(workspaceId);
+  },
+
   // ─── Business Settings ───
 
   async getBusinessSettings(workspaceId) {

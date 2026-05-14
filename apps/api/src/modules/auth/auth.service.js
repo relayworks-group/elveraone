@@ -39,6 +39,7 @@ export const authService = {
             plan: m.Workspace.plan,
             subscription_status: m.Workspace.subscription_status,
             trial_ends_at: m.Workspace.trial_ends_at,
+            logo_url: m.Workspace.logo_url,
           }
         : null,
     }));
@@ -58,6 +59,7 @@ export const authService = {
         mfa_enabled: !!user.mfa_enabled,
         current_workspace_id: currentWorkspaceId,
         created_at: user.created_at,
+        avatar_url: user.avatar_url,
       },
       memberships,
       current_workspace: currentMembership?.workspace || null,
