@@ -52,10 +52,13 @@ const config = {
     apiKey: process.env.EMAIL_API_KEY || '',
     fromAddress: process.env.EMAIL_FROM || 'noreply@elvera.com',
     fromName: process.env.EMAIL_FROM_NAME || 'Elvera',
+    sandbox: process.env.SENDGRID_SANDBOX === 'true',
     smtp: {
       host: process.env.SMTP_HOST || 'localhost',
       port: parseInt(process.env.SMTP_PORT || '1025', 10),
-      secure: false,
+      secure: process.env.SMTP_SECURE === 'true',
+      user: process.env.SMTP_USER || '',
+      pass: process.env.SMTP_PASS || '',
     },
   },
 
