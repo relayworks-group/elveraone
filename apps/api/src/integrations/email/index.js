@@ -4,9 +4,15 @@ import { config } from '../../lib/config.js';
 import { logger } from '../../lib/logger.js';
 
 // ── Provider selection at module load ──
-// EMAIL_PROVIDER=sendgrid → @sendgrid/mail (HTTP API, used in staging/prod)
-// EMAIL_PROVIDER=smtp     → nodemailer (used for local dev with Mailhog)
-const provider = config.email.provider === 'sendgrid' ? 'sendgrid' : 'smtp';
+// sendgrid → @sendgrid/mail (HTTP API, used in staging/prod)
+// smtp     → nodemailer (used for local dev with Mailhog)
+// noop     → log only, never send (test runs; no SMTP/SendGrid available)
+function selectProvider() {
+  if (config.env === 'test') return 'noop';
+  if (config.email.provider === 'sendgrid') return 'sendgrid';
+  return 'smtp';
+}
+const provider = selectProvider();
 
 if (provider === 'sendgrid') {
   if (!config.email.apiKey) {
@@ -55,6 +61,11 @@ async function sendViaSmtp({ to, subject, html, text }) {
   return { messageId: info.messageId };
 }
 
+/** No-op transport for the test environment. Returns a fake messageId. */
+async function sendViaNoop() {
+  return { messageId: `noop:${Date.now()}` };
+}
+
 /**
  * Send an email. Errors are logged loudly and re-thrown — callers that don't
  * want to block on email failure (e.g. registration) should wrap the call in
@@ -65,8 +76,8 @@ async function sendViaSmtp({ to, subject, html, text }) {
 export async function sendEmail(options) {
   const { to, subject } = options;
   try {
-    const { messageId } =
-      provider === 'sendgrid' ? await sendViaSendGrid(options) : await sendViaSmtp(options);
+    const send = provider === 'sendgrid' ? sendViaSendGrid : provider === 'noop' ? sendViaNoop : sendViaSmtp;
+    const { messageId } = await send(options);
     logger.info({ to, subject, provider, messageId }, 'Email sent');
   } catch (err) {
     // SendGrid surfaces the actual error body on response.body for 4xx/5xx.
