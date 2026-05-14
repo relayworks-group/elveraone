@@ -14,6 +14,9 @@ router.use('/auth', authRoutes);
 router.use('/workspaces', workspaceRoutes);
 router.use('/products', productRoutes);
 router.use('/uploads', uploadRoutes);
+// Ticket-spec path alias: same router, same controller, same RBAC table entry.
+// Both `/v1/uploads/presign` and `/v1/files/presign` reach the same handler.
+router.use('/files', uploadRoutes);
 // router.use('/products', productRoutes);
 // router.use('/storefront', storefrontRoutes);
 // router.use('/orders', orderRoutes);
