@@ -16,6 +16,7 @@ export {
   UpdateBusinessSettingsSchema,
   UpdateWorkspaceSchema,
 } from './workspace.js';
+export { ProductCreateSchema, ProductUpdateSchema, ProductQuerySchema } from './product.js';
 export {
   PresignUploadSchema,
   UploadPurposeSchema,
