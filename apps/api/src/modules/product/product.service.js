@@ -1,14 +1,37 @@
+import { UniqueConstraintError } from 'sequelize';
 import { ConflictError, NotFoundError } from '../../lib/errors.js';
 import { encodeCursor, productRepository } from './product.repository.js';
+
+/**
+ * Translate a Sequelize unique-constraint error on (workspace_id, sku) into
+ * a ConflictError so the controller serialises it as 409 with a useful message.
+ * Re-throws anything else.
+ */
+function rethrowSkuConflict(err, sku) {
+  if (err instanceof UniqueConstraintError) {
+    const fields = err.fields || {};
+    const isSkuCollision = 'sku' in fields || err.errors?.some?.((e) => e.path === 'sku');
+    if (isSkuCollision) {
+      throw new ConflictError(`A product with SKU "${sku}" already exists in this workspace`);
+    }
+  }
+  throw err;
+}
 
 export const productService = {
   async create(workspaceId, data) {
     if (data.sku) {
       const existing = await productRepository.findBySku(workspaceId, data.sku);
-      if (existing) throw new ConflictError(`A product with SKU "${data.sku}" already exists`);
+      if (existing) {
+        throw new ConflictError(`A product with SKU "${data.sku}" already exists in this workspace`);
+      }
     }
 
-    return productRepository.create({ ...data, workspace_id: workspaceId });
+    try {
+      return await productRepository.create({ ...data, workspace_id: workspaceId });
+    } catch (err) {
+      rethrowSkuConflict(err, data.sku);
+    }
   },
 
   async update(workspaceId, id, data) {
@@ -18,11 +41,15 @@ export const productService = {
     if (data.sku && data.sku !== product.sku) {
       const collision = await productRepository.findBySku(workspaceId, data.sku);
       if (collision && collision.id !== id) {
-        throw new ConflictError(`A product with SKU "${data.sku}" already exists`);
+        throw new ConflictError(`A product with SKU "${data.sku}" already exists in this workspace`);
       }
     }
 
-    await productRepository.update(id, workspaceId, data);
+    try {
+      await productRepository.update(id, workspaceId, data);
+    } catch (err) {
+      rethrowSkuConflict(err, data.sku);
+    }
     return productRepository.findById(id, workspaceId);
   },
 
@@ -40,19 +67,19 @@ export const productService = {
   },
 
   async list(workspaceId, query) {
-    const { q, category_id, is_active, min_price, max_price, cursor, limit } = query;
+    const { q, category_id, is_active, low_stock, min_price, max_price, cursor, limit } = query;
 
     const rows = await productRepository.list(workspaceId, {
       q,
       categoryId: category_id,
       isActive: is_active,
+      lowStock: low_stock,
       minPrice: min_price,
       maxPrice: max_price,
       cursor,
       limit,
     });
 
-    // We requested limit+1 — if we got more than `limit`, slice and return a cursor.
     const hasMore = rows.length > limit;
     const data = hasMore ? rows.slice(0, limit) : rows;
     const nextCursor = hasMore ? encodeCursor(data[data.length - 1]) : null;
