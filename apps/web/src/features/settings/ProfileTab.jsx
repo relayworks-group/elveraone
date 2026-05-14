@@ -82,12 +82,7 @@ export function ProfileTab() {
     <SettingsCard title="Profile" desc="Personal information that appears across Elvera.">
       <form onSubmit={handleSubmit(onSubmit)}>
         <div className="flex items-center gap-4 mb-4">
-          <Avatar
-            name={user?.name || user?.email}
-            src={user?.avatar_url}
-            size={64}
-            className="rounded-xl"
-          />
+          <Avatar name={user?.name || user?.email} src={user?.avatar_url} size={64} className="rounded-xl" />
           <div>
             <input
               ref={fileInputRef}

@@ -89,15 +89,7 @@ export const authRepository = {
           include: [
             {
               model: Workspace,
-              attributes: [
-                'id',
-                'name',
-                'slug',
-                'plan',
-                'subscription_status',
-                'trial_ends_at',
-                'logo_url',
-              ],
+              attributes: ['id', 'name', 'slug', 'plan', 'subscription_status', 'trial_ends_at', 'logo_url'],
             },
           ],
         },

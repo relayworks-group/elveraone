@@ -10,9 +10,5 @@ export const PresignUploadSchema = z.object({
   content_type: z.enum(ALLOWED_IMAGE_CONTENT_TYPES, {
     errorMap: () => ({ message: 'Only PNG, JPEG, or WebP images are allowed' }),
   }),
-  size: z
-    .number()
-    .int()
-    .positive()
-    .max(MAX_IMAGE_BYTES, `File must be 5MB or smaller`),
+  size: z.number().int().positive().max(MAX_IMAGE_BYTES, `File must be 5MB or smaller`),
 });

@@ -12,9 +12,7 @@ function assertS3Configured() {
   if (!config.s3.secretAccessKey) missing.push('S3_SECRET_ACCESS_KEY');
   if (!config.s3.region) missing.push('S3_REGION');
   if (missing.length) {
-    throw new Error(
-      `S3 is not configured. Missing env: ${missing.join(', ')}. `
-    );
+    throw new Error(`S3 is not configured. Missing env: ${missing.join(', ')}. `);
   }
 }
 
