@@ -60,6 +60,11 @@ const User = sequelize.define(
       allowNull: true,
       defaultValue: null,
     },
+    avatar_url: {
+      type: DataTypes.STRING(500),
+      allowNull: true,
+      defaultValue: null,
+    },
   },
   {
     tableName: 'users',

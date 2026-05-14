@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { toast } from 'sonner';
+import { ALLOWED_IMAGE_CONTENT_TYPES, MAX_IMAGE_BYTES } from '@elvera/shared';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,6 +11,8 @@ import { Switch } from '@/components/ui/switch';
 import { Avatar } from '@/components/ui/avatar';
 import { I } from '@/components/ui/icon';
 import { useAuth } from '@/lib/auth';
+import { api } from '@/lib/api';
+import { uploadImage } from '@/lib/upload';
 import { useBusinessSettings, useUpdateBusinessSettings } from '@/lib/queries/workspace';
 import { SettingsCard } from './SettingsCard';
 
@@ -49,9 +52,11 @@ function formatAbn(value) {
 }
 
 export function GeneralTab() {
-  const { currentWorkspace } = useAuth();
+  const { currentWorkspace, refresh } = useAuth();
   const settingsQ = useBusinessSettings(currentWorkspace?.id);
   const update = useUpdateBusinessSettings(currentWorkspace?.id);
+  const logoInputRef = useRef(null);
+  const [logoUploading, setLogoUploading] = useState(false);
 
   const { register, handleSubmit, control, reset, setValue, watch } = useForm({
     defaultValues: {
@@ -99,6 +104,54 @@ export function GeneralTab() {
     }
   };
 
+  const onPickLogo = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!ALLOWED_IMAGE_CONTENT_TYPES.includes(file.type)) {
+      toast.error('Please choose a PNG, JPEG, or WebP image.');
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      toast.error('Image must be 5MB or smaller.');
+      return;
+    }
+
+    setLogoUploading(true);
+    try {
+      const publicUrl = await uploadImage(file, 'workspace_logo', currentWorkspace?.id);
+      await api('/workspaces/current', {
+        method: 'PATCH',
+        headers: { 'X-Workspace-Id': currentWorkspace?.id },
+        body: { logo_url: publicUrl },
+      });
+      await refresh();
+      toast.success('Workspace logo updated');
+    } catch (err) {
+      toast.error(err.message || 'Upload failed');
+    } finally {
+      setLogoUploading(false);
+    }
+  };
+
+  const onRemoveLogo = async () => {
+    setLogoUploading(true);
+    try {
+      await api('/workspaces/current', {
+        method: 'PATCH',
+        headers: { 'X-Workspace-Id': currentWorkspace?.id },
+        body: { logo_url: null },
+      });
+      await refresh();
+      toast.success('Workspace logo removed');
+    } catch (err) {
+      toast.error(err.message || 'Failed to remove logo');
+    } finally {
+      setLogoUploading(false);
+    }
+  };
+
   if (settingsQ.isLoading) {
     return (
       <Card className="p-12 flex items-center justify-center">
@@ -113,14 +166,41 @@ export function GeneralTab() {
         <div className="flex items-center gap-4 mb-4">
           <Avatar
             name={watch('business_name') || currentWorkspace?.name || 'Workspace'}
+            src={currentWorkspace?.logo_url}
             size={64}
             className="rounded-xl"
           />
           <div>
-            <Button size="sm" variant="outline" type="button">
-              Upload logo
-            </Button>
-            <p className="text-[11px] text-slate-400 mt-1">PNG or SVG · max 2MB · square</p>
+            <input
+              ref={logoInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={onPickLogo}
+            />
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                type="button"
+                disabled={logoUploading}
+                onClick={() => logoInputRef.current?.click()}
+              >
+                {logoUploading ? 'Uploading…' : currentWorkspace?.logo_url ? 'Replace logo' : 'Upload logo'}
+              </Button>
+              {currentWorkspace?.logo_url && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  type="button"
+                  disabled={logoUploading}
+                  onClick={onRemoveLogo}
+                >
+                  Remove
+                </Button>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-400 mt-1">PNG, JPEG or WebP · max 5MB · square crop</p>
           </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

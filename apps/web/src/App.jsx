@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { queryClient } from '@/lib/query-client';
 import { AuthProvider } from '@/lib/auth';
+import { isApex, appOrigin } from '@/lib/host';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { PublicOnlyRoute } from '@/components/PublicOnlyRoute';
 import { AuthLayout } from '@/layouts/AuthLayout';
@@ -35,91 +36,126 @@ function RouteFallback() {
   );
 }
 
+/**
+ * On the apex domain, every path other than `/` belongs on the app subdomain.
+ * Do a full-page replace so auth cookies are issued on the right host.
+ */
+function ApexRedirect() {
+  const location = useLocation();
+  useEffect(() => {
+    const target = `${appOrigin()}${location.pathname}${location.search}${location.hash}`;
+    window.location.replace(target);
+  }, [location]);
+  return <RouteFallback />;
+}
+
 export function App() {
   return (
     <BrowserRouter>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <Toaster position="top-right" richColors closeButton />
-          <Routes>
-            {/* Auth screens — only accessible when NOT logged in */}
-            <Route element={<PublicOnlyRoute />}>
-              <Route element={<AuthLayout />}>
-                <Route path="/login" element={<Login />} />
-                <Route path="/register" element={<Register />} />
-                <Route path="/forgot-password" element={<ForgotPassword />} />
-                <Route path="/reset-password" element={<ResetPassword />} />
-                <Route path="/verify" element={<VerifyEmail />} />
-              </Route>
-            </Route>
-
-            {/* Protected — require auth */}
-            <Route element={<ProtectedRoute />}>
-              {/* Onboarding — standalone layout (no sidebar) */}
-              <Route path="/onboarding" element={<Onboarding />} />
-
-              {/* App — sidebar layout */}
-              <Route element={<AppLayout />}>
-                <Route path="/get-started" element={<GetStarted />} />
-                <Route
-                  path="/"
-                  element={
-                    <Suspense fallback={<RouteFallback />}>
-                      <Dashboard />
-                    </Suspense>
-                  }
-                />
-                <Route path="/expenses" element={<Placeholder title="Expenses" />} />
-                <Route path="/inventory" element={<Placeholder title="Inventory" />} />
-                <Route path="/products" element={<Placeholder title="Products" />} />
-                <Route path="/customers" element={<Placeholder title="Customers" />} />
-                <Route path="/campaigns" element={<Placeholder title="Email & SMS" />} />
-                <Route path="/storefront" element={<Placeholder title="Storefront" />} />
-                <Route path="/discount-codes" element={<Placeholder title="Discount Codes" />} />
-                <Route path="/orders" element={<Placeholder title="Orders" />} />
-                <Route path="/invoices" element={<Placeholder title="Invoices" />} />
-                <Route path="/pos" element={<Placeholder title="Point of Sale" />} />
-                <Route path="/banking" element={<Placeholder title="Banking" />} />
-                <Route path="/accounts" element={<Placeholder title="Chart of Accounts" />} />
-                <Route path="/reports" element={<Placeholder title="Reports" />} />
-                <Route path="/payroll/staff" element={<Placeholder title="Staff Members" />} />
-                <Route path="/payroll/payruns" element={<Placeholder title="Payrun" />} />
-                <Route path="/payroll/super" element={<Placeholder title="Superannuation" />} />
-                <Route
-                  path="/settings"
-                  element={
-                    <Suspense fallback={<RouteFallback />}>
-                      <SettingsPage />
-                    </Suspense>
-                  }
-                />
-                <Route path="/billing" element={<Navigate to="/settings?tab=billing" replace />} />
-                <Route path="/settings/business" element={<Navigate to="/settings?tab=general" replace />} />
-                <Route path="/settings/members" element={<Navigate to="/settings?tab=members" replace />} />
-                <Route path="/settings/security" element={<Navigate to="/settings?tab=security" replace />} />
-              </Route>
-            </Route>
-
-            {/* Public routes — no auth needed, no guard */}
-            <Route
-              path="/welcome"
-              element={
-                <Suspense fallback={<RouteFallback />}>
-                  <Landing />
-                </Suspense>
-              }
-            />
-            {/* <Route path="/storefront/:slug" element={<Storefront />} /> */}
-            {/* <Route path="/product/:slug" element={<ProductDetail />} /> */}
-            {/* <Route path="/cart" element={<Cart />} /> */}
-            {/* <Route path="/checkout" element={<Checkout />} /> */}
-
-            {/* 404 */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
+          {isApex() ? <ApexRoutes /> : <AppRoutes />}
         </AuthProvider>
       </QueryClientProvider>
     </BrowserRouter>
+  );
+}
+
+function ApexRoutes() {
+  return (
+    <Routes>
+      <Route
+        path="/"
+        element={
+          <Suspense fallback={<RouteFallback />}>
+            <Landing />
+          </Suspense>
+        }
+      />
+      <Route path="*" element={<ApexRedirect />} />
+    </Routes>
+  );
+}
+
+function AppRoutes() {
+  return (
+    <Routes>
+      {/* Auth screens — only accessible when NOT logged in */}
+      <Route element={<PublicOnlyRoute />}>
+        <Route element={<AuthLayout />}>
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/verify" element={<VerifyEmail />} />
+        </Route>
+      </Route>
+
+      {/* Protected — require auth */}
+      <Route element={<ProtectedRoute />}>
+        {/* Onboarding — standalone layout (no sidebar) */}
+        <Route path="/onboarding" element={<Onboarding />} />
+
+        {/* App — sidebar layout */}
+        <Route element={<AppLayout />}>
+          <Route path="/get-started" element={<GetStarted />} />
+          <Route
+            path="/"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Dashboard />
+              </Suspense>
+            }
+          />
+          <Route path="/expenses" element={<Placeholder title="Expenses" />} />
+          <Route path="/inventory" element={<Placeholder title="Inventory" />} />
+          <Route path="/products" element={<Placeholder title="Products" />} />
+          <Route path="/customers" element={<Placeholder title="Customers" />} />
+          <Route path="/campaigns" element={<Placeholder title="Email & SMS" />} />
+          <Route path="/storefront" element={<Placeholder title="Storefront" />} />
+          <Route path="/discount-codes" element={<Placeholder title="Discount Codes" />} />
+          <Route path="/orders" element={<Placeholder title="Orders" />} />
+          <Route path="/invoices" element={<Placeholder title="Invoices" />} />
+          <Route path="/pos" element={<Placeholder title="Point of Sale" />} />
+          <Route path="/banking" element={<Placeholder title="Banking" />} />
+          <Route path="/accounts" element={<Placeholder title="Chart of Accounts" />} />
+          <Route path="/reports" element={<Placeholder title="Reports" />} />
+          <Route path="/payroll/staff" element={<Placeholder title="Staff Members" />} />
+          <Route path="/payroll/payruns" element={<Placeholder title="Payrun" />} />
+          <Route path="/payroll/super" element={<Placeholder title="Superannuation" />} />
+          <Route
+            path="/settings"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <SettingsPage />
+              </Suspense>
+            }
+          />
+          <Route path="/billing" element={<Navigate to="/settings?tab=billing" replace />} />
+          <Route path="/settings/business" element={<Navigate to="/settings?tab=general" replace />} />
+          <Route path="/settings/members" element={<Navigate to="/settings?tab=members" replace />} />
+          <Route path="/settings/security" element={<Navigate to="/settings?tab=security" replace />} />
+        </Route>
+      </Route>
+
+      {/* Public routes — no auth needed, no guard */}
+      <Route
+        path="/welcome"
+        element={
+          <Suspense fallback={<RouteFallback />}>
+            <Landing />
+          </Suspense>
+        }
+      />
+      {/* <Route path="/storefront/:slug" element={<Storefront />} /> */}
+      {/* <Route path="/product/:slug" element={<ProductDetail />} /> */}
+      {/* <Route path="/cart" element={<Cart />} /> */}
+      {/* <Route path="/checkout" element={<Checkout />} /> */}
+
+      {/* 404 */}
+      <Route path="*" element={<NotFound />} />
+    </Routes>
   );
 }
 

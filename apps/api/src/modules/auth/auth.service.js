@@ -9,6 +9,7 @@ import { authRepository } from './auth.repository.js';
 import { sendEmail } from '../../integrations/email/index.js';
 import { buildVerificationEmail } from '../../emails/verification.js';
 import { buildPasswordResetEmail } from '../../emails/password-reset.js';
+import { buildWelcomeEmail } from '../../emails/welcome.js';
 import { generateMfaSecret, verifyTotpCode, generateRecoveryCodes, useRecoveryCode } from '../../lib/mfa.js';
 
 const VERIFICATION_TOKEN_EXPIRY = '24h';
@@ -38,6 +39,7 @@ export const authService = {
             plan: m.Workspace.plan,
             subscription_status: m.Workspace.subscription_status,
             trial_ends_at: m.Workspace.trial_ends_at,
+            logo_url: m.Workspace.logo_url,
           }
         : null,
     }));
@@ -57,6 +59,7 @@ export const authService = {
         mfa_enabled: !!user.mfa_enabled,
         current_workspace_id: currentWorkspaceId,
         created_at: user.created_at,
+        avatar_url: user.avatar_url,
       },
       memberships,
       current_workspace: currentMembership?.workspace || null,
@@ -79,6 +82,11 @@ export const authService = {
     const user = await authRepository.create({ id, email, password_hash, name });
 
     await this.sendVerificationEmail(user);
+
+    // Welcome email is fire-and-forget — registration must not block on it,
+    // and verification (above) is the critical send.
+    const welcomeContent = buildWelcomeEmail({ name: user.name });
+    sendEmail({ to: user.email, ...welcomeContent }).catch(() => {});
 
     return { id: user.id, email: user.email, name: user.name };
   },

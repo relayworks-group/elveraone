@@ -7,7 +7,7 @@ import { slugify } from '@elvera/shared/helpers';
 import { workspaceRepository } from './workspace.repository.js';
 import { sendEmail } from '../../integrations/email/index.js';
 import { buildWorkspaceInviteEmail } from '../../emails/workspace-invite.js';
-import { buildWelcomeEmail } from '../../emails/welcome.js';
+import { buildWorkspaceReadyEmail } from '../../emails/workspace-ready.js';
 
 const TRIAL_DAYS = 30;
 const INVITE_EXPIRY_DAYS = 7;
@@ -55,20 +55,25 @@ export const workspaceService = {
       });
     });
 
-    // Send welcome email (non-blocking)
+    // Send "workspace ready" email (non-blocking)
     const user = await db.User.findByPk(userId, { attributes: ['name', 'email'] });
     if (user) {
       const loginUrl = `${config.corsAllowlist[0]}/login`;
-      sendEmail(
-        buildWelcomeEmail({
-          name: user.name,
-          businessName: business_name,
-          loginUrl,
-        }),
-      ).catch(() => {}); // fire and forget
+      const content = buildWorkspaceReadyEmail({
+        name: user.name,
+        businessName: business_name,
+        loginUrl,
+      });
+      sendEmail({ to: user.email, ...content }).catch(() => {}); // fire and forget
     }
 
     return workspaceRepository.findById(result.id);
+  },
+
+  async updateWorkspace(workspaceId, fields) {
+    const updated = await workspaceRepository.updateWorkspace(workspaceId, fields);
+    if (!updated) throw new ValidationError('No valid fields to update');
+    return workspaceRepository.findById(workspaceId);
   },
 
   // ─── Business Settings ───
@@ -211,14 +216,13 @@ export const workspaceService = {
     const inviter = await db.User.findByPk(invitedByUserId, { attributes: ['name'] });
     const acceptUrl = `${config.corsAllowlist[0]}/invite/accept?token=${token}`;
 
-    await sendEmail(
-      buildWorkspaceInviteEmail({
-        inviterName: inviter?.name || 'A team member',
-        workspaceName: workspace.name,
-        role,
-        acceptUrl,
-      }),
-    );
+    const inviteContent = buildWorkspaceInviteEmail({
+      inviterName: inviter?.name || 'A team member',
+      workspaceName: workspace.name,
+      role,
+      acceptUrl,
+    });
+    await sendEmail({ to: email, ...inviteContent });
 
     return { id: invite.id, email, role, status: 'pending', expires_at: expiresAt };
   },
