@@ -36,6 +36,11 @@ const Workspace = sequelize.define(
       type: DataTypes.DATE,
       allowNull: true,
     },
+    logo_url: {
+      type: DataTypes.STRING(500),
+      allowNull: true,
+      defaultValue: null,
+    },
   },
   {
     tableName: 'workspaces',

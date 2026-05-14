@@ -16,6 +16,11 @@ export const workspaceController = {
     res.json({ data: workspaces });
   },
 
+  async updateCurrent(req, res) {
+    const workspace = await workspaceService.updateWorkspace(req.workspaceId, req.body);
+    res.json({ data: workspace });
+  },
+
   // ─── Business Settings ───
 
   async getBusinessSettings(req, res) {
