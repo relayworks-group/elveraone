@@ -27,6 +27,12 @@ export const AcceptInviteSchema = z.object({
   token: z.string().min(1, 'Invite token is required'),
 });
 
+export const UpdateWorkspaceSchema = z
+  .object({
+    logo_url: z.string().url('Must be a valid URL').max(500).nullable().optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, { message: 'At least one field is required' });
+
 export const UpdateBusinessSettingsSchema = z
   .object({
     business_name: z.string().min(1).max(255).trim().optional(),

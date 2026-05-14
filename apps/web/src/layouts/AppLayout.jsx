@@ -159,7 +159,7 @@ export function AppLayout() {
             onClick={() => setUserMenuOpen((o) => !o)}
             className="flex items-center gap-2 pl-1.5 pr-3 h-9 rounded-lg hover:bg-slate-100"
           >
-            <Avatar name={user?.name} size={24} />
+            <Avatar name={user?.name} src={user?.avatar_url} size={24} />
             <span className="hidden sm:inline text-xs font-medium text-slate-700">
               {user?.name?.split(' ')[0]}
             </span>
@@ -169,7 +169,7 @@ export function AppLayout() {
           {userMenuOpen && (
             <div className="absolute right-0 top-full mt-1 w-64 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden z-50 anim-fade">
               <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-3">
-                <Avatar name={user?.name} size={36} />
+                <Avatar name={user?.name} src={user?.avatar_url} size={36} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold truncate">{user?.name}</p>
                   <p className="text-xs text-slate-500 truncate">{user?.email}</p>
