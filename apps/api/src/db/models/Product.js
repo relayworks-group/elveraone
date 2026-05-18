@@ -73,6 +73,16 @@ const Product = sequelize.define(
       allowNull: true,
       defaultValue: null,
     },
+    has_variations: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
+    variation_type: {
+      // 'size' | 'color' | 'size_color'
+      type: DataTypes.STRING(20),
+      allowNull: true,
+    },
   },
   {
     tableName: 'products',

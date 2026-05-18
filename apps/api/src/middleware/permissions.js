@@ -13,7 +13,7 @@ export const PERMISSIONS = {
   'PATCH /auth/me': { workspace_role: null, platform_role: null },
   'POST /auth/change-password': { workspace_role: null, platform_role: null },
   'GET /auth/sessions': { workspace_role: null, platform_role: null },
-  'DELETE /auth/sessions/:sessionId': { workspace_role: null, platform_role: null },
+  'DELETE /auth/sessions/:id': { workspace_role: null, platform_role: null },
   'GET /auth/notification-preferences': { workspace_role: null, platform_role: null },
   'PUT /auth/notification-preferences': { workspace_role: null, platform_role: null },
   'POST /auth/register': { workspace_role: null, platform_role: null, public: true },
@@ -38,8 +38,8 @@ export const PERMISSIONS = {
   // ─── Workspace members (workspace context required) ───
   'GET /workspaces/members': { workspace_role: 'viewer' },
   'POST /workspaces/members/invite': { workspace_role: 'admin' },
-  'PATCH /workspaces/members/:memberId/role': { workspace_role: 'admin' },
-  'DELETE /workspaces/members/:memberId': { workspace_role: 'admin' },
+  'PATCH /workspaces/members/:id/role': { workspace_role: 'admin' },
+  'DELETE /workspaces/members/:id': { workspace_role: 'admin' },
   'GET /workspaces/invites': { workspace_role: 'admin' },
 
   // ─── Business settings ───
@@ -47,9 +47,12 @@ export const PERMISSIONS = {
   'PATCH /workspaces/business-settings': { workspace_role: 'owner' },
   'PATCH /workspaces/current': { workspace_role: 'admin' },
 
-  // ─── Uploads ───
-  // Baseline = viewer. The upload service enforces admin/owner for `workspace_logo`.
+  // ─── Uploads / Files ───
+  // Baseline = viewer. The upload service enforces stricter per-purpose roles
+  // (member for product_image, admin for workspace_logo).
+  // `/uploads/presign` and `/files/presign` are aliases — same controller.
   'POST /uploads/presign': { workspace_role: 'viewer' },
+  'POST /files/presign': { workspace_role: 'viewer' },
 
   // ─── Products ───
   'GET /products': { workspace_role: 'viewer' },
@@ -57,6 +60,22 @@ export const PERMISSIONS = {
   'GET /products/:id': { workspace_role: 'viewer' },
   'PATCH /products/:id': { workspace_role: 'member' },
   'DELETE /products/:id': { workspace_role: 'admin' },
+
+  // ─── Categories ───
+  'GET /categories': { workspace_role: 'viewer' },
+  'POST /categories': { workspace_role: 'member' },
+  'PATCH /categories/:id': { workspace_role: 'member' },
+  'DELETE /categories/:id': { workspace_role: 'admin' },
+
+  // ─── Inventory ───
+  'GET /inventory': { workspace_role: 'viewer' },
+
+  // ─── Product variations (nested under products) ───
+  'GET /products/:id/variations': { workspace_role: 'viewer' },
+  'POST /products/:id/variations': { workspace_role: 'member' },
+  'GET /products/:id/variations/:id': { workspace_role: 'viewer' },
+  'PATCH /products/:id/variations/:id': { workspace_role: 'member' },
+  'DELETE /products/:id/variations/:id': { workspace_role: 'admin' },
 
   // ─── Orders ───
   'GET /orders': { workspace_role: 'viewer' },

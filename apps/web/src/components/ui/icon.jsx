@@ -43,7 +43,20 @@ import {
   UsersIcon,
   WalletIcon,
   XIcon,
+  UploadIcon,
+  LayoutGridIcon,
+  TrashIcon,
 } from '@animateicons/react/lucide';
+
+// Static fallbacks from plain lucide-react — these icons aren't yet exported
+// from @animateicons/react/lucide, so they render without hover animation.
+import {
+  Filter as FilterIcon,
+  List as ListIcon,
+  Pencil as PencilIcon,
+  Image as ImageIcon,
+  MoreHorizontal as MoreHorizontalIcon,
+} from 'lucide-react';
 
 import { cn } from '@/lib/cn';
 
@@ -286,4 +299,13 @@ export const I = {
   keyboard: Keyboard,
   help: HelpCircle,
   google: Google,
+  // toolbar / table actions
+  filter: FilterIcon,
+  upload: UploadIcon,
+  list: ListIcon,
+  layoutGrid: LayoutGridIcon,
+  edit: PencilIcon,
+  trash: TrashIcon,
+  image: ImageIcon,
+  moreHor: MoreHorizontalIcon,
 };
