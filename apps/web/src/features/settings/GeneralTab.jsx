@@ -66,6 +66,7 @@ export function GeneralTab() {
       timezone: 'Australia/Sydney',
       financial_year_start_month: '7',
       accounting_basis: 'accrual',
+      default_invoice_due_days: 14,
       is_gst_registered: false,
       has_staff: false,
     },
@@ -82,6 +83,7 @@ export function GeneralTab() {
       timezone: d.timezone || 'Australia/Sydney',
       financial_year_start_month: String(d.financial_year_start_month || '7'),
       accounting_basis: d.accounting_basis || 'accrual',
+      default_invoice_due_days: d.default_invoice_due_days ?? 14,
       is_gst_registered: !!d.is_gst_registered,
       has_staff: !!d.has_staff,
     });
@@ -97,6 +99,7 @@ export function GeneralTab() {
         ...values,
         abn: values.abn.replace(/\s/g, ''),
         financial_year_start_month: Number(values.financial_year_start_month),
+        default_invoice_due_days: Number(values.default_invoice_due_days),
       });
       toast.success('Business settings saved');
     } catch (err) {
@@ -304,6 +307,20 @@ export function GeneralTab() {
                 </NativeSelect>
               )}
             />
+          </div>
+          <div>
+            <Label htmlFor="default_invoice_due_days">Default invoice due days</Label>
+            <Input
+              id="default_invoice_due_days"
+              type="number"
+              min={0}
+              max={365}
+              {...register('default_invoice_due_days', { valueAsNumber: true })}
+              className="mt-1.5"
+            />
+            <p className="text-xs text-slate-500 mt-1">
+              Days after the invoice date before payment is due (0 = due on issue date).
+            </p>
           </div>
         </div>
       </SettingsCard>
