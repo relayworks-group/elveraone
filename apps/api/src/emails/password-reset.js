@@ -1,3 +1,5 @@
+import { emailFooterHtml, emailFooterText } from './legal.js';
+
 /**
  * Build the password reset email content.
  * @param {{ name: string, resetUrl: string }} data
@@ -50,7 +52,7 @@ export function buildPasswordResetEmail({ name, resetUrl }) {
 </td></tr>
 <tr><td style="padding:22px 32px 28px;border-top:1px solid #e2e8f0;text-align:center;">
 <p style="margin:0 0 6px;font-size:12px;line-height:1.6;color:#94a3b8;">Didn&rsquo;t request this? Email <a href="mailto:help@elveraone.com" style="color:#475569;text-decoration:none;">help@elveraone.com</a></p>
-<p style="margin:0;font-size:12px;color:#cbd5e1;">&copy; ${year} ElveraOne. All rights reserved.</p>
+${emailFooterHtml({ year })}
 </td></tr>
 </table>
 </td></tr></table>
@@ -66,7 +68,8 @@ export function buildPasswordResetEmail({ name, resetUrl }) {
     'Completing a reset will sign you out of every other device.',
     '',
     'Email help@elveraone.com if you have any concerns.',
-    `(c) ${year} ElveraOne`,
+    '',
+    emailFooterText({ year }),
   ].join('\n');
 
   return { subject, html, text };

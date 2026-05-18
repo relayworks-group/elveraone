@@ -1,3 +1,5 @@
+import { emailFooterHtml, emailFooterText } from './legal.js';
+
 /**
  * Build the workspace invitation email.
  * @param {{ inviterName: string, workspaceName: string, role: string, acceptUrl: string }} data
@@ -60,7 +62,7 @@ export function buildWorkspaceInviteEmail({ inviterName, workspaceName, role, ac
 </td></tr>
 <tr><td style="padding:22px 32px 28px;border-top:1px solid #e2e8f0;text-align:center;">
 <p style="margin:0 0 6px;font-size:12px;line-height:1.6;color:#94a3b8;">Questions? Email <a href="mailto:help@elveraone.com" style="color:#475569;text-decoration:none;">help@elveraone.com</a></p>
-<p style="margin:0;font-size:12px;color:#cbd5e1;">&copy; ${year} ElveraOne. All rights reserved.</p>
+${emailFooterHtml({ year })}
 </td></tr>
 </table>
 </td></tr></table>
@@ -76,7 +78,8 @@ export function buildWorkspaceInviteEmail({ inviterName, workspaceName, role, ac
     "This invitation expires in 7 days. If you don't have an Elvera account yet, you'll be able to create one when you accept.",
     '',
     'Questions? help@elveraone.com',
-    `(c) ${year} ElveraOne`,
+    '',
+    emailFooterText({ year }),
   ].join('\n');
 
   return { subject, html, text };

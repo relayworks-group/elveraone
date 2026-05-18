@@ -1,3 +1,5 @@
+import { emailFooterHtml, emailFooterText } from './legal.js';
+
 /**
  * Build the email verification email content.
  * @param {{ name: string, verificationUrl: string }} data
@@ -48,7 +50,7 @@ export function buildVerificationEmail({ name, verificationUrl }) {
 </td></tr>
 <tr><td style="padding:22px 32px 28px;border-top:1px solid #e2e8f0;text-align:center;">
 <p style="margin:0 0 6px;font-size:12px;line-height:1.6;color:#94a3b8;">Need help? Just reply or email <a href="mailto:help@elveraone.com" style="color:#475569;text-decoration:none;">help@elveraone.com</a></p>
-<p style="margin:0;font-size:12px;color:#cbd5e1;">&copy; ${year} ElveraOne. All rights reserved.</p>
+${emailFooterHtml({ year })}
 </td></tr>
 </table>
 </td></tr></table>
@@ -63,7 +65,8 @@ export function buildVerificationEmail({ name, verificationUrl }) {
     "This link expires in 24 hours. If you didn't create an Elvera account, ignore this email.",
     '',
     'Need help? help@elveraone.com',
-    `(c) ${year} ElveraOne`,
+    '',
+    emailFooterText({ year }),
   ].join('\n');
 
   return { subject, html, text };

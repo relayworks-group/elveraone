@@ -1,3 +1,5 @@
+import { emailFooterHtml, emailFooterText } from './legal.js';
+
 /**
  * Build the registration-moment welcome email.
  * Sent immediately after `POST /auth/register` alongside the verification email.
@@ -75,8 +77,11 @@ export function buildWelcomeEmail({ name }) {
 </td></tr></table>
 </td></tr>
 <tr><td style="padding:22px 32px 28px;border-top:1px solid #e2e8f0;text-align:center;">
-<p style="margin:0 0 6px;font-size:12px;line-height:1.6;color:#94a3b8;">Built for Australian small business &mdash; eCommerce, invoicing, accounting, banking, CRM &amp; payroll in one.</p>
-<p style="margin:0;font-size:12px;color:#cbd5e1;">&copy; ${year} ElveraOne. All rights reserved.</p>
+${emailFooterHtml({
+    year,
+    tagline:
+      'Built for Australian small business &mdash; eCommerce, invoicing, accounting, banking, CRM &amp; payroll in one.',
+  })}
 </td></tr>
 </table>
 </td></tr></table>
@@ -95,7 +100,12 @@ export function buildWelcomeEmail({ name }) {
     'Your 30-day free trial begins the moment your workspace is created. No credit card required.',
     '',
     "Didn't get the verification email? Check your spam folder or email help@elveraone.com.",
-    `(c) ${year} ElveraOne`,
+    '',
+    emailFooterText({
+      year,
+      tagline:
+        'Built for Australian small business — eCommerce, invoicing, accounting, banking, CRM & payroll in one.',
+    }),
   ].join('\n');
 
   return { subject, html, text };
