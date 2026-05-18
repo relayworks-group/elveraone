@@ -31,3 +31,4 @@ export {
   MAX_IMAGE_BYTES,
 } from './upload.js';
 export { InventoryQuerySchema } from './inventory.js';
+export { CategoryCreateSchema, CategoryUpdateSchema, CategoryQuerySchema } from './category.js';

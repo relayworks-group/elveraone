@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { workspaceRoutes } from './modules/workspace/workspace.routes.js';
 import { productRoutes } from './modules/product/product.routes.js';
+import { categoryRoutes } from './modules/category/category.routes.js';
 import { inventoryRoutes } from './modules/inventory/inventory.routes.js';
 import { uploadRoutes } from './modules/upload/upload.routes.js';
 
@@ -14,6 +15,7 @@ router.use('/auth', authRoutes);
 // Protected routes (auth + workspace middleware applied per-module)
 router.use('/workspaces', workspaceRoutes);
 router.use('/products', productRoutes);
+router.use('/categories', categoryRoutes);
 router.use('/inventory', inventoryRoutes);
 router.use('/uploads', uploadRoutes);
 // Ticket-spec path alias: same router, same controller, same RBAC table entry.

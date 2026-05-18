@@ -61,6 +61,12 @@ export const PERMISSIONS = {
   'PATCH /products/:id': { workspace_role: 'member' },
   'DELETE /products/:id': { workspace_role: 'admin' },
 
+  // ─── Categories ───
+  'GET /categories': { workspace_role: 'viewer' },
+  'POST /categories': { workspace_role: 'member' },
+  'PATCH /categories/:id': { workspace_role: 'member' },
+  'DELETE /categories/:id': { workspace_role: 'admin' },
+
   // ─── Inventory ───
   'GET /inventory': { workspace_role: 'viewer' },
 

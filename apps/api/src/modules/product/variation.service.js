@@ -8,12 +8,13 @@ function deriveName({ name, size, color }) {
   return [size, color].filter(Boolean).join(' / ');
 }
 
+// The (workspace_id, sku) unique index on product_variations is the only
+// unique key on the table, so any UniqueConstraintError with an sku in the
+// request is by elimination a SKU collision. Don't rely on `err.fields` —
+// Sequelize sometimes reports the index name instead of the column name.
 function rethrowSkuConflict(err, sku) {
-  if (err instanceof UniqueConstraintError) {
-    const isSkuCollision = 'sku' in (err.fields || {}) || err.errors?.some?.((e) => e.path === 'sku');
-    if (isSkuCollision) {
-      throw new ConflictError(`A SKU "${sku}" already exists in this workspace`);
-    }
+  if (err instanceof UniqueConstraintError && sku) {
+    throw new ConflictError(`A SKU "${sku}" already exists in this workspace`);
   }
   throw err;
 }

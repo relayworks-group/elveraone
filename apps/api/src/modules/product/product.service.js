@@ -6,14 +6,17 @@ import { encodeCursor, productRepository } from './product.repository.js';
  * Translate a Sequelize unique-constraint error on (workspace_id, sku) into
  * a ConflictError so the controller serialises it as 409 with a useful message.
  * Re-throws anything else.
+ *
+ * The (workspace_id, sku) unique index is the only unique key on the products
+ * table, so when a SKU is provided in the request, any UniqueConstraintError
+ * coming out of the create/update is by elimination a SKU collision. Sequelize
+ * sometimes returns the index name in `err.fields` instead of the column name,
+ * so we don't rely on `'sku' in fields` alone — see the migration's
+ * `products_workspace_sku_unique` index.
  */
 function rethrowSkuConflict(err, sku) {
-  if (err instanceof UniqueConstraintError) {
-    const fields = err.fields || {};
-    const isSkuCollision = 'sku' in fields || err.errors?.some?.((e) => e.path === 'sku');
-    if (isSkuCollision) {
-      throw new ConflictError(`A product with SKU "${sku}" already exists in this workspace`);
-    }
+  if (err instanceof UniqueConstraintError && sku) {
+    throw new ConflictError(`A product with SKU "${sku}" already exists in this workspace`);
   }
   throw err;
 }

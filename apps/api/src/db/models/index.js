@@ -6,6 +6,7 @@ import { BusinessSettings } from './BusinessSettings.js';
 import { WorkspaceInvite } from './WorkspaceInvite.js';
 import { Product } from './Product.js';
 import { ProductVariation } from './ProductVariation.js';
+import { Category } from './Category.js';
 
 // User <-> Workspace (through WorkspaceMember)
 User.belongsToMany(Workspace, {
@@ -47,6 +48,14 @@ ProductVariation.belongsTo(Product, { foreignKey: 'product_id' });
 Workspace.hasMany(ProductVariation, { foreignKey: 'workspace_id' });
 ProductVariation.belongsTo(Workspace, { foreignKey: 'workspace_id' });
 
+// Workspace <-> Category
+Workspace.hasMany(Category, { foreignKey: 'workspace_id', as: 'categories' });
+Category.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+
+// Product <-> Category (many products per category; nullable)
+Category.hasMany(Product, { foreignKey: 'category_id', as: 'products' });
+Product.belongsTo(Category, { foreignKey: 'category_id', as: 'category' });
+
 const db = {
   sequelize,
   User,
@@ -56,6 +65,7 @@ const db = {
   WorkspaceInvite,
   Product,
   ProductVariation,
+  Category,
 };
 
 export { db };
