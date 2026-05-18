@@ -5,6 +5,7 @@ import { productRoutes } from './modules/product/product.routes.js';
 import { categoryRoutes } from './modules/category/category.routes.js';
 import { inventoryRoutes } from './modules/inventory/inventory.routes.js';
 import { uploadRoutes } from './modules/upload/upload.routes.js';
+import { aiRoutes } from './modules/ai/ai.routes.js';
 
 const router = Router();
 
@@ -21,6 +22,7 @@ router.use('/uploads', uploadRoutes);
 // Ticket-spec path alias: same router, same controller, same RBAC table entry.
 // Both `/v1/uploads/presign` and `/v1/files/presign` reach the same handler.
 router.use('/files', uploadRoutes);
+router.use('/ai', aiRoutes);
 // router.use('/products', productRoutes);
 // router.use('/storefront', storefrontRoutes);
 // router.use('/orders', orderRoutes);

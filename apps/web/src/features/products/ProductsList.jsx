@@ -133,6 +133,7 @@ export function ProductsList({ products, query, onCreate, onEdit, onBulkDelete, 
         ) : view === 'table' ? (
           <ProductsTable
             products={filtered}
+            categories={categories}
             selected={selected}
             setSelected={setSelected}
             onEdit={onEdit}
@@ -308,7 +309,9 @@ function StatCard({ label, value, sub, icon: Ic, active, onClick, children }) {
     >
       <div className="flex items-center justify-between mb-2">
         <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">{label}</p>
-        <Ic size={15} className="text-slate-400" />
+        <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-500">
+          <Ic size={18} />
+        </div>
       </div>
       <div className="flex items-baseline gap-2">
         <p
@@ -487,7 +490,8 @@ function BulkAction({ icon: Ic, label, danger, onClick }) {
 }
 
 // ── Table view ────────────────────────────────────────────────────────────
-function ProductsTable({ products, selected, setSelected, onEdit, onRowDelete }) {
+function ProductsTable({ products, categories = [], selected, setSelected, onEdit, onRowDelete }) {
+  const catNameById = new Map(categories.map((c) => [c.id, c.name]));
   const toggleAll = () => {
     if (selected.length === products.length) setSelected([]);
     else setSelected(products.map((p) => p.id));
@@ -510,6 +514,9 @@ function ProductsTable({ products, selected, setSelected, onEdit, onRowDelete })
               </th>
               <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                 Product
+              </th>
+              <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Category
               </th>
               <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                 Stock
@@ -560,6 +567,15 @@ function ProductsTable({ products, selected, setSelected, onEdit, onRowDelete })
                         )}
                       </div>
                     </div>
+                  </td>
+                  <td className="px-3 align-middle cursor-pointer" onClick={() => onEdit(p)}>
+                    {p.category_id && catNameById.has(p.category_id) ? (
+                      <Badge tone="slate" size="sm">
+                        {catNameById.get(p.category_id)}
+                      </Badge>
+                    ) : (
+                      <span className="text-slate-300 text-xs">—</span>
+                    )}
                   </td>
                   <td className="px-3 align-middle cursor-pointer" onClick={() => onEdit(p)}>
                     {status === 'untracked' ? (
@@ -660,7 +676,7 @@ function ProductsGrid({ products, selected, setSelected, onEdit, onRowDelete }) 
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
       {products.map((p) => {
         const status = stockStatus(p);
         const isSel = selected.includes(p.id);

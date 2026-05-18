@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ProductCreateSchema, ProductUpdateSchema } from '@elvera/shared';
+import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
 import { useCategories } from '@/lib/queries/category';
+import { useGenerateProductCopy } from '@/lib/queries/ai';
 import { cn } from '@/lib/cn';
 import { fmt } from '@/lib/fmt';
 import { CategoryManageModal } from './CategoryManageModal';
@@ -15,6 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { NativeSelect } from '@/components/ui/native-select';
+import { Modal } from '@/components/ui/modal';
 import { I } from '@/components/ui/icon';
 import { ProductSwatch } from './ProductSwatch';
 import { ConfirmModal } from './ConfirmModal';
@@ -72,9 +75,12 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
   const workspaceId = currentWorkspace?.id;
   const categoriesQ = useCategories(workspaceId);
   const categories = categoriesQ.data || [];
+  const generateCopy = useGenerateProductCopy(workspaceId);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [showCatModal, setShowCatModal] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiOptions, setAiOptions] = useState([]);
 
   const {
     register,
@@ -122,6 +128,29 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
       out.category_id = null;
     }
     return out;
+  };
+
+  const generateAiCopy = async () => {
+    const name = (values.name || '').trim();
+    if (!name) {
+      toast.error('Add a product name first — the AI needs something to work from.');
+      return;
+    }
+    setAiOpen(true);
+    setAiOptions([]);
+    try {
+      const categoryName = categories.find((c) => c.id === values.category_id)?.name;
+      const result = await generateCopy.mutateAsync({
+        name,
+        category: categoryName,
+        sku: values.sku || undefined,
+        current_description: values.description || undefined,
+      });
+      setAiOptions(result?.options || []);
+    } catch (err) {
+      setAiOpen(false);
+      toast.error(err.message || 'Failed to generate descriptions');
+    }
   };
 
   const submit = handleSubmit(async (vals) => {
@@ -223,8 +252,24 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <Label>Description</Label>
-                  <Button type="button" variant="outline" size="sm" disabled title="Coming soon">
-                    <I.sparkles size={12} /> AI generate
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={generateAiCopy}
+                    disabled={!values.name?.trim() || generateCopy.isPending}
+                    title={
+                      !values.name?.trim()
+                        ? 'Enter a product name to enable AI'
+                        : 'Generate descriptions with AI'
+                    }
+                  >
+                    {generateCopy.isPending ? (
+                      <I.refresh size={12} className="animate-spin" />
+                    ) : (
+                      <I.sparkles size={12} />
+                    )}{' '}
+                    AI generate
                   </Button>
                 </div>
                 <Textarea
@@ -573,6 +618,18 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
           }
         }}
       />
+
+      <AiCopyModal
+        open={aiOpen}
+        loading={generateCopy.isPending}
+        options={aiOptions}
+        productName={values.name}
+        onClose={() => setAiOpen(false)}
+        onPick={(text) => {
+          setValue('description', text, { shouldDirty: true });
+          setAiOpen(false);
+        }}
+      />
     </div>
   );
 }
@@ -647,6 +704,59 @@ function MetricRow({ label, value, tone = 'slate' }) {
       <span className="text-[11px] text-slate-500">{label}</span>
       <span className={cn('text-sm font-mono font-semibold tabular-nums', tones[tone])}>{value}</span>
     </div>
+  );
+}
+
+function AiCopyModal({ open, loading, options, productName, onClose, onPick }) {
+  const toneTone = { professional: 'blue', casual: 'green', enthusiastic: 'orange' };
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="AI-generated descriptions"
+      description="Pick one — you can always edit it after."
+      icon={<I.sparkles size={16} />}
+      tone="blue"
+      size="xl"
+      footer={
+        <Button size="sm" variant="outline" type="button" onClick={onClose}>
+          Close
+        </Button>
+      }
+    >
+      {loading ? (
+        <div className="flex flex-col items-center justify-center py-10">
+          <I.refresh size={20} className="text-slate-400 animate-spin mb-3" />
+          <p className="text-sm text-slate-500">
+            Generating descriptions for{' '}
+            <span className="font-medium text-slate-700">{productName || 'this product'}</span>…
+          </p>
+        </div>
+      ) : options.length === 0 ? (
+        <div className="py-10 text-center text-sm text-slate-500">No suggestions returned.</div>
+      ) : (
+        <div className="space-y-2">
+          {options.map((opt) => (
+            <button
+              key={opt.tone}
+              type="button"
+              onClick={() => onPick(opt.text)}
+              className="w-full text-left p-4 rounded-xl border border-slate-200 hover:border-slate-900 hover:bg-slate-50 transition-colors"
+            >
+              <div className="flex items-center justify-between mb-1.5">
+                <Badge tone={toneTone[opt.tone] || 'slate'} size="sm">
+                  {opt.tone}
+                </Badge>
+                <span className="text-[10px] text-slate-400 font-mono">
+                  {opt.text.length} chars
+                </span>
+              </div>
+              <p className="text-sm text-slate-700 leading-relaxed">{opt.text}</p>
+            </button>
+          ))}
+        </div>
+      )}
+    </Modal>
   );
 }
 
