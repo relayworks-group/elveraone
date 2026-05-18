@@ -363,7 +363,11 @@ export function Security() {
     { name: 'PCI DSS', detail: 'Level 1 service provider', sub: 'For card data' },
     { name: 'ATO compliant', detail: 'STP Phase 2 · GST · BAS', sub: 'Australian small business' },
     { name: 'GDPR', detail: 'Data residency in AU', sub: 'AWS Sydney + Melbourne' },
-    { name: 'AFSL #524891', detail: 'Australian Financial Services', sub: 'LDMA GROUP PTY LIMITED trading as ElveraOne' },
+    {
+      name: 'AFSL #524891',
+      detail: 'Australian Financial Services',
+      sub: 'LDMA GROUP PTY LIMITED trading as ElveraOne',
+    },
   ];
   return (
     <section className="relative bg-slate-900 text-white">

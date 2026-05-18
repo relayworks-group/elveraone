@@ -1,6 +1,5 @@
 /** Platform legal entity line for transactional email footers. */
-export const LEGAL_ENTITY_LINE =
-  'LDMA GROUP PTY LIMITED trading as ElveraOne | ABN 22 653 714 884';
+export const LEGAL_ENTITY_LINE = 'LDMA GROUP PTY LIMITED trading as ElveraOne | ABN 22 653 714 884';
 
 /**
  * @param {{ year: number, tagline?: string }} opts

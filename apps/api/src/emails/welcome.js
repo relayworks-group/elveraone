@@ -78,10 +78,10 @@ export function buildWelcomeEmail({ name }) {
 </td></tr>
 <tr><td style="padding:22px 32px 28px;border-top:1px solid #e2e8f0;text-align:center;">
 ${emailFooterHtml({
-    year,
-    tagline:
-      'Built for Australian small business &mdash; eCommerce, invoicing, accounting, banking, CRM &amp; payroll in one.',
-  })}
+  year,
+  tagline:
+    'Built for Australian small business &mdash; eCommerce, invoicing, accounting, banking, CRM &amp; payroll in one.',
+})}
 </td></tr>
 </table>
 </td></tr></table>
