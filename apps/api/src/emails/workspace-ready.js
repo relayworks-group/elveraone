@@ -1,3 +1,4 @@
+import { emailFooterHtml, emailFooterText } from './legal.js';
 import { config } from '../lib/config.js';
 
 const appBaseUrl = () => (config.corsAllowlist[0] || 'https://app.elveraone.com').replace(/\/+$/, '');
@@ -31,6 +32,49 @@ export function buildWorkspaceReadyEmail({ name, businessName, loginUrl }) {
     }
   </style>
 </head>
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;color:transparent;line-height:0;font-size:0;">${preheader}</div>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#f1f5f9;">
+<tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(15,23,42,0.06);">
+<tr><td style="background:#0f172a;background-image:linear-gradient(135deg,#0f172a,#1e293b);padding:28px 32px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
+<td style="font-size:20px;font-weight:700;color:#ffffff;letter-spacing:-0.02em;font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Elvera</td>
+<td align="right" style="font-size:11px;font-weight:600;color:#94a3b8;letter-spacing:0.1em;text-transform:uppercase;font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Workspace ready</td>
+</tr></table>
+</td></tr>
+<tr><td style="padding:40px 32px 8px 32px;">
+<h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;font-weight:700;color:#0f172a;">Welcome aboard, ${name}</h1>
+<p style="margin:0 0 12px;font-size:15px;line-height:1.65;color:#475569;"><strong style="color:#0f172a;">${businessName}</strong> is all set up and ready to go. Your <strong style="color:#0f172a;">30-day free trial</strong> has started &mdash; no credit card required.</p>
+<p style="margin:0 0 8px;font-size:15px;line-height:1.65;color:#475569;">Here are five things worth doing in your first session:</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:18px 0 8px;">
+<tr><td style="padding:10px 0;border-top:1px solid #e2e8f0;font-size:14px;line-height:1.55;color:#334155;"><strong style="color:#0f172a;">1. Explore your Dashboard</strong> &mdash; see revenue, expenses and inventory at a glance.</td></tr>
+<tr><td style="padding:10px 0;border-top:1px solid #e2e8f0;font-size:14px;line-height:1.55;color:#334155;"><strong style="color:#0f172a;">2. Set up your Storefront</strong> &mdash; pick a theme and launch your online store.</td></tr>
+<tr><td style="padding:10px 0;border-top:1px solid #e2e8f0;font-size:14px;line-height:1.55;color:#334155;"><strong style="color:#0f172a;">3. Add your first product</strong> &mdash; with images, pricing, GST and stock levels.</td></tr>
+<tr><td style="padding:10px 0;border-top:1px solid #e2e8f0;font-size:14px;line-height:1.55;color:#334155;"><strong style="color:#0f172a;">4. Send an invoice</strong> &mdash; create a professional invoice in under a minute.</td></tr>
+<tr><td style="padding:10px 0;border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;font-size:14px;line-height:1.55;color:#334155;"><strong style="color:#0f172a;">5. Connect your bank</strong> &mdash; import and reconcile transactions automatically.</td></tr>
+</table>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 8px;"><tr>
+<td style="background:#0f172a;border-radius:8px;mso-padding-alt:14px 28px;">
+<a href="${loginUrl}" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Go to dashboard</a>
+</td></tr></table>
+</td></tr>
+<tr><td style="padding:8px 32px 32px;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#f0f9ff;border:1px solid #cfe7fb;border-radius:10px;"><tr>
+<td style="padding:14px 18px;font-size:13px;line-height:1.6;color:#1e3a5f;">
+<strong style="color:#0c4a6e;">Need a hand getting started?</strong> Reply to this email or write to <a href="mailto:help@elveraone.com" style="color:#0c4a6e;text-decoration:underline;">help@elveraone.com</a> &mdash; a real person on our team will get back to you.
+</td></tr></table>
+</td></tr>
+<tr><td style="padding:22px 32px 28px;border-top:1px solid #e2e8f0;text-align:center;">
+${emailFooterHtml({
+  year,
+  tagline:
+    'Built for Australian small business &mdash; eCommerce, invoicing, accounting, banking, CRM &amp; payroll in one.',
+})}
+</td></tr>
+</table>
+</td></tr></table>
+</body></html>`;
 <body class="body-bg" style="margin:0; padding:0; background-color:#fafaf8; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
   <div style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; color:#fafaf8; line-height:1px;">You're in. Here's how to get the most out of your first 30 days.&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="body-bg" style="background-color:#fafaf8;">
@@ -102,7 +146,7 @@ export function buildWorkspaceReadyEmail({ name, businessName, loginUrl }) {
       </td>
     </tr>
   </table>
-      <a href="https://elvera.co/onboarding-call" target="_blank" class="text-secondary" style="display:inline-block; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:13px; font-weight:600; color:#475569; text-decoration:underline; margin: 6px 0 0 16px;">Book a 20-min setup call</a>
+      <a href="https://elveraone.com/onboarding-call" target="_blank" class="text-secondary" style="display:inline-block; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:13px; font-weight:600; color:#475569; text-decoration:underline; margin: 6px 0 0 16px;">Book a 20-min setup call</a>
     </div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:32px 0 24px;"><tr><td class="divider" style="border-top:1px solid #e8ebef; line-height:0; font-size:0;">&nbsp;</td></tr></table>
     <p class="text-secondary" style="margin:0 0 16px 0; padding:0; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:14px; line-height:1.65; color:#475569;">A few things you might not know we do: <strong style="color:#0f172a">free concierge migration</strong> from your old tool, <strong style="color:#0f172a">live chat in-app</strong> (avg. response 2m 18s), and the entire stack scales from solo to multi-location without changing plans.</p>
@@ -116,18 +160,18 @@ export function buildWorkspaceReadyEmail({ name, businessName, loginUrl }) {
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
         <tr>
           <td style="padding:0 0 14px 0;">
-            <a href="https://elvera.co" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:12px; color:#475569; text-decoration:none; font-weight:600;">Elvera</a>
+            <a href="https://elveraone.com" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:12px; color:#475569; text-decoration:none; font-weight:600;">Elvera</a>
             <span class="text-muted" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:12px; color:#94a3b8; padding:0 6px;">·</span>
-            <a href="https://help.elvera.co" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:12px; color:#475569; text-decoration:none;">Help center</a>
+            <a href="https://help.elveraone.com" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:12px; color:#475569; text-decoration:none;">Help center</a>
             <span class="text-muted" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:12px; color:#94a3b8; padding:0 6px;">·</span>
-            <a href="https://elvera.co/legal/privacy" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:12px; color:#475569; text-decoration:none;">Privacy</a>
+            <a href="https://elveraone.com/legal/privacy" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:12px; color:#475569; text-decoration:none;">Privacy</a>
             <span class="text-muted" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:12px; color:#94a3b8; padding:0 6px;">·</span>
-            <a href="https://elvera.co/legal/terms" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:12px; color:#475569; text-decoration:none;">Terms</a>
+            <a href="https://elveraone.com/legal/terms" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:12px; color:#475569; text-decoration:none;">Terms</a>
           </td>
         </tr>
         <tr>
           <td class="footer-text" style="font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:11px; line-height:1.65; color:#94a3b8;">
-            Elvera Money Pty Ltd · Level 4, 50 Holt St, Surry Hills NSW 2010, Australia · ABN 89 654 321 098
+            LDMA GROUP PTY LIMITED trading as ElveraOne | ABN 22 653 714 884
           </td>
         </tr>
 
@@ -156,6 +200,13 @@ export function buildWorkspaceReadyEmail({ name, businessName, loginUrl }) {
     '',
     `Open your workspace: ${loginUrl}`,
     '',
+    'Need a hand? Reply to this email or write to help@elveraone.com.',
+    '',
+    emailFooterText({
+      year,
+      tagline:
+        'Built for Australian small business — eCommerce, invoicing, accounting, banking, CRM & payroll in one.',
+    }),
     'Reply to this email anytime — it goes straight to the team that built Elvera.',
   ].join('\n');
 

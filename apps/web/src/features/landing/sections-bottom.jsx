@@ -363,7 +363,11 @@ export function Security() {
     { name: 'PCI DSS', detail: 'Level 1 service provider', sub: 'For card data' },
     { name: 'ATO compliant', detail: 'STP Phase 2 · GST · BAS', sub: 'Australian small business' },
     { name: 'GDPR', detail: 'Data residency in AU', sub: 'AWS Sydney + Melbourne' },
-    { name: 'AFSL #524891', detail: 'Australian Financial Services', sub: 'ElveraOne Money Pty Ltd' },
+    {
+      name: 'AFSL #524891',
+      detail: 'Australian Financial Services',
+      sub: 'LDMA GROUP PTY LIMITED trading as ElveraOne',
+    },
   ];
   return (
     <section className="relative bg-slate-900 text-white">
@@ -616,7 +620,7 @@ export function Footer() {
           ))}
         </div>
         <div className="pt-8 border-t border-white/[0.06] flex flex-col md:flex-row gap-4 md:items-center justify-between text-[12px] text-slate-500">
-          <p>© 2026 ElveraOne Money Pty Ltd · ABN 89 654 321 098 · AFSL 524891</p>
+          <p>© 2026 LDMA GROUP PTY LIMITED trading as ElveraOne · ABN 22 653 714 884</p>
           <div className="flex flex-wrap gap-5">
             <a href="#" className="hover:text-slate-300">
               Privacy
