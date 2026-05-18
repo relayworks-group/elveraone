@@ -159,9 +159,7 @@ export function CategoryManageModal({ open, onClose, onPickAfterCreate }) {
             <div className="py-10 text-center">
               <I.tag size={22} className="text-slate-300 mx-auto mb-2" />
               <p className="text-sm font-semibold text-slate-900">No categories yet</p>
-              <p className="text-xs text-slate-500 mt-1">
-                Add one above to start grouping your products.
-              </p>
+              <p className="text-xs text-slate-500 mt-1">Add one above to start grouping your products.</p>
             </div>
           ) : (
             <ul className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
@@ -262,13 +260,7 @@ function EditRow({ value, setValue, onSave, onCancel, saving }) {
         }}
         className="flex-1 h-8"
       />
-      <Button
-        type="button"
-        size="sm"
-        variant="primary"
-        onClick={onSave}
-        disabled={saving || !value.trim()}
-      >
+      <Button type="button" size="sm" variant="primary" onClick={onSave} disabled={saving || !value.trim()}>
         {saving ? 'Saving…' : 'Save'}
       </Button>
       <Button type="button" size="sm" variant="ghost" onClick={onCancel} disabled={saving}>

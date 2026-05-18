@@ -58,8 +58,7 @@ export const errorHandler = (err, _req, res, _next) => {
   const statusCode = mapped?.statusCode || err.statusCode || 500;
   const code = mapped?.code || err.code || 'internal_error';
   const baseMessage = mapped?.message || err.message;
-  const message =
-    statusCode === 500 && config.env === 'production' ? 'Internal server error' : baseMessage;
+  const message = statusCode === 500 && config.env === 'production' ? 'Internal server error' : baseMessage;
   const details = mapped?.details || err.details;
 
   if (statusCode >= 500) {
