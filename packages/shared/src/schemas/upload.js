@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const ALLOWED_IMAGE_CONTENT_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB
 
-export const UploadPurposeSchema = z.enum(['avatar', 'workspace_logo']);
+export const UploadPurposeSchema = z.enum(['avatar', 'workspace_logo', 'product_image']);
 
 export const PresignUploadSchema = z.object({
   purpose: UploadPurposeSchema,

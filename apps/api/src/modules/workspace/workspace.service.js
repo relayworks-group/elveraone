@@ -64,7 +64,7 @@ export const workspaceService = {
         businessName: business_name,
         loginUrl,
       });
-      sendEmail({ to: user.email, ...content }).catch(() => {}); // fire and forget
+      sendEmail({ to: user.email, ...content, trackClicks: false }).catch(() => {}); // fire and forget
     }
 
     return workspaceRepository.findById(result.id);
@@ -222,7 +222,8 @@ export const workspaceService = {
       role,
       acceptUrl,
     });
-    await sendEmail({ to: email, ...inviteContent });
+    // The accept URL IS the invite token — never wrap it in a tracking redirector.
+    await sendEmail({ to: email, ...inviteContent, trackClicks: false });
 
     return { id: invite.id, email, role, status: 'pending', expires_at: expiresAt };
   },

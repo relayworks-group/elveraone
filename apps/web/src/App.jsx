@@ -27,6 +27,7 @@ const SettingsPage = lazy(() =>
   import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
 const Landing = lazy(() => import('@/features/landing/Landing').then((m) => ({ default: m.Landing })));
+const Products = lazy(() => import('@/features/products/Products').then((m) => ({ default: m.Products })));
 
 function RouteFallback() {
   return (
@@ -110,7 +111,14 @@ function AppRoutes() {
           />
           <Route path="/expenses" element={<Placeholder title="Expenses" />} />
           <Route path="/inventory" element={<Placeholder title="Inventory" />} />
-          <Route path="/products" element={<Placeholder title="Products" />} />
+          <Route
+            path="/products"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Products />
+              </Suspense>
+            }
+          />
           <Route path="/customers" element={<Placeholder title="Customers" />} />
           <Route path="/campaigns" element={<Placeholder title="Email & SMS" />} />
           <Route path="/storefront" element={<Placeholder title="Storefront" />} />

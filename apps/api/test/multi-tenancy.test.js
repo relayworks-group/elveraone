@@ -131,4 +131,68 @@ describe('Multi-tenancy isolation', () => {
       for (const id of aIds) expect(bIds).not.toContain(id);
     });
   });
+
+  describe('GET /products', () => {
+    test('product listing returns only this workspace’s products', async () => {
+      const alice = await createUser();
+      const bob = await createUser();
+      const wsA = await createWorkspace(alice.agent);
+      const wsB = await createWorkspace(bob.agent);
+
+      await alice.agent
+        .post('/v1/products')
+        .set('X-Workspace-Id', wsA.id)
+        .send({ name: 'Alice Widget', price: 19.99 })
+        .expect(201);
+
+      await bob.agent
+        .post('/v1/products')
+        .set('X-Workspace-Id', wsB.id)
+        .send({ name: 'Bob Gadget', price: 29.99 })
+        .expect(201);
+
+      const aRes = await alice.agent.get('/v1/products').set('X-Workspace-Id', wsA.id).expect(200);
+      const aNames = aRes.body.data.map((p) => p.name);
+      expect(aNames).toContain('Alice Widget');
+      expect(aNames).not.toContain('Bob Gadget');
+    });
+
+    test('a user cannot read a product by id from a workspace they do not belong to', async () => {
+      const alice = await createUser();
+      const bob = await createUser();
+      const wsA = await createWorkspace(alice.agent);
+      await createWorkspace(bob.agent);
+
+      const created = await alice.agent
+        .post('/v1/products')
+        .set('X-Workspace-Id', wsA.id)
+        .send({ name: 'Secret Sauce', price: 9.99 })
+        .expect(201);
+
+      // Bob spoofs Alice's workspace id — authorize middleware should reject.
+      const res = await bob.agent.get(`/v1/products/${created.body.data.id}`).set('X-Workspace-Id', wsA.id);
+
+      expect([403, 404]).toContain(res.status);
+    });
+
+    test('soft-delete: deleted products do not appear in listings', async () => {
+      const alice = await createUser();
+      const wsA = await createWorkspace(alice.agent);
+
+      const created = await alice.agent
+        .post('/v1/products')
+        .set('X-Workspace-Id', wsA.id)
+        .send({ name: 'Goes Away', price: 1.0 })
+        .expect(201);
+
+      await alice.agent
+        .delete(`/v1/products/${created.body.data.id}`)
+        .set('X-Workspace-Id', wsA.id)
+        .expect(200);
+
+      const listed = await alice.agent.get('/v1/products').set('X-Workspace-Id', wsA.id).expect(200);
+      const names = listed.body.data.map((p) => p.name);
+      expect(names).not.toContain('Goes Away');
+    });
+  });
 });

@@ -17,8 +17,18 @@ export {
   UpdateWorkspaceSchema,
 } from './workspace.js';
 export {
+  ProductCreateSchema,
+  ProductUpdateSchema,
+  ProductQuerySchema,
+  VariationCreateSchema,
+  VariationUpdateSchema,
+  VariationTypeSchema,
+} from './product.js';
+export {
   PresignUploadSchema,
   UploadPurposeSchema,
   ALLOWED_IMAGE_CONTENT_TYPES,
   MAX_IMAGE_BYTES,
 } from './upload.js';
+export { InventoryQuerySchema } from './inventory.js';
+export { CategoryCreateSchema, CategoryUpdateSchema, CategoryQuerySchema } from './category.js';

@@ -16,7 +16,14 @@ import { redis } from '../src/lib/redis.js';
  */
 export async function resetDb() {
   // FK-aware truncation order: children first.
-  const tables = ['workspace_invites', 'workspace_members', 'business_settings', 'workspaces', 'users'];
+  const tables = [
+    'products',
+    'workspace_invites',
+    'workspace_members',
+    'business_settings',
+    'workspaces',
+    'users',
+  ];
   for (const t of tables) {
     await sequelize.query(`DELETE FROM ${t}`);
   }
