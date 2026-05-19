@@ -71,11 +71,21 @@ export async function generateJson({ system, user, model = DEFAULT_MODEL, temper
 
   if (!res.ok) {
     const body = await res.text().catch(() => '');
-    logger.error({ status: res.status, body }, 'LLM request failed');
-    // Surface a clean message; never leak the OpenAI error body to the client.
+    logger.error({ status: res.status, model, body }, 'LLM request failed');
+    let openaiMessage = '';
+    try {
+      openaiMessage = JSON.parse(body)?.error?.message || '';
+    } catch {
+      // body wasn't JSON; ignore
+    }
     if (res.status === 401) throw new Error('LLM authentication failed — check LLM_API_KEY');
     if (res.status === 429) throw new Error('LLM rate-limited or quota exceeded');
-    throw new Error(`LLM request failed (${res.status})`);
+    if (res.status === 400 && /invalid model/i.test(openaiMessage)) {
+      throw new Error(
+        `LLM model "${model}" is invalid or not enabled on this OpenAI key/project. Set LLM_MODEL to one the key can access (e.g. gpt-4o-mini).`,
+      );
+    }
+    throw new Error(`LLM request failed (${res.status})${openaiMessage ? `: ${openaiMessage}` : ''}`);
   }
 
   const json = await res.json();
