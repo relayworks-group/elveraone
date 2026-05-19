@@ -6,7 +6,10 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { I } from '@/components/ui/icon';
+import { ConfirmModal } from '../products/ConfirmModal';
+import { DiscountActionsMenu } from './DiscountActionsMenu';
 
 export const DISCOUNT_TYPES = {
   percentage: { label: 'Percentage off', icon: 'tag', fmt: (v) => `${Number(v) || 0}% off` },
@@ -30,9 +33,12 @@ function fmtDate(d) {
   return new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short' }).format(dt);
 }
 
-export function DiscountsList({ discounts, query, onCreate, onOpen }) {
+export function DiscountsList({ discounts, query, onCreate, onOpen, onBulkDelete }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
+  const [selected, setSelected] = useState([]);
+  // null | 'bulk' | discount object — same shape as the products list confirm
+  const [confirmDelete, setConfirmDelete] = useState(null);
 
   const decorated = useMemo(() => discounts.map((d) => ({ ...d, _status: statusOf(d) })), [discounts]);
 
@@ -51,6 +57,20 @@ export function DiscountsList({ discounts, query, onCreate, onOpen }) {
     return c;
   }, [decorated]);
 
+  const isBulk = confirmDelete === 'bulk';
+  const singleTarget = confirmDelete && confirmDelete !== 'bulk' ? confirmDelete : null;
+
+  const handleConfirmDelete = async () => {
+    if (isBulk) {
+      setConfirmDelete(null);
+      await onBulkDelete?.(selected);
+      setSelected([]);
+    } else if (singleTarget) {
+      setConfirmDelete(null);
+      await onBulkDelete?.([singleTarget.id]);
+    }
+  };
+
   return (
     <PageShell
       title="Discounts"
@@ -67,6 +87,16 @@ export function DiscountsList({ discounts, query, onCreate, onOpen }) {
       }
     >
       <DiscountStats discounts={decorated} loading={query.isLoading} />
+
+      {selected.length > 0 && (
+        <BulkBar
+          selected={selected}
+          discounts={decorated}
+          onClear={() => setSelected([])}
+          onDelete={() => setConfirmDelete('bulk')}
+        />
+      )}
+
       <DiscountFilters
         search={search}
         setSearch={setSearch}
@@ -114,7 +144,13 @@ export function DiscountsList({ discounts, query, onCreate, onOpen }) {
           )}
         </Card>
       ) : (
-        <DiscountsTable rows={filtered} onOpen={onOpen} />
+        <DiscountsTable
+          rows={filtered}
+          selected={selected}
+          setSelected={setSelected}
+          onOpen={onOpen}
+          onRowDelete={(d) => setConfirmDelete(d)}
+        />
       )}
 
       {query.hasNextPage && (
@@ -129,7 +165,69 @@ export function DiscountsList({ discounts, query, onCreate, onOpen }) {
           </Button>
         </div>
       )}
+
+      <ConfirmModal
+        open={confirmDelete !== null}
+        onClose={() => setConfirmDelete(null)}
+        onConfirm={handleConfirmDelete}
+        title={
+          isBulk
+            ? `Delete ${selected.length} discount${selected.length === 1 ? '' : 's'}?`
+            : `Delete "${singleTarget?.code || 'this discount'}"?`
+        }
+        description="This cannot be undone. Existing redemptions keep their data, but the code can no longer be used."
+        confirmLabel="Delete"
+        tone="red"
+      />
     </PageShell>
+  );
+}
+
+// ── BulkBar ─────────────────────────────────────────────────────────────
+function BulkBar({ selected, discounts, onClear, onDelete }) {
+  const selectedRows = discounts.filter((d) => selected.includes(d.id));
+  const totalUsed = selectedRows.reduce((s, d) => s + (Number(d.times_used) || 0), 0);
+
+  return (
+    <Card className="p-0 overflow-hidden border-slate-300">
+      <div className="flex items-center gap-2 px-3 py-2.5 bg-slate-50/60 border-b border-slate-200 flex-wrap">
+        <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md bg-slate-900 text-white text-xs font-semibold">
+          <I.check size={11} /> {selected.length} selected
+        </span>
+        <button
+          type="button"
+          onClick={onClear}
+          className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-900 h-7 px-2 rounded-md hover:bg-slate-100"
+          title="Clear selection"
+        >
+          <I.x size={11} /> Clear
+        </button>
+        <span className="w-px h-5 bg-slate-200 mx-1" />
+        <BulkAction icon={I.trash} label="Delete" danger onClick={onDelete} />
+        <div className="flex-1" />
+        <span className="text-[11px] text-slate-500 hidden md:inline">
+          Total redemptions:{' '}
+          <span className="font-mono font-semibold text-slate-900 tabular-nums">
+            {totalUsed.toLocaleString()}
+          </span>
+        </span>
+      </div>
+    </Card>
+  );
+}
+
+function BulkAction({ icon: Ic, label, danger, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-medium transition-colors',
+        danger ? 'text-red-700 hover:bg-red-50' : 'text-slate-700 hover:bg-slate-100',
+      )}
+    >
+      <Ic size={11} /> {label}
+    </button>
   );
 }
 
@@ -245,13 +343,24 @@ function DiscountFilters({ search, setSearch, status, setStatus, counts }) {
 }
 
 // ── Table ───────────────────────────────────────────────────────────────
-function DiscountsTable({ rows, onOpen }) {
+function DiscountsTable({ rows, selected = [], setSelected, onOpen, onRowDelete }) {
+  const toggleAll = () => {
+    if (selected.length === rows.length) setSelected([]);
+    else setSelected(rows.map((d) => d.id));
+  };
+  const toggle = (id) =>
+    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const allChecked = rows.length > 0 && selected.length === rows.length;
+
   return (
     <Card className="overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50/60 border-b border-slate-200">
             <tr className="text-left">
+              <th className="w-10 px-4 py-2.5">
+                <Checkbox checked={allChecked} onCheckedChange={toggleAll} />
+              </th>
               <th className="px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                 Code
               </th>
@@ -282,12 +391,19 @@ function DiscountsTable({ rows, onOpen }) {
               const usagePct = usageLimit ? Math.min(100, Math.round((used / usageLimit) * 100)) : null;
               const starts = fmtDate(d.start_date);
               const expires = fmtDate(d.expiry_date);
+              const isSel = selected.includes(d.id);
               return (
                 <tr
                   key={d.id}
                   onClick={() => onOpen(d)}
-                  className="cursor-pointer hover:bg-slate-50/60 transition-colors"
+                  className={cn(
+                    'cursor-pointer transition-colors',
+                    isSel ? 'bg-blue-50/40 hover:bg-blue-50/60' : 'hover:bg-slate-50/60',
+                  )}
                 >
+                  <td className="px-4 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
+                    <Checkbox checked={isSel} onCheckedChange={() => toggle(d.id)} />
+                  </td>
                   <td className="px-4 py-3 align-middle">
                     <div className="min-w-0">
                       <span className="font-mono text-sm font-bold text-slate-900 tracking-wide bg-slate-100 px-2 py-0.5 rounded">
@@ -336,18 +452,8 @@ function DiscountsTable({ rows, onOpen }) {
                       <span className={cn('w-1.5 h-1.5 rounded-full', s.dot)} /> {s.label}
                     </Badge>
                   </td>
-                  <td className="px-3 py-3 align-middle">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpen(d);
-                      }}
-                      aria-label="Edit"
-                      className="w-7 h-7 rounded-md hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center"
-                    >
-                      <I.moreHor size={14} />
-                    </button>
+                  <td className="px-3 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
+                    <DiscountActionsMenu onEdit={() => onOpen(d)} onDelete={() => onRowDelete?.(d)} />
                   </td>
                 </tr>
               );

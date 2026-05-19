@@ -54,6 +54,18 @@ export function Discounts() {
     }
   };
 
+  // Small N — sequential is fine until we ship a dedicated bulk endpoint.
+  const handleBulkDelete = async (ids) => {
+    try {
+      for (const id of ids) {
+        await deleteDiscount.mutateAsync(id);
+      }
+      toast.success(`${ids.length} discount${ids.length === 1 ? '' : 's'} deleted`);
+    } catch (err) {
+      toast.error(err.message || 'Bulk delete failed');
+    }
+  };
+
   if (route !== null) {
     return (
       <DiscountEditorPage
@@ -73,6 +85,7 @@ export function Discounts() {
       query={discountsQ}
       onCreate={() => setRoute('new')}
       onOpen={(d) => setRoute(d)}
+      onBulkDelete={handleBulkDelete}
     />
   );
 }
