@@ -12,6 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { NativeSelect } from '@/components/ui/native-select';
 import { I } from '@/components/ui/icon';
 import { ProductSwatch } from './ProductSwatch';
+import { ProductImageCarousel } from './ProductImageCarousel';
 import { ConfirmModal } from './ConfirmModal';
 import { RowActionsMenu } from './RowActionsMenu';
 
@@ -693,7 +694,7 @@ function ProductsGrid({ products, selected, setSelected, onEdit, onRowDelete }) 
             )}
           >
             <div className="relative">
-              <ProductSwatch product={p} size="lg" className="rounded-none rounded-t-xl" />
+              <ProductImageCarousel product={p} rounded="rounded-none rounded-t-xl" />
               <button
                 type="button"
                 onClick={(e) => toggle(p.id, e)}
