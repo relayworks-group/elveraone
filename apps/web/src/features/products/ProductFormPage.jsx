@@ -747,9 +747,7 @@ function AiCopyModal({ open, loading, options, productName, onClose, onPick }) {
                 <Badge tone={toneTone[opt.tone] || 'slate'} size="sm">
                   {opt.tone}
                 </Badge>
-                <span className="text-[10px] text-slate-400 font-mono">
-                  {opt.text.length} chars
-                </span>
+                <span className="text-[10px] text-slate-400 font-mono">{opt.text.length} chars</span>
               </div>
               <p className="text-sm text-slate-700 leading-relaxed">{opt.text}</p>
             </button>
