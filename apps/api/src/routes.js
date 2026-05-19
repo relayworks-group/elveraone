@@ -3,6 +3,7 @@ import { authRoutes } from './modules/auth/auth.routes.js';
 import { workspaceRoutes } from './modules/workspace/workspace.routes.js';
 import { productRoutes } from './modules/product/product.routes.js';
 import { categoryRoutes } from './modules/category/category.routes.js';
+import { discountCodeRoutes } from './modules/discount-code/discount-code.routes.js';
 import { inventoryRoutes } from './modules/inventory/inventory.routes.js';
 import { uploadRoutes } from './modules/upload/upload.routes.js';
 import { aiRoutes } from './modules/ai/ai.routes.js';
@@ -17,6 +18,7 @@ router.use('/auth', authRoutes);
 router.use('/workspaces', workspaceRoutes);
 router.use('/products', productRoutes);
 router.use('/categories', categoryRoutes);
+router.use('/discount-codes', discountCodeRoutes);
 router.use('/inventory', inventoryRoutes);
 router.use('/uploads', uploadRoutes);
 // Ticket-spec path alias: same router, same controller, same RBAC table entry.
