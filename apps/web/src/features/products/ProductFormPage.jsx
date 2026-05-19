@@ -19,7 +19,7 @@ import { Switch } from '@/components/ui/switch';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Modal } from '@/components/ui/modal';
 import { I } from '@/components/ui/icon';
-import { ProductSwatch } from './ProductSwatch';
+import { ProductImageCarousel } from './ProductImageCarousel';
 import { ConfirmModal } from './ConfirmModal';
 import { ProductImageGallery } from './ProductImageGallery';
 
@@ -484,9 +484,7 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
               </div>
               {values.name ? (
                 <div className="p-3">
-                  <div className="rounded-lg overflow-hidden">
-                    <ProductSwatch product={values} size="lg" />
-                  </div>
+                  <ProductImageCarousel product={values} rounded="rounded-lg" />
                   <p className="text-sm font-semibold text-slate-900 mt-2.5 truncate">{values.name}</p>
                   <p className="text-xs text-slate-500 line-clamp-2 mt-0.5 min-h-[28px]">
                     {values.description || 'Add a description…'}
