@@ -33,3 +33,9 @@ export {
 export { InventoryQuerySchema } from './inventory.js';
 export { CategoryCreateSchema, CategoryUpdateSchema, CategoryQuerySchema } from './category.js';
 export { ProductCopySchema } from './ai.js';
+export {
+  DiscountCodeCreateSchema,
+  DiscountCodeUpdateSchema,
+  DiscountCodeQuerySchema,
+  DiscountTypeEnum,
+} from './discount-code.js';
