@@ -242,6 +242,9 @@ export const I = {
   terminal: TerminalIcon,
   pkg: BoxIcon,
   boxes: BoxesIcon,
+  // `dollar` alias for sign-of-money contexts. Uses the existing wallet/banknote
+  // glyph — we don't ship a literal "$" icon and the wallet reads as currency.
+  dollar: WalletIcon,
   wallet: WalletIcon,
   layers: LayersIcon,
   loader: LoaderCircleIcon,

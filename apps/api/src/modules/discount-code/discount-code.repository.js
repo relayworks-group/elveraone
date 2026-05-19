@@ -12,10 +12,7 @@ export const discountCodeRepository = {
 
     if (q) {
       const upper = q.toUpperCase();
-      where[Op.or] = [
-        { code: { [Op.like]: `%${upper}%` } },
-        { description: { [Op.like]: `%${q}%` } },
-      ];
+      where[Op.or] = [{ code: { [Op.like]: `%${upper}%` } }, { description: { [Op.like]: `%${q}%` } }];
     }
 
     if (cursor) {
