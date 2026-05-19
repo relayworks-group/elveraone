@@ -23,7 +23,7 @@ const SIZES = {
   xs: 'w-8 h-8 text-[8px]',
   sm: 'w-10 h-10 text-[9px]',
   md: 'w-14 h-14 text-[10px]',
-  lg: 'w-full aspect-square text-[12px]',
+  lg: 'w-full aspect-square text-3xl',
 };
 
 function hashKey(key = '') {

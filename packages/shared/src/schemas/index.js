@@ -32,3 +32,4 @@ export {
 } from './upload.js';
 export { InventoryQuerySchema } from './inventory.js';
 export { CategoryCreateSchema, CategoryUpdateSchema, CategoryQuerySchema } from './category.js';
+export { ProductCopySchema } from './ai.js';
