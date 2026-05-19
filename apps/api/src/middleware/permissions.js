@@ -74,6 +74,10 @@ export const PERMISSIONS = {
   'PATCH /discount-codes/:id': { workspace_role: 'member' },
   'DELETE /discount-codes/:id': { workspace_role: 'admin' },
 
+  // ─── Storefront settings (singleton per workspace) ───
+  'GET /storefront/settings': { workspace_role: 'viewer' },
+  'PATCH /storefront/settings': { workspace_role: 'admin' },
+
   // ─── Inventory ───
   'GET /inventory': { workspace_role: 'viewer' },
 

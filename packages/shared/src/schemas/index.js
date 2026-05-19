@@ -39,3 +39,4 @@ export {
   DiscountCodeQuerySchema,
   DiscountTypeEnum,
 } from './discount-code.js';
+export { UpdateStoreSettingsSchema } from './store-settings.js';

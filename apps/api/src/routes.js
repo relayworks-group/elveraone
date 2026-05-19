@@ -7,6 +7,7 @@ import { discountCodeRoutes } from './modules/discount-code/discount-code.routes
 import { inventoryRoutes } from './modules/inventory/inventory.routes.js';
 import { uploadRoutes } from './modules/upload/upload.routes.js';
 import { aiRoutes } from './modules/ai/ai.routes.js';
+import { storefrontRoutes } from './modules/storefront/storefront.routes.js';
 
 const router = Router();
 
@@ -25,8 +26,8 @@ router.use('/uploads', uploadRoutes);
 // Both `/v1/uploads/presign` and `/v1/files/presign` reach the same handler.
 router.use('/files', uploadRoutes);
 router.use('/ai', aiRoutes);
+router.use('/storefront', storefrontRoutes);
 // router.use('/products', productRoutes);
-// router.use('/storefront', storefrontRoutes);
 // router.use('/orders', orderRoutes);
 // router.use('/invoices', invoiceRoutes);
 // router.use('/accounts', accountRoutes);
