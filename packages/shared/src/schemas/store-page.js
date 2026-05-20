@@ -1,0 +1,264 @@
+import { z } from 'zod';
+
+// Block schemas — single source of truth, used by:
+//   - the API to validate persisted page content
+//   - the storefront editor on the web to validate user input
+//   - the AI assistant to validate generated layouts before persisting
+//
+// The block list itself is a `z.array(BlockSchema)`. Each block has a stable
+// `id` (server-issued ULID) and a discriminator `type` that selects the
+// `data` shape. New block types are added by appending to the union below.
+
+const ShortText = z.string().trim().max(255);
+const LongText = z.string().trim().max(10000);
+const Alignment = z.enum(['left', 'center', 'right']).default('left');
+const Columns = z.number().int().min(1).max(6).default(3);
+const ImagePosition = z.enum(['left', 'right']).default('left');
+
+// Slug-safe URLs or relative paths. Allows `/products`, `/category/shoes`,
+// `https://...`, and `#anchor`. We deliberately don't try to fully validate
+// arbitrary URLs — that's the user's responsibility on a marketing surface.
+const HrefSchema = z.string().trim().min(1).max(1024);
+const ImageUrlSchema = z.string().trim().max(1024).url().or(z.literal(''));
+
+const HeroBlockData = z
+  .object({
+    heading: ShortText.optional().default(''),
+    subheading: ShortText.optional().default(''),
+    image: ImageUrlSchema.optional().default(''),
+    cta_label: ShortText.optional().default(''),
+    cta_url: HrefSchema.optional().default(''),
+    alignment: Alignment.optional(),
+  })
+  .strict();
+
+const ProductsBlockData = z
+  .object({
+    heading: ShortText.optional().default(''),
+    // Empty array → show curated / latest defaults. The storefront renderer
+    // applies the fallback; the editor just persists what the user picked.
+    product_ids: z.array(z.string().trim().min(1).max(26)).max(60).optional().default([]),
+    columns: Columns.optional(),
+    limit: z.number().int().min(1).max(60).optional().default(8),
+    sort_by: z.enum(['newest', 'price_asc', 'price_desc', 'manual']).optional().default('newest'),
+  })
+  .strict();
+
+const CategoriesBlockData = z
+  .object({
+    heading: ShortText.optional().default(''),
+    category_ids: z.array(z.string().trim().min(1).max(26)).max(30).optional().default([]),
+    columns: Columns.optional(),
+  })
+  .strict();
+
+const TextBlockData = z
+  .object({
+    heading: ShortText.optional().default(''),
+    body: LongText.optional().default(''),
+    alignment: Alignment.optional(),
+  })
+  .strict();
+
+const ImageTextBlockData = z
+  .object({
+    heading: ShortText.optional().default(''),
+    body: LongText.optional().default(''),
+    image: ImageUrlSchema.optional().default(''),
+    image_position: ImagePosition.optional(),
+  })
+  .strict();
+
+const FeaturesBlockData = z
+  .object({
+    heading: ShortText.optional().default(''),
+    items: z
+      .array(
+        z
+          .object({
+            icon: ShortText.optional().default(''),
+            title: ShortText.optional().default(''),
+            body: LongText.optional().default(''),
+          })
+          .strict(),
+      )
+      .max(24)
+      .optional()
+      .default([]),
+  })
+  .strict();
+
+const FeaturedProductBlockData = z
+  .object({
+    product_id: z.string().trim().min(1).max(26),
+    layout: z.enum(['split', 'stacked']).optional().default('split'),
+  })
+  .strict();
+
+const FaqBlockData = z
+  .object({
+    heading: ShortText.optional().default(''),
+    items: z
+      .array(
+        z
+          .object({
+            question: ShortText,
+            answer: LongText.optional().default(''),
+          })
+          .strict(),
+      )
+      .max(50)
+      .optional()
+      .default([]),
+  })
+  .strict();
+
+const HotspotImageBlockData = z
+  .object({
+    image: ImageUrlSchema,
+    hotspots: z
+      .array(
+        z
+          .object({
+            // Percentages of the image dimensions (0-100). Renderer maps to
+            // absolute pixels on the client.
+            x: z.number().min(0).max(100),
+            y: z.number().min(0).max(100),
+            product_id: z.string().trim().min(1).max(26),
+          })
+          .strict(),
+      )
+      .max(40)
+      .optional()
+      .default([]),
+  })
+  .strict();
+
+export const BLOCK_TYPES = [
+  'hero',
+  'products',
+  'categories',
+  'text',
+  'image_text',
+  'features',
+  'featured_product',
+  'faq',
+  'hotspot_image',
+];
+
+export const BlockTypeEnum = z.enum(BLOCK_TYPES);
+
+// Discriminated union by `type` — zod uses the discriminator to route
+// validation to the correct `data` shape, giving a clean error path.
+export const BlockSchema = z.discriminatedUnion('type', [
+  z.object({ id: z.string().trim().min(1).max(26), type: z.literal('hero'), data: HeroBlockData }),
+  z.object({ id: z.string().trim().min(1).max(26), type: z.literal('products'), data: ProductsBlockData }),
+  z.object({
+    id: z.string().trim().min(1).max(26),
+    type: z.literal('categories'),
+    data: CategoriesBlockData,
+  }),
+  z.object({ id: z.string().trim().min(1).max(26), type: z.literal('text'), data: TextBlockData }),
+  z.object({ id: z.string().trim().min(1).max(26), type: z.literal('image_text'), data: ImageTextBlockData }),
+  z.object({ id: z.string().trim().min(1).max(26), type: z.literal('features'), data: FeaturesBlockData }),
+  z.object({
+    id: z.string().trim().min(1).max(26),
+    type: z.literal('featured_product'),
+    data: FeaturedProductBlockData,
+  }),
+  z.object({ id: z.string().trim().min(1).max(26), type: z.literal('faq'), data: FaqBlockData }),
+  z.object({
+    id: z.string().trim().min(1).max(26),
+    type: z.literal('hotspot_image'),
+    data: HotspotImageBlockData,
+  }),
+]);
+
+// New / incoming blocks (POST): no id yet, the server issues one.
+export const BlockInputSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('hero'), data: HeroBlockData }),
+  z.object({ type: z.literal('products'), data: ProductsBlockData }),
+  z.object({ type: z.literal('categories'), data: CategoriesBlockData }),
+  z.object({ type: z.literal('text'), data: TextBlockData }),
+  z.object({ type: z.literal('image_text'), data: ImageTextBlockData }),
+  z.object({ type: z.literal('features'), data: FeaturesBlockData }),
+  z.object({ type: z.literal('featured_product'), data: FeaturedProductBlockData }),
+  z.object({ type: z.literal('faq'), data: FaqBlockData }),
+  z.object({ type: z.literal('hotspot_image'), data: HotspotImageBlockData }),
+]);
+
+// PATCH on a block sends just the new `data` payload; we look up the
+// existing block's type and validate against the matching data schema.
+export const BLOCK_DATA_SCHEMAS = {
+  hero: HeroBlockData,
+  products: ProductsBlockData,
+  categories: CategoriesBlockData,
+  text: TextBlockData,
+  image_text: ImageTextBlockData,
+  features: FeaturesBlockData,
+  featured_product: FeaturedProductBlockData,
+  faq: FaqBlockData,
+  hotspot_image: HotspotImageBlockData,
+};
+
+// ─── Page schemas ───
+export const PageTypeEnum = z.enum(['home', 'category', 'product', 'cart', 'checkout', 'custom']);
+
+const SlugSchema = z
+  .string()
+  .trim()
+  .max(160)
+  .regex(/^[a-z0-9-]*$/, 'Use lowercase letters, digits or dashes only')
+  .default('');
+
+export const CreateStorePageSchema = z
+  .object({
+    page_type: PageTypeEnum,
+    slug: SlugSchema.optional(),
+    title: z.string().trim().max(255).optional().default(''),
+    blocks: z.array(BlockInputSchema).max(200).optional().default([]),
+    is_published: z.boolean().optional().default(true),
+  })
+  .strict()
+  .superRefine((val, ctx) => {
+    if (val.page_type === 'custom' && (!val.slug || val.slug.length < 1)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Custom pages require a slug',
+        path: ['slug'],
+      });
+    }
+  });
+
+// PATCH: any subset; `blocks` (when provided) is the full replacement array.
+// Individual-block routes are the granular path; PATCHing `blocks` replaces
+// the whole array atomically.
+export const UpdateStorePageSchema = z
+  .object({
+    slug: SlugSchema.optional(),
+    title: z.string().trim().max(255).optional(),
+    blocks: z.array(BlockInputSchema).max(200).optional(),
+    is_published: z.boolean().optional(),
+  })
+  .strict();
+
+export const StorePageQuerySchema = z
+  .object({
+    page_type: PageTypeEnum.optional(),
+  })
+  .strict();
+
+// Single-block CRUD payloads.
+export const AppendBlockSchema = BlockInputSchema;
+export const UpdateBlockSchema = z
+  .object({
+    // Required so we can look up the schema to validate `data` against.
+    data: z.record(z.unknown()),
+  })
+  .strict();
+
+export const ReorderBlocksSchema = z
+  .object({
+    block_ids: z.array(z.string().trim().min(1).max(26)).min(1).max(200),
+  })
+  .strict();
