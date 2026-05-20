@@ -78,6 +78,15 @@ export const PERMISSIONS = {
   'GET /storefront/settings': { workspace_role: 'viewer' },
   'PATCH /storefront/settings': { workspace_role: 'admin' },
 
+  // ─── Public storefront reads (unauthenticated, briefly cached) ───
+  // Tenant resolved server-side from the URL slug, Host header
+  // (custom_domain), or X-Storefront-Slug header. Never from the body.
+  'GET /public/stores/:slug': { workspace_role: null, platform_role: null, public: true },
+  'GET /public/pages/:type': { workspace_role: null, platform_role: null, public: true },
+  'GET /public/products': { workspace_role: null, platform_role: null, public: true },
+  'GET /public/products/:slug': { workspace_role: null, platform_role: null, public: true },
+  'GET /public/categories': { workspace_role: null, platform_role: null, public: true },
+
   // ─── Storefront pages (CRUD on pages + on individual blocks) ───
   'GET /storefront/pages': { workspace_role: 'viewer' },
   'POST /storefront/pages': { workspace_role: 'member' },

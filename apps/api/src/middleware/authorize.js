@@ -16,6 +16,19 @@ const WORKSPACE_ROLE_HIERARCHY = { viewer: 0, member: 1, admin: 2, owner: 3 };
  */
 const ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/i;
 
+// Pre-compile permission keys that contain `:`-style placeholders into
+// regexes once at module load. The matcher walks them only when exact and
+// ULID-normalised lookups fail — i.e. for routes parameterised by a
+// non-ULID slug like `/public/stores/:slug`. Compiled patterns cost ~zero
+// per request and the table is small (~70 entries).
+const PARAM_PATTERNS = Object.entries(PERMISSIONS)
+  .filter(([key]) => key.includes(':'))
+  .map(([key, value]) => {
+    const [method, pattern] = key.split(' ');
+    const regex = new RegExp(`^${pattern.replace(/:[a-zA-Z_]+/g, '[^/]+')}$`);
+    return { method, regex, value };
+  });
+
 function matchRoute(method, path) {
   // Strip /v1 prefix
   const clean = path.replace(/^\/v1/, '');
@@ -24,11 +37,17 @@ function matchRoute(method, path) {
   const exact = `${method} ${clean}`;
   if (PERMISSIONS[exact]) return PERMISSIONS[exact];
 
-  // Replace every ULID-shape segment with :id, then look up
+  // Replace every ULID-shape segment with :id, then look up. Cheap and
+  // matches the bulk of admin routes (`/products/:id`, etc.).
   const segments = clean.split('/').filter(Boolean);
   const normalised = segments.map((seg) => (ULID_RE.test(seg) ? ':id' : seg));
   const normalisedKey = `${method} /${normalised.join('/')}`;
   if (PERMISSIONS[normalisedKey]) return PERMISSIONS[normalisedKey];
+
+  // Fall back to pattern matching for non-ULID params (e.g. `:slug`).
+  for (const { method: m, regex, value } of PARAM_PATTERNS) {
+    if (m === method && regex.test(clean)) return value;
+  }
 
   return null;
 }

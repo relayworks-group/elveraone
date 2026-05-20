@@ -8,12 +8,13 @@ import { inventoryRoutes } from './modules/inventory/inventory.routes.js';
 import { uploadRoutes } from './modules/upload/upload.routes.js';
 import { aiRoutes } from './modules/ai/ai.routes.js';
 import { storefrontRoutes } from './modules/storefront/storefront.routes.js';
+import { publicRoutes } from './modules/public/public.routes.js';
 
 const router = Router();
 
 // Public routes (no auth)
 router.use('/auth', authRoutes);
-// router.use('/public', publicRoutes);
+router.use('/public', publicRoutes);
 
 // Protected routes (auth + workspace middleware applied per-module)
 router.use('/workspaces', workspaceRoutes);
