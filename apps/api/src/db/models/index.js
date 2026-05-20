@@ -9,6 +9,7 @@ import { ProductVariation } from './ProductVariation.js';
 import { Category } from './Category.js';
 import { DiscountCode } from './DiscountCode.js';
 import { StoreSettings } from './StoreSettings.js';
+import { StorePage } from './StorePage.js';
 
 // User <-> Workspace (through WorkspaceMember)
 User.belongsToMany(Workspace, {
@@ -66,6 +67,10 @@ DiscountCode.belongsTo(Workspace, { foreignKey: 'workspace_id' });
 Workspace.hasOne(StoreSettings, { foreignKey: 'workspace_id', as: 'storeSettings' });
 StoreSettings.belongsTo(Workspace, { foreignKey: 'workspace_id' });
 
+// Workspace <-> StorePage (1:N — singletons + per-category overrides + custom)
+Workspace.hasMany(StorePage, { foreignKey: 'workspace_id', as: 'storePages' });
+StorePage.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+
 const db = {
   sequelize,
   User,
@@ -78,6 +83,7 @@ const db = {
   Category,
   DiscountCode,
   StoreSettings,
+  StorePage,
 };
 
 export { db };
