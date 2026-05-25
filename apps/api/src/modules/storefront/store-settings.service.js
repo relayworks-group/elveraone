@@ -29,9 +29,20 @@ function defaultsForWorkspace(workspace) {
       paypal_enabled: false,
       paypal_email: null,
       afterpay_enabled: false,
+      apple_pay_enabled: false,
+      google_pay_enabled: false,
+      zip_enabled: false,
     },
     navigation_links: [],
     footer_text: null,
+    seo_title: null,
+    seo_description: null,
+    og_image_url: null,
+    integrations: null,
+    alias_domains: [],
+    shipping_zones: [],
+    free_shipping_threshold: null,
+    guest_checkout_enabled: true,
   };
 }
 
@@ -47,6 +58,9 @@ const NULLABLE_TEXT_FIELDS = new Set([
   'store_email',
   'abn_acn',
   'footer_text',
+  'seo_title',
+  'seo_description',
+  'og_image_url',
 ]);
 
 function normalisePatch(data) {

@@ -36,6 +36,13 @@ function publicSettings(settings) {
     payment_methods: payment,
     navigation_links: s.navigation_links,
     footer_text: s.footer_text,
+    seo_title: s.seo_title,
+    seo_description: s.seo_description,
+    og_image_url: s.og_image_url,
+    // Public side intentionally omits `integrations` (server-side analytics
+    // are injected by the storefront server, not exposed via this API),
+    // `alias_domains` (admin-only), and shipping settings (used at checkout
+    // time, not on the public page).
   };
 }
 

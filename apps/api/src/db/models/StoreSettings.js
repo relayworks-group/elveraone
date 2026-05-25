@@ -26,6 +26,15 @@ const StoreSettings = sequelize.define(
     payment_methods: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
     navigation_links: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
     footer_text: { type: DataTypes.STRING(512), allowNull: true, defaultValue: null },
+
+    seo_title: { type: DataTypes.STRING(160), allowNull: true, defaultValue: null },
+    seo_description: { type: DataTypes.STRING(320), allowNull: true, defaultValue: null },
+    og_image_url: { type: DataTypes.STRING(1024), allowNull: true, defaultValue: null },
+    integrations: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
+    alias_domains: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
+    shipping_zones: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
+    free_shipping_threshold: { type: DataTypes.DECIMAL(12, 2), allowNull: true, defaultValue: null },
+    guest_checkout_enabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
   },
   {
     tableName: 'store_settings',

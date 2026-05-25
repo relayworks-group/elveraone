@@ -14,10 +14,17 @@ function rethrowSlugConflict(err, { page_type, slug }) {
   throw err;
 }
 
-// Server-issues a fresh ULID for every new block. Editors send `{ type, data }`
-// only; the id is opaque on the client and used for per-block PATCH/DELETE.
+// Server-issues a fresh ULID for every new block. Editors send `{ type, data,
+// style? }` only; the id is opaque on the client and used for per-block
+// PATCH/DELETE. `style` is an editor-driven sibling object for per-block
+// visual overrides.
 function withBlockIds(blocks) {
-  return (blocks || []).map((b) => ({ id: generateId(), type: b.type, data: b.data }));
+  return (blocks || []).map((b) => ({
+    id: generateId(),
+    type: b.type,
+    data: b.data,
+    ...(b.style ? { style: b.style } : {}),
+  }));
 }
 
 function findBlockIndex(blocks, blockId) {
@@ -80,6 +87,7 @@ export const storePageService = {
         id: b.id && typeof b.id === 'string' ? b.id : generateId(),
         type: b.type,
         data: b.data,
+        ...(b.style ? { style: b.style } : {}),
       }));
     }
 

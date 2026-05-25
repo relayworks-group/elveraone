@@ -31,6 +31,9 @@ const Products = lazy(() => import('@/features/products/Products').then((m) => (
 const Discounts = lazy(() =>
   import('@/features/discounts/Discounts').then((m) => ({ default: m.Discounts })),
 );
+const Storefront = lazy(() =>
+  import('@/features/storefront/Storefront').then((m) => ({ default: m.Storefront })),
+);
 
 function RouteFallback() {
   return (
@@ -124,7 +127,14 @@ function AppRoutes() {
           />
           <Route path="/customers" element={<Placeholder title="Customers" />} />
           <Route path="/campaigns" element={<Placeholder title="Email & SMS" />} />
-          <Route path="/storefront" element={<Placeholder title="Storefront" />} />
+          <Route
+            path="/storefront"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Storefront />
+              </Suspense>
+            }
+          />
           <Route
             path="/discount-codes"
             element={
