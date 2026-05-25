@@ -27,7 +27,6 @@ const WorkspaceMember = sequelize.define(
     tableName: 'workspace_members',
     underscored: true,
     timestamps: true,
-    paranoid: true, // soft delete via deleted_at
     hooks: {
       beforeCreate(member) {
         if (!member.id) member.id = generateId();

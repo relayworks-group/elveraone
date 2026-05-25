@@ -15,16 +15,9 @@ import { ProductSwatch } from './ProductSwatch';
 import { ProductImageCarousel } from './ProductImageCarousel';
 import { ConfirmModal } from './ConfirmModal';
 import { RowActionsMenu } from './RowActionsMenu';
-
-function stockStatus(p) {
-  const tracks = !!p.track_inventory;
-  const qty = p.stock_quantity;
-  const reorder = p.low_stock_threshold;
-  if (!tracks || qty == null) return 'untracked';
-  if (qty === 0) return 'out';
-  if (reorder != null && qty <= reorder) return 'low';
-  return 'in';
-}
+import { TagBadgeList } from './TagInput';
+import { ChannelChips } from './Channels';
+import { SUGGESTED_TAGS, channelCount, isLive, stockStatus } from './constants';
 
 export function ProductsList({ products, query, onCreate, onEdit, onBulkDelete, onBulkUpdate }) {
   const { currentWorkspace } = useAuth();
@@ -35,6 +28,7 @@ export function ProductsList({ products, query, onCreate, onEdit, onBulkDelete, 
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [category, setCategory] = useState('all');
+  const [tag, setTag] = useState('all');
   const [view, setView] = useState('table');
   const [selected, setSelected] = useState([]);
   const [confirmDelete, setConfirmDelete] = useState(null); // null | 'bulk'
@@ -42,16 +36,26 @@ export function ProductsList({ products, query, onCreate, onEdit, onBulkDelete, 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
-      if (q && !`${p.name || ''} ${p.sku || ''}`.toLowerCase().includes(q)) return false;
+      if (q) {
+        const tagBlob = Array.isArray(p.tags) ? p.tags.join(' ') : '';
+        const hay = `${p.name || ''} ${p.sku || ''} ${tagBlob}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       if (category !== 'all' && p.category_id !== category) return false;
+      if (tag !== 'all') {
+        const tags = Array.isArray(p.tags) ? p.tags : [];
+        if (!tags.some((t) => t.toLowerCase() === tag.toLowerCase())) return false;
+      }
       const s = stockStatus(p);
-      if (status === 'published' && !p.is_active) return false;
-      if (status === 'draft' && p.is_active) return false;
+      // Status uses channel-based liveness now. Untracked is a distinct state.
+      if (status === 'live' && !isLive(p)) return false;
+      if (status === 'draft' && isLive(p)) return false;
       if (status === 'low' && s !== 'low') return false;
       if (status === 'out' && s !== 'out') return false;
+      if (status === 'untracked' && s !== 'untracked') return false;
       return true;
     });
-  }, [products, search, status, category]);
+  }, [products, search, status, category, tag]);
 
   const isBulk = confirmDelete === 'bulk';
   const singleTarget = confirmDelete && confirmDelete !== 'bulk' ? confirmDelete : null;
@@ -81,7 +85,7 @@ export function ProductsList({ products, query, onCreate, onEdit, onBulkDelete, 
               <I.upload size={14} /> Import CSV
             </Button>
             <Button size="md" variant="primary" onClick={onCreate}>
-              <I.plus size={14} /> Add product
+              <I.plus size={14} /> Manually add product
             </Button>
           </>
         }
@@ -109,6 +113,8 @@ export function ProductsList({ products, query, onCreate, onEdit, onBulkDelete, 
           category={category}
           setCategory={setCategory}
           categories={categories}
+          tag={tag}
+          setTag={setTag}
           view={view}
           setView={setView}
           count={filtered.length}
@@ -122,12 +128,13 @@ export function ProductsList({ products, query, onCreate, onEdit, onBulkDelete, 
         ) : filtered.length === 0 ? (
           <Card className="p-12">
             <EmptyState
-              hasFilters={!!search.trim() || status !== 'all' || category !== 'all'}
+              hasFilters={!!search.trim() || status !== 'all' || category !== 'all' || tag !== 'all'}
               onCreate={onCreate}
               onClear={() => {
                 setSearch('');
                 setStatus('all');
                 setCategory('all');
+                setTag('all');
               }}
             />
           </Card>
@@ -139,6 +146,7 @@ export function ProductsList({ products, query, onCreate, onEdit, onBulkDelete, 
             setSelected={setSelected}
             onEdit={onEdit}
             onRowDelete={(p) => setConfirmDelete(p)}
+            onRowEdit={(id, patch) => onBulkUpdate([id], patch)}
           />
         ) : (
           <ProductsGrid
@@ -182,25 +190,30 @@ export function ProductsList({ products, query, onCreate, onEdit, onBulkDelete, 
 }
 
 // ── StatStrip ─────────────────────────────────────────────────────────────
+// Four cards: Total / Live / Low / Out. Cost-based metrics intentionally
+// removed (no cost_price on the editor anymore — cost lives in POs).
 function StatStrip({ products, status, setStatus, loading }) {
   const total = products.length;
-  const published = products.filter((p) => p.is_active).length;
-  const drafts = total - published;
-  const lowItems = products.filter((p) => stockStatus(p) === 'low');
-  const outItems = products.filter((p) => stockStatus(p) === 'out');
+  const live = products.filter((p) => isLive(p));
+  const liveN = live.length;
+  const tracked = products.filter((p) => p.track_inventory);
+  const lowItems = tracked.filter((p) => stockStatus(p) === 'low');
+  const outItems = tracked.filter((p) => stockStatus(p) === 'out');
   const low = lowItems.length;
   const out = outItems.length;
-  const pubPct = total > 0 ? Math.round((published / total) * 100) : 0;
+  const livePct = total > 0 ? Math.round((liveN / total) * 100) : 0;
 
-  const restockValue = lowItems.reduce((s, p) => {
-    const cost = Number(p.cost_price) || 0;
+  const onWebsite = products.filter((p) => p.visible_website).length;
+  const onPos = products.filter((p) => p.visible_pos).length;
+  const onWholesale = products.filter((p) => p.visible_wholesale).length;
+  const channelSum = onWebsite + onPos + onWholesale || 1;
+
+  // Stock-value of low/out at *retail* — cost is no longer a product field.
+  const lowValue = lowItems.reduce((s, p) => {
     const need = (p.low_stock_threshold || 0) - (p.stock_quantity || 0);
-    return s + Math.max(0, need) * cost;
+    return s + Math.max(0, need) * (Number(p.price) || 0);
   }, 0);
-  const lostValue = outItems.reduce((s, p) => {
-    const retail = Number(p.price) || 0;
-    return s + (p.low_stock_threshold || 0) * retail;
-  }, 0);
+  const outValue = outItems.reduce((s, p) => s + (p.low_stock_threshold || 0) * (Number(p.price) || 0), 0);
 
   const lowNames = lowItems.slice(0, 2).map((p) => (p.name || '').split(' · ')[0]);
   const outNames = outItems.slice(0, 2).map((p) => (p.name || '').split(' · ')[0]);
@@ -215,22 +228,28 @@ function StatStrip({ products, status, setStatus, loading }) {
         active={status === 'all'}
         onClick={() => setStatus('all')}
       >
-        <p className="text-[10px] font-mono text-slate-400 mt-1">
-          {drafts} {drafts === 1 ? 'draft' : 'drafts'} pending
-        </p>
+        <p className="text-[10px] font-mono text-slate-400 mt-1">{tracked.length} tracked</p>
       </StatCard>
 
       <StatCard
-        label="Published"
-        value={loading ? '…' : published}
-        sub={`${pubPct}% of catalogue`}
+        label="Live"
+        value={loading ? '…' : liveN}
+        sub={`${livePct}% of catalogue`}
         icon={I.checkCircle}
-        active={status === 'published'}
-        onClick={() => setStatus(status === 'published' ? 'all' : 'published')}
+        active={status === 'live'}
+        onClick={() => setStatus(status === 'live' ? 'all' : 'live')}
       >
-        <div className="h-1 rounded-full bg-slate-100 overflow-hidden mt-1">
-          <div className="h-full bg-slate-700 rounded-full transition-all" style={{ width: `${pubPct}%` }} />
+        {/* Stacked channel breakdown */}
+        <div className="flex h-1 rounded-full bg-slate-100 overflow-hidden">
+          <div className="bg-slate-900" style={{ width: `${(onWebsite / channelSum) * 100}%` }} />
+          <div className="bg-slate-600" style={{ width: `${(onPos / channelSum) * 100}%` }} />
+          <div className="bg-slate-400" style={{ width: `${(onWholesale / channelSum) * 100}%` }} />
         </div>
+        <p className="text-[10px] font-mono text-slate-400 mt-1.5">
+          <span className="text-slate-600">Web {onWebsite}</span> ·{' '}
+          <span className="text-slate-500">POS {onPos}</span> ·{' '}
+          <span className="text-slate-400">WH {onWholesale}</span>
+        </p>
       </StatCard>
 
       <StatCard
@@ -249,11 +268,11 @@ function StatStrip({ products, status, setStatus, loading }) {
                 <span className="text-slate-400 font-mono"> +{low - lowNames.length}</span>
               )}
             </p>
-            {restockValue > 0 && (
+            {lowValue > 0 && (
               <p className="text-[10px] text-slate-500 mt-1">
                 ≈{' '}
                 <span className="font-mono font-semibold text-slate-700 tabular-nums">
-                  {fmt.money(restockValue)}
+                  {fmt.money(lowValue)}
                 </span>{' '}
                 to restock
               </p>
@@ -280,11 +299,11 @@ function StatStrip({ products, status, setStatus, loading }) {
                 <span className="text-slate-400 font-mono"> +{out - outNames.length}</span>
               )}
             </p>
-            {lostValue > 0 && (
+            {outValue > 0 && (
               <p className="text-[10px] text-slate-500 mt-1">
                 ≈{' '}
                 <span className="font-mono font-semibold text-slate-700 tabular-nums">
-                  {fmt.money(lostValue)}
+                  {fmt.money(outValue)}
                 </span>{' '}
                 revenue at risk
               </p>
@@ -337,6 +356,8 @@ function FilterBar({
   category,
   setCategory,
   categories,
+  tag,
+  setTag,
   view,
   setView,
   count,
@@ -344,10 +365,11 @@ function FilterBar({
 }) {
   const statuses = [
     { id: 'all', l: 'All' },
-    { id: 'published', l: 'Published' },
+    { id: 'live', l: 'Live' },
     { id: 'draft', l: 'Draft' },
     { id: 'low', l: 'Low stock' },
     { id: 'out', l: 'Out of stock' },
+    { id: 'untracked', l: 'Untracked' },
   ];
   return (
     <Card className="p-3">
@@ -357,22 +379,27 @@ function FilterBar({
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name or SKU…"
+            placeholder="Search by name, SKU or tag…"
             className="pl-9 h-9"
           />
         </div>
         <NativeSelect
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="w-44 [&_select]:h-9"
+          className="w-40 [&_select]:h-9"
         >
           <option value="all">All categories</option>
-          <option value="__uncategorised__" disabled>
-            ──────────
-          </option>
           {(categories || []).map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
+            </option>
+          ))}
+        </NativeSelect>
+        <NativeSelect value={tag} onChange={(e) => setTag(e.target.value)} className="w-36 [&_select]:h-9">
+          <option value="all">All tags</option>
+          {SUGGESTED_TAGS.map((t) => (
+            <option key={t} value={t}>
+              {t}
             </option>
           ))}
         </NativeSelect>
@@ -434,8 +461,8 @@ function FilterBar({
 // ── BulkBar (selection actions) ───────────────────────────────────────────
 function BulkBar({ selected, products, onClear, onApply, onDelete }) {
   const selectedProducts = products.filter((p) => selected.includes(p.id));
-  const allPublished = selectedProducts.every((p) => p.is_active);
-  const allDraft = selectedProducts.every((p) => !p.is_active);
+  const allLive = selectedProducts.every((p) => isLive(p));
+  const allHidden = selectedProducts.every((p) => !isLive(p));
   const stockValue = selectedProducts.reduce(
     (s, p) => s + (Number(p.price) || 0) * (p.stock_quantity || 0),
     0,
@@ -456,11 +483,25 @@ function BulkBar({ selected, products, onClear, onApply, onDelete }) {
           <I.x size={11} /> Clear
         </button>
         <span className="w-px h-5 bg-slate-200 mx-1" />
-        {!allPublished && (
-          <BulkAction icon={I.checkCircle} label="Publish" onClick={() => onApply({ is_active: true })} />
+        {!allLive && (
+          <BulkAction
+            icon={I.checkCircle}
+            label="Publish"
+            onClick={() => onApply({ visible_website: true, visible_pos: true })}
+          />
         )}
-        {!allDraft && (
-          <BulkAction icon={I.eyeOff} label="Unpublish" onClick={() => onApply({ is_active: false })} />
+        {!allHidden && (
+          <BulkAction
+            icon={I.eyeOff}
+            label="Unpublish"
+            onClick={() =>
+              onApply({
+                visible_website: false,
+                visible_pos: false,
+                visible_wholesale: false,
+              })
+            }
+          />
         )}
         <BulkAction icon={I.trash} label="Delete" danger onClick={onDelete} />
         <div className="flex-1" />
@@ -491,7 +532,10 @@ function BulkAction({ icon: Ic, label, danger, onClick }) {
 }
 
 // ── Table view ────────────────────────────────────────────────────────────
-function ProductsTable({ products, categories = [], selected, setSelected, onEdit, onRowDelete }) {
+// Columns: SKU · Product · Category · Tags · Stock · Retail · Channels.
+// Cost / Margin removed (cost is per-PO). Channel chips are click-to-toggle
+// (when an onRowEdit callback is supplied), Stock is locked when tracked.
+function ProductsTable({ products, categories = [], selected, setSelected, onEdit, onRowDelete, onRowEdit }) {
   const catNameById = new Map(categories.map((c) => [c.id, c.name]));
   const toggleAll = () => {
     if (selected.length === products.length) setSelected([]);
@@ -500,6 +544,11 @@ function ProductsTable({ products, categories = [], selected, setSelected, onEdi
   const toggle = (id) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const allChecked = products.length > 0 && selected.length === products.length;
+
+  const flipChannel = (p, field, on) => {
+    if (!onRowEdit) return;
+    onRowEdit(p.id, { [field]: on });
+  };
 
   return (
     <Card className="overflow-hidden">
@@ -520,19 +569,16 @@ function ProductsTable({ products, categories = [], selected, setSelected, onEdi
                 Category
               </th>
               <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                Stock
+                Tags
               </th>
-              <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 text-right">
-                Cost
+              <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Stock
               </th>
               <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 text-right">
                 Retail
               </th>
-              <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 text-right">
-                Margin
-              </th>
               <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                Status
+                Channels
               </th>
               <th className="w-10 px-3 py-2.5"></th>
             </tr>
@@ -541,9 +587,7 @@ function ProductsTable({ products, categories = [], selected, setSelected, onEdi
             {products.map((p) => {
               const isSel = selected.includes(p.id);
               const status = stockStatus(p);
-              const cost = Number(p.cost_price) || 0;
               const retail = Number(p.price) || 0;
-              const margin = retail > 0 ? Math.round(((retail - cost) / retail) * 100) : 0;
               return (
                 <tr
                   key={p.id}
@@ -579,8 +623,11 @@ function ProductsTable({ products, categories = [], selected, setSelected, onEdi
                     )}
                   </td>
                   <td className="px-3 align-middle cursor-pointer" onClick={() => onEdit(p)}>
+                    <TagBadgeList tags={p.tags || []} />
+                  </td>
+                  <td className="px-3 align-middle cursor-pointer" onClick={() => onEdit(p)}>
                     {status === 'untracked' ? (
-                      <span className="text-slate-300 text-xs">—</span>
+                      <span className="text-[11px] text-slate-400 italic">Not tracked</span>
                     ) : (
                       <div className="inline-flex items-center gap-1.5">
                         <span
@@ -592,14 +639,16 @@ function ProductsTable({ products, categories = [], selected, setSelected, onEdi
                                 ? 'text-amber-600'
                                 : 'text-slate-700',
                           )}
+                          title="Adjust via PO or Invoice"
                         >
-                          {p.stock_quantity}
+                          {p.stock_quantity ?? 0}
                         </span>
                         {p.low_stock_threshold != null && (
                           <span className="text-[10px] text-slate-400 font-mono">
                             / {p.low_stock_threshold}
                           </span>
                         )}
+                        <I.lock size={9} className="text-slate-300" />
                         {status === 'low' && (
                           <Badge tone="amber" size="xs">
                             Low
@@ -614,11 +663,6 @@ function ProductsTable({ products, categories = [], selected, setSelected, onEdi
                     )}
                   </td>
                   <td className="px-3 align-middle text-right cursor-pointer" onClick={() => onEdit(p)}>
-                    <span className="font-mono text-xs text-slate-500 tabular-nums">
-                      {cost > 0 ? `$${cost.toFixed(2)}` : '—'}
-                    </span>
-                  </td>
-                  <td className="px-3 align-middle text-right cursor-pointer" onClick={() => onEdit(p)}>
                     <span className="font-mono font-semibold text-sm text-slate-900 tabular-nums">
                       ${retail.toFixed(2)}
                     </span>
@@ -628,34 +672,8 @@ function ProductsTable({ products, categories = [], selected, setSelected, onEdi
                       </p>
                     )}
                   </td>
-                  <td className="px-3 align-middle text-right cursor-pointer" onClick={() => onEdit(p)}>
-                    {cost > 0 ? (
-                      <span
-                        className={cn(
-                          'font-mono text-xs tabular-nums',
-                          margin >= 50
-                            ? 'text-emerald-600'
-                            : margin >= 30
-                              ? 'text-slate-700'
-                              : 'text-amber-700',
-                        )}
-                      >
-                        {margin}%
-                      </span>
-                    ) : (
-                      <span className="text-slate-300 text-xs">—</span>
-                    )}
-                  </td>
-                  <td className="px-3 align-middle cursor-pointer" onClick={() => onEdit(p)}>
-                    {p.is_active ? (
-                      <Badge tone="green" size="sm">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Published
-                      </Badge>
-                    ) : (
-                      <Badge tone="slate" size="sm">
-                        <span className="w-1.5 h-1.5 rounded-full bg-slate-400" /> Draft
-                      </Badge>
-                    )}
+                  <td className="px-3 align-middle">
+                    <ChannelChips product={p} onToggle={(field, on) => flipChannel(p, field, on)} />
                   </td>
                   <td className="px-3 align-middle" onClick={(e) => e.stopPropagation()}>
                     <RowActionsMenu onEdit={() => onEdit(p)} onDelete={() => onRowDelete(p)} />
@@ -671,6 +689,8 @@ function ProductsTable({ products, categories = [], selected, setSelected, onEdi
 }
 
 // ── Grid view ─────────────────────────────────────────────────────────────
+// Card per product. No cost/margin footer (cost lives in POs). Footer row
+// shows category + channel count.
 function ProductsGrid({ products, selected, setSelected, onEdit, onRowDelete }) {
   const toggle = (id, e) => {
     e?.stopPropagation();
@@ -681,9 +701,8 @@ function ProductsGrid({ products, selected, setSelected, onEdit, onRowDelete }) 
       {products.map((p) => {
         const status = stockStatus(p);
         const isSel = selected.includes(p.id);
-        const cost = Number(p.cost_price) || 0;
         const retail = Number(p.price) || 0;
-        const margin = retail > 0 ? Math.round(((retail - cost) / retail) * 100) : 0;
+        const chCount = channelCount(p);
         return (
           <Card
             key={p.id}
@@ -709,9 +728,9 @@ function ProductsGrid({ products, selected, setSelected, onEdit, onRowDelete }) 
                 {isSel ? <I.check size={12} /> : <span className="w-3 h-3 border border-slate-400 rounded" />}
               </button>
               <div className="absolute top-2 right-2 flex items-center gap-1">
-                {!p.is_active && (
+                {chCount === 0 && (
                   <Badge tone="slate" size="xs">
-                    Draft
+                    Hidden
                   </Badge>
                 )}
                 {status === 'low' && (
@@ -749,6 +768,11 @@ function ProductsGrid({ products, selected, setSelected, onEdit, onRowDelete }) 
               <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5 mb-2 leading-snug">
                 {p.description || ' '}
               </p>
+              {Array.isArray(p.tags) && p.tags.length > 0 && (
+                <div className="mb-2">
+                  <TagBadgeList tags={p.tags} max={3} />
+                </div>
+              )}
               <div className="flex items-end justify-between">
                 <div>
                   <p className="text-[10px] text-slate-400 font-mono uppercase tracking-wider">Retail</p>
@@ -766,7 +790,7 @@ function ProductsGrid({ products, selected, setSelected, onEdit, onRowDelete }) 
                 <div className="text-right">
                   <p className="text-[10px] text-slate-400 font-mono uppercase tracking-wider">Stock</p>
                   {status === 'untracked' ? (
-                    <p className="text-xs text-slate-300">—</p>
+                    <p className="text-xs text-slate-300">Not tracked</p>
                   ) : (
                     <p
                       className={cn(
@@ -778,7 +802,7 @@ function ProductsGrid({ products, selected, setSelected, onEdit, onRowDelete }) 
                             : 'text-slate-700',
                       )}
                     >
-                      {p.stock_quantity}
+                      {p.stock_quantity ?? 0}
                       {p.low_stock_threshold != null && (
                         <span className="text-[10px] text-slate-400">/{p.low_stock_threshold}</span>
                       )}
@@ -786,18 +810,20 @@ function ProductsGrid({ products, selected, setSelected, onEdit, onRowDelete }) 
                   )}
                 </div>
               </div>
-              {cost > 0 && (
-                <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] font-mono">
-                  <span className="text-slate-500">{p.track_inventory ? 'Tracked' : 'Untracked'}</span>
-                  <span
-                    className={cn(
-                      margin >= 50 ? 'text-emerald-600' : margin >= 30 ? 'text-slate-600' : 'text-amber-700',
-                    )}
-                  >
-                    {margin}% margin
-                  </span>
-                </div>
-              )}
+              <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] font-mono">
+                <span className="text-slate-500">{p.track_inventory ? 'Tracked' : 'Untracked'}</span>
+                <span
+                  className={cn(
+                    chCount === 3 ? 'text-emerald-600' : chCount > 0 ? 'text-slate-600' : 'text-slate-400',
+                  )}
+                >
+                  {chCount === 0
+                    ? 'No channels'
+                    : chCount === 3
+                      ? 'All channels'
+                      : `${chCount} channel${chCount === 1 ? '' : 's'}`}
+                </span>
+              </div>
             </div>
           </Card>
         );
@@ -860,10 +886,10 @@ function EmptyState({ hasFilters, onCreate, onClear }) {
       <I.pkg size={28} className="text-slate-300 mx-auto mb-3" />
       <p className="text-sm font-semibold text-slate-900">No products yet</p>
       <p className="text-xs text-slate-500 mt-1 mb-4">
-        Add your first product to start selling on Elvera POS, your storefront and wholesale.
+        Raise a purchase order to bring in tracked products, or add an untracked one manually.
       </p>
       <Button size="sm" variant="primary" onClick={onCreate}>
-        <I.plus size={14} /> Add first product
+        <I.plus size={14} /> Manually add product
       </Button>
     </div>
   );
