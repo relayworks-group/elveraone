@@ -42,10 +42,6 @@ const ProductVariation = sequelize.define(
       type: DataTypes.DECIMAL(12, 2),
       allowNull: true,
     },
-    cost_price: {
-      type: DataTypes.DECIMAL(12, 2),
-      allowNull: true,
-    },
     stock_quantity: {
       type: DataTypes.INTEGER,
       allowNull: true,

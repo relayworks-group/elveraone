@@ -70,12 +70,27 @@ export const productService = {
   },
 
   async list(workspaceId, query) {
-    const { q, category_id, is_active, low_stock, min_price, max_price, cursor, limit } = query;
+    const {
+      q,
+      category_id,
+      visible_website,
+      visible_pos,
+      visible_wholesale,
+      tag,
+      low_stock,
+      min_price,
+      max_price,
+      cursor,
+      limit,
+    } = query;
 
     const rows = await productRepository.list(workspaceId, {
       q,
       categoryId: category_id,
-      isActive: is_active,
+      visibleWebsite: visible_website,
+      visiblePos: visible_pos,
+      visibleWholesale: visible_wholesale,
+      tag,
       lowStock: low_stock,
       minPrice: min_price,
       maxPrice: max_price,

@@ -34,10 +34,6 @@ const Product = sequelize.define(
       type: DataTypes.DECIMAL(12, 2),
       allowNull: true,
     },
-    cost_price: {
-      type: DataTypes.DECIMAL(12, 2),
-      allowNull: true,
-    },
     tax_rate: {
       type: DataTypes.DECIMAL(5, 2),
       allowNull: true,
@@ -45,11 +41,6 @@ const Product = sequelize.define(
     category_id: {
       type: DataTypes.CHAR(26),
       allowNull: true,
-    },
-    is_active: {
-      type: DataTypes.BOOLEAN,
-      allowNull: false,
-      defaultValue: true,
     },
     track_inventory: {
       type: DataTypes.BOOLEAN,
@@ -82,6 +73,26 @@ const Product = sequelize.define(
       // 'size' | 'color' | 'size_color'
       type: DataTypes.STRING(20),
       allowNull: true,
+    },
+    tags: {
+      type: DataTypes.JSON,
+      allowNull: true,
+      defaultValue: null,
+    },
+    visible_website: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true,
+    },
+    visible_pos: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true,
+    },
+    visible_wholesale: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
     },
   },
   {

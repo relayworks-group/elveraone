@@ -209,6 +209,14 @@ const HelpCircle = inlineIcon(
     <line x1="12" x2="12.01" y1="17" y2="17" />
   </>,
 );
+// Closed-padlock — used as the "read-only / managed elsewhere" affordance
+// on the products table stock column and inside the editor.
+const Lock = inlineIcon(
+  <>
+    <rect width="18" height="11" x="3" y="11" rx="2" />
+    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+  </>,
+);
 const Google = React.forwardRef(({ size = 16, className }, ref) => (
   <svg ref={ref} aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" className={className}>
     <path
@@ -308,4 +316,5 @@ export const I = {
   trash: TrashIcon,
   image: ImageIcon,
   moreHor: MoreHorizontalIcon,
+  lock: Lock,
 };

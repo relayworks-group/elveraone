@@ -1,5 +1,6 @@
-import { Op, col, where as sqWhere } from 'sequelize';
+import { Op, col, where as sqWhere, literal } from 'sequelize';
 import { db } from '../../db/models/index.js';
+import { sequelize } from '../../db/connection.js';
 
 const { Product } = db;
 
@@ -36,12 +37,32 @@ export const productRepository = {
    * can paginate deterministically even when many rows share the same
    * created_at (rare with ms precision, but defensive).
    */
-  async list(workspaceId, { q, categoryId, isActive, lowStock, minPrice, maxPrice, cursor, limit }) {
+  async list(
+    workspaceId,
+    {
+      q,
+      categoryId,
+      visibleWebsite,
+      visiblePos,
+      visibleWholesale,
+      tag,
+      lowStock,
+      minPrice,
+      maxPrice,
+      cursor,
+      limit,
+    },
+  ) {
     const where = { workspace_id: workspaceId };
     const and = [];
 
-    if (typeof isActive === 'boolean') where.is_active = isActive;
+    if (typeof visibleWebsite === 'boolean') where.visible_website = visibleWebsite;
+    if (typeof visiblePos === 'boolean') where.visible_pos = visiblePos;
+    if (typeof visibleWholesale === 'boolean') where.visible_wholesale = visibleWholesale;
     if (categoryId) where.category_id = categoryId;
+    if (tag) {
+      and.push(literal(`JSON_CONTAINS(tags, ${sequelize.escape(JSON.stringify(tag))})`));
+    }
 
     if (minPrice != null || maxPrice != null) {
       where.price = {};
@@ -57,9 +78,6 @@ export const productRepository = {
       ];
     }
 
-    // Low-stock filter: only meaningful when inventory tracking is on AND
-    // a threshold is set. Compares one column against another, so we use
-    // sequelize.where() rather than the regular { Op.lte: ... } shape.
     if (lowStock) {
       and.push(
         { track_inventory: true },

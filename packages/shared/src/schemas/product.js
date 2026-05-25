@@ -7,15 +7,19 @@ import { z } from 'zod';
  * @property {string=} description
  * @property {number} price                Selling (retail) price
  * @property {number=} sale_price          Optional discounted price (must be ≤ price)
- * @property {number=} cost_price          Cost basis (margin = price - cost_price)
  * @property {number=} tax_rate
  * @property {string=} category_id
- * @property {boolean=} is_active
+ * @property {boolean=} visible_website
+ * @property {boolean=} visible_pos
+ * @property {boolean=} visible_wholesale
  * @property {boolean=} track_inventory
  * @property {number=} stock_quantity
  * @property {number=} low_stock_threshold Alert when stock falls to or below this
  * @property {string=} image_url           Primary image (used in lists/storefront)
  * @property {string[]=} images            Full gallery (storefront image carousel)
+ * @property {string[]=} tags              Shopify-style tags (drive collections)
+ *
+ * Cost price is tracked per-PO (weighted average), not on the product row.
  */
 
 const Money = z.coerce.number().nonnegative().multipleOf(0.01);
@@ -26,6 +30,16 @@ const Bool = z
 
 export const VariationTypeSchema = z.enum(['size', 'color', 'size_color']);
 
+// Free-form tags — alphanumeric, dashes, spaces, ampersand. Persisted exactly
+// as typed (case preserved) but compared case-insensitively in the service.
+const Tag = z
+  .string()
+  .trim()
+  .min(1)
+  .max(48)
+  .regex(/^[A-Za-z0-9 &.\-_/+]+$/, 'Tags can contain letters, digits and basic punctuation only');
+const TagsSchema = z.array(Tag).max(40);
+
 export const ProductCreateSchema = z
   .object({
     name: z.string().trim().min(1).max(255),
@@ -33,10 +47,11 @@ export const ProductCreateSchema = z
     description: z.string().max(10_000).optional().nullable(),
     price: Money,
     sale_price: Money.optional().nullable(),
-    cost_price: Money.optional().nullable(),
     tax_rate: z.coerce.number().min(0).max(100).optional().nullable(),
     category_id: Ulid.optional().nullable(),
-    is_active: z.boolean().optional().default(true),
+    visible_website: z.boolean().optional().default(true),
+    visible_pos: z.boolean().optional().default(true),
+    visible_wholesale: z.boolean().optional().default(false),
     track_inventory: z.boolean().optional().default(false),
     stock_quantity: z.coerce.number().int().nonnegative().optional().nullable(),
     low_stock_threshold: z.coerce.number().int().nonnegative().optional().nullable(),
@@ -44,6 +59,7 @@ export const ProductCreateSchema = z
     images: z.array(z.string().url().max(1024)).max(20).optional().nullable(),
     has_variations: z.boolean().optional().default(false),
     variation_type: VariationTypeSchema.optional().nullable(),
+    tags: TagsSchema.optional().nullable(),
   })
   .refine((d) => d.sale_price == null || d.sale_price <= d.price, {
     message: 'sale_price must be less than or equal to price',
@@ -62,7 +78,10 @@ export const ProductUpdateSchema = ProductCreateSchema._def.schema
 export const ProductQuerySchema = z.object({
   q: z.string().trim().min(1).max(255).optional(),
   category_id: Ulid.optional(),
-  is_active: Bool.optional(),
+  visible_website: Bool.optional(),
+  visible_pos: Bool.optional(),
+  visible_wholesale: Bool.optional(),
+  tag: z.string().trim().min(1).max(48).optional(),
   low_stock: Bool.optional(),
   min_price: Money.optional(),
   max_price: Money.optional(),
@@ -82,7 +101,6 @@ const VariationBaseObject = z.object({
   color: z.string().trim().max(64).optional().nullable(),
   price: Money,
   sale_price: Money.optional().nullable(),
-  cost_price: Money.optional().nullable(),
   stock_quantity: z.coerce.number().int().nonnegative().optional().nullable(),
   low_stock_threshold: z.coerce.number().int().nonnegative().optional().nullable(),
   image_url: z.string().url().max(1024).optional().nullable(),

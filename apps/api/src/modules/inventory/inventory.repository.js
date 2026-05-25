@@ -23,12 +23,23 @@ export const inventoryRepository = {
     const where = {
       workspace_id: workspaceId,
       track_inventory: true,
-      is_active: true,
     };
     const and = [];
 
+    // "Live" = visible on at least one channel. Replaces the legacy
+    // `is_active` flag with the new per-channel visibility model.
+    and.push({
+      [Op.or]: [
+        { visible_website: true },
+        { visible_pos: true },
+        { visible_wholesale: true },
+      ],
+    });
+
     if (q) {
-      where[Op.or] = [{ name: { [Op.like]: `%${q}%` } }, { sku: { [Op.like]: `%${q}%` } }];
+      and.push({
+        [Op.or]: [{ name: { [Op.like]: `%${q}%` } }, { sku: { [Op.like]: `%${q}%` } }],
+      });
     }
 
     if (lowStockOnly) {
