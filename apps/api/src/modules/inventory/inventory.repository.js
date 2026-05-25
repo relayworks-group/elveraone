@@ -29,11 +29,7 @@ export const inventoryRepository = {
     // "Live" = visible on at least one channel. Replaces the legacy
     // `is_active` flag with the new per-channel visibility model.
     and.push({
-      [Op.or]: [
-        { visible_website: true },
-        { visible_pos: true },
-        { visible_wholesale: true },
-      ],
+      [Op.or]: [{ visible_website: true }, { visible_pos: true }, { visible_wholesale: true }],
     });
 
     if (q) {
