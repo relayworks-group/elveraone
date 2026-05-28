@@ -7,10 +7,7 @@ export async function initSentry() {
   if (!dsn) return null;
 
   try {
-    // Hide module spec from Vite's static analyser so the optional dep can be
-    // genuinely absent without breaking the import-analysis pass in dev.
-    const pkg = '@sentry/react';
-    const Sentry = await import(/* @vite-ignore */ pkg);
+    const Sentry = await import('@sentry/react');
     Sentry.init({
       dsn,
       environment: import.meta.env.VITE_SENTRY_ENVIRONMENT || import.meta.env.MODE,
@@ -24,7 +21,7 @@ export async function initSentry() {
     initialized = true;
     return Sentry;
   } catch (err) {
-    console.warn('[sentry] DSN set but @sentry/react is not installed:', err.message);
+    console.warn('[sentry] failed to initialise:', err.message);
     return null;
   }
 }

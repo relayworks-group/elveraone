@@ -9,7 +9,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/cn';
+import { useAuth } from '@/lib/auth';
 import { useUpdateStoreSettings } from '@/lib/queries/storefront';
+import { storeHost } from '../lib/view-store-url';
 
 const SECTIONS = [
   { id: 'general', label: 'General' },
@@ -161,6 +163,7 @@ function GeneralSettings({ workspaceId, settings }) {
 
 // ─── Domains & SSL ───
 function DomainsSettings({ workspaceId, settings }) {
+  const { currentWorkspace } = useAuth();
   const update = useUpdateStoreSettings(workspaceId);
   const seed = {
     custom_domain: settings?.custom_domain || '',
@@ -168,6 +171,11 @@ function DomainsSettings({ workspaceId, settings }) {
   };
   const { form, setForm, dirty } = useDirtyForm(seed);
   const [newAlias, setNewAlias] = useState('');
+
+  // Platform-assigned location (always shown as the "Default" row, regardless
+  // of any custom domain). Derived from VITE_STOREFRONT_BASE_URL.
+  const platformHost = storeHost({ workspace: currentWorkspace, ignoreCustomDomain: true });
+  const cnameHint = 'Point your domain’s CNAME at your storefront host';
 
   const save = async () => {
     try {
@@ -206,7 +214,7 @@ function DomainsSettings({ workspaceId, settings }) {
           </div>
         </div>
         <div className="space-y-2">
-          <DomainRow domain="store.elvera.shop" primary ssl />
+          <DomainRow domain={platformHost} primary ssl />
           {form.custom_domain ? <DomainRow domain={form.custom_domain} ssl /> : null}
           {form.alias_domains.map((d) => (
             <DomainRow key={d} domain={d} ssl alias onRemove={() => removeAlias(d)} />
@@ -214,7 +222,7 @@ function DomainsSettings({ workspaceId, settings }) {
         </div>
 
         <div className="mt-6 pt-5 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Primary custom domain" hint="CNAME → storefronts.elvera.shop">
+          <Field label="Primary custom domain" hint={cnameHint}>
             <Input
               value={form.custom_domain}
               onChange={(e) => setForm({ ...form, custom_domain: e.target.value.toLowerCase().trim() })}

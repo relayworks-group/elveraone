@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn';
 import { useAuth } from '@/lib/auth';
 import { useProducts, flattenProducts } from '@/lib/queries/product';
 import { useCategories } from '@/lib/queries/category';
-import { viewStoreUrl } from '../lib/view-store-url';
+import { viewStoreUrl, storeHost } from '../lib/view-store-url';
 
 // Overview tab — every metric reads from a real query. No fake analytics.
 // Until we ship visit tracking, the analytics card states that plainly
@@ -39,7 +39,7 @@ export function OverviewTab({ settings, pages, workspace, onEditHome }) {
   }, [pages, products, categories]);
 
   const storeUrl = viewStoreUrl({ settings, workspace });
-  const domain = settings?.custom_domain || `${workspace?.slug || 'store'}.elvera.shop`;
+  const domain = storeHost({ settings, workspace });
 
   const checklist = useMemo(
     () => buildChecklist({ settings, pages, stats }),

@@ -10,11 +10,24 @@ import { resolveBlockStyle, isDarkBg } from './style.js';
  * Each block's `style` (a small set of overrides) maps onto the outer
  * container via `resolveBlockStyle()`. Per-type defaults live below.
  */
-export function BlockRenderer({ blocks = [], navigation, footer, settings, onBlockClick, selectedId, products, categories }) {
+export function BlockRenderer({
+  blocks = [],
+  navigation,
+  footer,
+  settings,
+  onBlockClick,
+  selectedId,
+  products,
+  categories,
+  // When set (public site), product/category tiles become links under this
+  // path base, e.g. "/store/acme". Absent in the editor preview → tiles are
+  // non-navigating so clicks select the block instead.
+  storeBase,
+}) {
   return (
     <div className="bg-white text-slate-900">
       {navigation ? (
-        <NavigationBar settings={settings} navigation={navigation} />
+        <NavigationBar settings={settings} navigation={navigation} storeBase={storeBase} />
       ) : null}
       {blocks.map((block) => {
         const Comp = BLOCKS_BY_TYPE[block.type];
@@ -26,7 +39,13 @@ export function BlockRenderer({ blocks = [], navigation, footer, settings, onBlo
             isSelected={selectedId === block.id}
             onClick={onBlockClick}
           >
-            <Comp block={block} products={products} categories={categories} settings={settings} />
+            <Comp
+              block={block}
+              products={products}
+              categories={categories}
+              settings={settings}
+              storeBase={storeBase}
+            />
           </BlockShell>
         );
       })}
@@ -56,22 +75,24 @@ function BlockShell({ block, isSelected, onClick, children }) {
 }
 
 // ─── Navigation + Footer chrome ───
-function NavigationBar({ settings }) {
+function NavigationBar({ settings, storeBase }) {
   const links = Array.isArray(settings?.navigation_links) ? settings.navigation_links : [];
+  const homeHref = storeBase || undefined;
+  const cartHref = storeBase ? `${storeBase}/cart` : undefined;
   return (
     <header className="border-b border-slate-200 bg-white">
       <div className="max-w-6xl mx-auto px-6 py-4 flex items-center gap-6">
-        <div className="flex items-center gap-2 font-bold tracking-tight" style={{ color: settings?.global_heading_color }}>
+        <a href={homeHref} className="flex items-center gap-2 font-bold tracking-tight" style={{ color: settings?.global_heading_color }}>
           {settings?.store_logo ? (
             <img src={settings.store_logo} alt={settings?.store_name || 'logo'} style={{ height: settings?.store_logo_size || '32px' }} />
           ) : (
             <span className="text-lg">{settings?.store_name || 'Your Store'}</span>
           )}
-        </div>
+        </a>
         <nav className="ml-auto hidden md:flex items-center gap-6 text-sm text-slate-700">
           {links.length === 0 ? (
             <>
-              <a className="hover:text-slate-900">Shop</a>
+              <a href={homeHref} className="hover:text-slate-900">Shop</a>
               <a className="hover:text-slate-900">About</a>
               <a className="hover:text-slate-900">Contact</a>
             </>
@@ -87,9 +108,9 @@ function NavigationBar({ settings }) {
           <button className="w-9 h-9 rounded-md hover:bg-slate-100 inline-flex items-center justify-center text-slate-700">
             <I.search size={15} />
           </button>
-          <button className="w-9 h-9 rounded-md hover:bg-slate-100 inline-flex items-center justify-center text-slate-700">
+          <a href={cartHref} className="w-9 h-9 rounded-md hover:bg-slate-100 inline-flex items-center justify-center text-slate-700">
             <I.cart size={15} />
-          </button>
+          </a>
         </div>
       </div>
     </header>
@@ -194,7 +215,7 @@ function HeroBlock({ block }) {
   );
 }
 
-function ProductsBlock({ block, products }) {
+function ProductsBlock({ block, products, storeBase }) {
   const d = block.data || {};
   const style = resolveBlockStyle(block.style, { padding_y: '4rem' });
   const cols = Math.min(Math.max(d.columns || 3, 1), 6);
@@ -210,7 +231,7 @@ function ProductsBlock({ block, products }) {
           {list.length === 0 ? (
             Array.from({ length: cols }).map((_, i) => <ProductTilePlaceholder key={i} />)
           ) : (
-            list.map((p) => <ProductTile key={p.id} product={p} />)
+            list.map((p) => <ProductTile key={p.id} product={p} storeBase={storeBase} />)
           )}
         </div>
       </div>
@@ -241,10 +262,11 @@ function pickProducts(products, d) {
   return copy.slice(0, limit);
 }
 
-function ProductTile({ product }) {
+function ProductTile({ product, storeBase }) {
   const img = product.image_url || product.images?.[0];
+  const href = storeBase ? `${storeBase}/product/${product.id}` : undefined;
   return (
-    <a className="group block">
+    <a className="group block" href={href}>
       <div className="aspect-square bg-slate-100 rounded-md overflow-hidden">
         {img ? (
           <img src={img} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
@@ -272,7 +294,7 @@ function ProductTilePlaceholder() {
   );
 }
 
-function CategoriesBlock({ block, categories }) {
+function CategoriesBlock({ block, categories, storeBase }) {
   const d = block.data || {};
   const style = resolveBlockStyle(block.style, { padding_y: '4rem' });
   const cols = Math.min(Math.max(d.columns || 3, 1), 6);
@@ -293,7 +315,11 @@ function CategoriesBlock({ block, categories }) {
             ))
           ) : (
             list.map((c) => (
-              <a key={c.id} className="group block aspect-[5/3] rounded-md bg-slate-900 text-white relative overflow-hidden">
+              <a
+                key={c.id}
+                href={storeBase ? `${storeBase}/category/${c.slug}` : undefined}
+                className="group block aspect-[5/3] rounded-md bg-slate-900 text-white relative overflow-hidden"
+              >
                 <div className="absolute inset-0 bg-gradient-to-br from-slate-700 to-slate-900 opacity-90 group-hover:opacity-100 transition-opacity" />
                 <div className="relative h-full flex items-end p-5">
                   <p className="text-lg font-semibold tracking-tight">{c.name}</p>
@@ -384,11 +410,12 @@ function FeaturesBlock({ block }) {
   );
 }
 
-function FeaturedProductBlock({ block, products }) {
+function FeaturedProductBlock({ block, products, storeBase }) {
   const d = block.data || {};
   const style = resolveBlockStyle(block.style, { padding_y: '4rem' });
   const product = (Array.isArray(products) ? products : []).find((p) => p.id === d.product_id);
   const layout = d.layout || 'split';
+  const href = storeBase && product ? `${storeBase}/product/${product.id}` : undefined;
   return (
     <div className="px-6" style={style}>
       <div className="max-w-6xl mx-auto">
@@ -412,7 +439,7 @@ function FeaturedProductBlock({ block, products }) {
               <h2 className="text-3xl font-bold tracking-tight mt-2" style={{ letterSpacing: '-0.02em' }}>{product.name}</h2>
               <p className="text-2xl font-mono mt-2">${Number(product.price || 0).toFixed(2)}</p>
               {product.description ? <p className="text-base text-slate-600 leading-relaxed mt-4 whitespace-pre-wrap">{product.description}</p> : null}
-              <a className="inline-flex items-center gap-1.5 mt-6 px-5 h-11 rounded-md bg-slate-900 text-white font-semibold text-sm">
+              <a href={href} className="inline-flex items-center gap-1.5 mt-6 px-5 h-11 rounded-md bg-slate-900 text-white font-semibold text-sm">
                 View product <I.arrowRight size={14} />
               </a>
             </div>

@@ -15,6 +15,7 @@ import { useUpdateStorePage, useDeleteStorePage } from '@/lib/queries/storefront
 import { BlockRenderer } from './blocks/BlockRenderer';
 import { BlockInspector } from './blocks/inspectors';
 import { BLOCK_REGISTRY, defaultDataFor } from './blocks/registry';
+import { storeHost } from './lib/view-store-url';
 import { ConfirmModal } from '@/features/products/ConfirmModal';
 
 // Editor handles a single page row from the API. Local state holds
@@ -279,7 +280,7 @@ export function PageEditor({ page, settings, onClose }) {
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" />
             <div className="mx-2 flex-1 max-w-md h-5 px-2 rounded text-[10px] font-mono flex items-center gap-1.5 bg-white border border-slate-200 text-slate-600">
               <I.lock size={9} />
-              {settings?.custom_domain || `${currentWorkspace?.slug || 'store'}.elvera.shop`}
+              {storeHost({ settings, workspace: currentWorkspace })}
               {pagePathOf(page, slug)}
             </div>
             <span className="text-[10px] font-mono text-slate-400">{viewport}</span>

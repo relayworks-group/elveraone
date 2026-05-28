@@ -34,6 +34,10 @@ const Discounts = lazy(() =>
 const Storefront = lazy(() =>
   import('@/features/storefront/Storefront').then((m) => ({ default: m.Storefront })),
 );
+// Public, visitor-facing storefront site (no auth). Self-contained nested router.
+const PublicStore = lazy(() =>
+  import('@/features/public-store/PublicStoreRoutes').then((m) => ({ default: m.PublicStoreRoutes })),
+);
 
 function RouteFallback() {
   return (
@@ -176,10 +180,16 @@ function AppRoutes() {
           </Suspense>
         }
       />
-      {/* <Route path="/storefront/:slug" element={<Storefront />} /> */}
-      {/* <Route path="/product/:slug" element={<ProductDetail />} /> */}
-      {/* <Route path="/cart" element={<Cart />} /> */}
-      {/* <Route path="/checkout" element={<Checkout />} /> */}
+      {/* Public storefront site (home, product, category, custom page, cart,
+          checkout) — visitor-facing, no auth. Tenant = the :slug segment. */}
+      <Route
+        path="/store/*"
+        element={
+          <Suspense fallback={<RouteFallback />}>
+            <PublicStore />
+          </Suspense>
+        }
+      />
 
       {/* 404 */}
       <Route path="*" element={<NotFound />} />
