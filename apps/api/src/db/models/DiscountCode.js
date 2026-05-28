@@ -32,7 +32,14 @@ const DiscountCode = sequelize.define(
     scope_tags: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
     gift_product_ids: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
     gift_quantity: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
+    // Legacy boolean — kept for back-compat. Derived from combine_mode at
+    // save-time (combine_mode!=='none' → true). Future cleanup story can
+    // drop it once nothing reads it.
     combinable: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    // 'none' | 'all' | 'except'. When 'except', `excluded_code_ids` lists
+    // the discount-code ids this code is mutually exclusive with.
+    combine_mode: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'none' },
+    excluded_code_ids: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
     channels: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
   },
   {

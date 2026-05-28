@@ -51,6 +51,13 @@ const EmailString = z
   .max(255);
 const EligibleCustomerEmails = z.array(EmailString).max(500).nullable().optional();
 
+// Combinability:
+//   'none'   → never stacks
+//   'all'    → stacks with any other code whose combine_mode is not 'none'
+//   'except' → stacks with anyone EXCEPT the codes in excluded_code_ids
+const CombineModeSchema = z.enum(['none', 'all', 'except']);
+const ExcludedCodeIds = z.array(Ulid).max(50).nullable().optional();
+
 const ChannelsSchema = z
   .object({
     storefront: z.boolean().optional(),
@@ -98,6 +105,18 @@ const freeGiftIssue = {
   path: ['gift_product_ids'],
 };
 
+// combine_mode='except' must list at least one excluded code — otherwise
+// 'except' is functionally identical to 'all', and is almost certainly a
+// misconfiguration.
+function combineModeConfigOk(d) {
+  if (d.combine_mode !== 'except') return true;
+  return Array.isArray(d.excluded_code_ids) && d.excluded_code_ids.length > 0;
+}
+const combineModeIssue = {
+  message: 'Pick at least one code to exclude',
+  path: ['excluded_code_ids'],
+};
+
 export const DiscountCodeCreateSchema = z
   .object({
     code: DiscountCodeString,
@@ -118,17 +137,22 @@ export const DiscountCodeCreateSchema = z
     gift_product_ids: GiftProductIds,
     gift_quantity: GiftQuantity,
     eligible_customer_emails: EligibleCustomerEmails,
+    // Legacy boolean — derived from combine_mode at save-time. Kept here so
+    // existing API callers that still send `combinable` are accepted.
     combinable: z.boolean().optional().default(false),
+    combine_mode: CombineModeSchema.optional().default('none'),
+    excluded_code_ids: ExcludedCodeIds,
     channels: ChannelsSchema,
   })
   .refine(valueValid, valueValidIssue)
   .refine(scopeIsConsistent, scopeIssue)
-  .refine(freeGiftConfigOk, freeGiftIssue);
+  .refine(freeGiftConfigOk, freeGiftIssue)
+  .refine(combineModeConfigOk, combineModeIssue);
 
 // Update lets every field be optional. `partial()` can't sit on a refined
 // schema directly, so unwrap the inner ZodObject through every refinement
-// layer (Create has three: value, scope, free-gift).
-export const DiscountCodeUpdateSchema = DiscountCodeCreateSchema._def.schema._def.schema._def.schema
+// layer (Create has four: value, scope, free-gift, combine-mode).
+export const DiscountCodeUpdateSchema = DiscountCodeCreateSchema._def.schema._def.schema._def.schema._def.schema
   .partial()
   .refine(
     (d) => {
@@ -146,7 +170,12 @@ export const DiscountCodeUpdateSchema = DiscountCodeCreateSchema._def.schema._de
   // partial update that doesn't touch scope is allowed.
   .refine((d) => (d.applies_to == null ? true : scopeIsConsistent(d)), scopeIssue)
   // Free-gift check only when type is included in the patch.
-  .refine((d) => (d.type == null ? true : freeGiftConfigOk(d)), freeGiftIssue);
+  .refine((d) => (d.type == null ? true : freeGiftConfigOk(d)), freeGiftIssue)
+  // Combine-mode check only when combine_mode is in the patch.
+  .refine(
+    (d) => (d.combine_mode == null ? true : combineModeConfigOk(d)),
+    combineModeIssue,
+  );
 
 export const DiscountCodeQuerySchema = z.object({
   q: z.string().trim().min(1).max(64).optional(),
@@ -157,6 +186,42 @@ export const DiscountCodeQuerySchema = z.object({
 
 export const DiscountTypeEnum = DiscountTypeSchema;
 export const AppliesToEnum = AppliesToSchema;
+export const CombineModeEnum = CombineModeSchema;
+
+/**
+ * Can these two discounts be applied to the same cart? Symmetric: returns
+ * true only if BOTH sides permit each other. Called server-side at
+ * validate / checkout when a customer applies a second code.
+ *
+ *   - Either combine_mode='none'      → false
+ *   - Either combine_mode='except' lists the other's id → false
+ *   - Otherwise (any mix of 'all' / 'except' with no exclusion match) → true
+ *
+ * The legacy boolean `combinable` is honoured as a fallback when
+ * combine_mode is absent (e.g. on rows that haven't been migrated yet).
+ */
+export function canCombineDiscounts(a, b) {
+  if (!a || !b) return false;
+  if (a.id && b.id && a.id === b.id) return false; // same code can't combine with itself
+
+  const modeOf = (d) => {
+    if (d.combine_mode === 'none' || d.combine_mode === 'all' || d.combine_mode === 'except') {
+      return d.combine_mode;
+    }
+    return d.combinable ? 'all' : 'none';
+  };
+
+  const aMode = modeOf(a);
+  const bMode = modeOf(b);
+  if (aMode === 'none' || bMode === 'none') return false;
+
+  const aExcl = Array.isArray(a.excluded_code_ids) ? a.excluded_code_ids : [];
+  const bExcl = Array.isArray(b.excluded_code_ids) ? b.excluded_code_ids : [];
+  if (aMode === 'except' && b.id && aExcl.includes(b.id)) return false;
+  if (bMode === 'except' && a.id && bExcl.includes(a.id)) return false;
+
+  return true;
+}
 
 /**
  * Is this customer allowed to redeem the discount? Case-insensitive match

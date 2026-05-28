@@ -39,9 +39,11 @@ export {
   DiscountCodeQuerySchema,
   DiscountTypeEnum,
   AppliesToEnum,
+  CombineModeEnum,
   isProductEligibleForDiscount,
   applyDiscountToLines,
   isCustomerEligibleForDiscount,
+  canCombineDiscounts,
 } from './discount-code.js';
 export { UpdateStoreSettingsSchema } from './store-settings.js';
 export {

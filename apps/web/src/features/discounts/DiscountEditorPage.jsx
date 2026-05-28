@@ -8,12 +8,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { I } from '@/components/ui/icon';
 import { useAuth } from '@/lib/auth';
 import { useProducts, flattenProducts } from '@/lib/queries/product';
 import { useCategories } from '@/lib/queries/category';
+import { useDiscountCodes, flattenDiscountCodes } from '@/lib/queries/discount-code';
 import { ConfirmModal } from '../products/ConfirmModal';
 import { DISCOUNT_TYPES } from './DiscountsList';
 import { TagInput } from '../products/TagInput';
@@ -37,6 +37,8 @@ const EMPTY = {
   gift_quantity: 1,
   eligible_customer_emails: [],
   combinable: false,
+  combine_mode: 'none',
+  excluded_code_ids: [],
   channels: { storefront: true, pos: true, wholesale: false },
   is_active: false,
   description: '',
@@ -80,6 +82,15 @@ function defaultsFrom(discount) {
       ? discount.eligible_customer_emails
       : [],
     combinable: !!discount.combinable,
+    combine_mode:
+      discount.combine_mode === 'none' ||
+      discount.combine_mode === 'all' ||
+      discount.combine_mode === 'except'
+        ? discount.combine_mode
+        : discount.combinable
+          ? 'all'
+          : 'none',
+    excluded_code_ids: Array.isArray(discount.excluded_code_ids) ? discount.excluded_code_ids : [],
     channels: discount.channels || { storefront: true, pos: true, wholesale: false },
     is_active: !!discount.is_active,
     description: discount.description ?? '',
@@ -115,6 +126,15 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
   const products = useMemo(() => flattenProducts(productsQ), [productsQ]);
   const categoriesQ = useCategories(workspaceId);
   const categories = categoriesQ.data || [];
+
+  // Other discount codes in this workspace, used by the "Exclude these
+  // codes" picker. The current code is filtered out so it can't list
+  // itself as a mutual exclusion.
+  const allDiscountsQ = useDiscountCodes(workspaceId, { limit: 200 });
+  const otherDiscounts = useMemo(() => {
+    const list = flattenDiscountCodes(allDiscountsQ);
+    return discount?.id ? list.filter((d) => d.id !== discount.id) : list;
+  }, [allDiscountsQ, discount?.id]);
 
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
@@ -525,18 +545,31 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
                 <FieldError msg={errors.expiry_date?.message} />
               </div>
             </div>
-            <div className="mt-3 max-w-md">
+            <div className="mt-5 pt-5 border-t border-slate-100">
+              <p className="text-xs font-semibold text-slate-700 mb-1">Combinability</p>
+              <p className="text-[11px] text-slate-500 leading-relaxed mb-3">
+                Control whether this code can stack with other discounts at checkout.
+              </p>
               <Controller
                 control={control}
-                name="combinable"
+                name="combine_mode"
                 render={({ field }) => (
-                  <Checkbox
-                    checked={!!field.value}
-                    onCheckedChange={field.onChange}
-                    label="Can be combined with other discounts"
+                  <CombineModeSelect
+                    value={field.value || 'none'}
+                    onChange={field.onChange}
+                    excluded={values.excluded_code_ids || []}
+                    onExcludedChange={(ids) =>
+                      setValue('excluded_code_ids', ids, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                    otherDiscounts={otherDiscounts}
+                    excludedError={errors.excluded_code_ids?.message}
                   />
                 )}
               />
+              <FieldError msg={errors.combine_mode?.message} />
             </div>
           </Card>
 
@@ -1069,6 +1102,144 @@ function EmailAllowlist({ value, onChange }) {
           </>
         ) : null}
       </p>
+    </div>
+  );
+}
+
+// ─── Combine-mode select ───────────────────────────────────────────
+// 3-option radio + a conditional picker when "except" is chosen. The
+// picker lists other discount codes in the workspace so the merchant
+// can mark this code as mutually exclusive with specific codes.
+
+const COMBINE_OPTIONS = [
+  { id: 'none', label: 'Don’t combine', desc: 'Customer can apply only this code at checkout.' },
+  { id: 'all', label: 'Combine with any', desc: 'Stacks with any other combinable code.' },
+  {
+    id: 'except',
+    label: 'Combine, except…',
+    desc: 'Stacks with most codes, but block specific ones below.',
+  },
+];
+
+function CombineModeSelect({
+  value,
+  onChange,
+  excluded,
+  onExcludedChange,
+  otherDiscounts,
+  excludedError,
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {COMBINE_OPTIONS.map((opt) => {
+          const active = value === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => onChange(opt.id)}
+              className={cn(
+                'text-left flex items-start gap-2 p-3 rounded-lg border transition-colors',
+                active ? 'border-slate-900 bg-slate-50' : 'border-slate-200 hover:border-slate-300',
+              )}
+            >
+              <span
+                className={cn(
+                  'w-4 h-4 mt-0.5 rounded-full border-2 flex items-center justify-center shrink-0',
+                  active ? 'border-slate-900 bg-slate-900' : 'border-slate-300',
+                )}
+              >
+                {active && <span className="block w-1.5 h-1.5 rounded-full bg-white" />}
+              </span>
+              <span className="min-w-0">
+                <span className="text-sm font-medium text-slate-900 block">{opt.label}</span>
+                <span className="text-[11px] text-slate-500 leading-relaxed">{opt.desc}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {value === 'except' && (
+        <DiscountCodePicker
+          discounts={otherDiscounts || []}
+          selected={excluded || []}
+          onChange={onExcludedChange}
+        />
+      )}
+      {excludedError ? <p className="text-xs text-red-500">{excludedError}</p> : null}
+    </div>
+  );
+}
+
+function DiscountCodePicker({ discounts, selected, onChange }) {
+  const [q, setQ] = useState('');
+  const sel = new Set(selected);
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return discounts;
+    return discounts.filter((d) =>
+      `${d.code || ''} ${d.name || ''}`.toLowerCase().includes(needle),
+    );
+  }, [discounts, q]);
+  const toggle = (id) => {
+    const next = new Set(sel);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onChange([...next]);
+  };
+
+  if (discounts.length === 0) {
+    return (
+      <p className="px-3 py-3 text-xs text-slate-400 text-center border border-dashed border-slate-200 rounded-lg">
+        No other discount codes exist yet in this workspace.
+      </p>
+    );
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <Label className="text-xs">Exclude these codes ({selected.length} selected)</Label>
+        {selected.length > 0 && (
+          <button
+            type="button"
+            onClick={() => onChange([])}
+            className="text-[11px] text-slate-500 hover:text-slate-900"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+      <div className="relative mb-2">
+        <I.search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search by code or name…"
+          className="pl-8 h-9"
+        />
+      </div>
+      <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
+        {filtered.length === 0 ? (
+          <p className="px-3 py-4 text-xs text-slate-400 text-center">No codes match.</p>
+        ) : (
+          filtered.map((d) => {
+            const on = sel.has(d.id);
+            return (
+              <label
+                key={d.id}
+                className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-slate-50 cursor-pointer"
+              >
+                <input type="checkbox" checked={on} onChange={() => toggle(d.id)} className="rounded" />
+                <span className="font-mono text-xs font-semibold text-slate-900 w-28 truncate">{d.code}</span>
+                <span className="flex-1 truncate text-slate-700">{d.name || '—'}</span>
+              </label>
+            );
+          })
+        )}
+      </div>
     </div>
   );
 }
