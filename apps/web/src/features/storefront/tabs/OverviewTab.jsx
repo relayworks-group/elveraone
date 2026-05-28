@@ -41,10 +41,7 @@ export function OverviewTab({ settings, pages, workspace, onEditHome }) {
   const storeUrl = viewStoreUrl({ settings, workspace });
   const domain = storeHost({ settings, workspace });
 
-  const checklist = useMemo(
-    () => buildChecklist({ settings, pages, stats }),
-    [settings, pages, stats],
-  );
+  const checklist = useMemo(() => buildChecklist({ settings, pages, stats }), [settings, pages, stats]);
   const completed = checklist.filter((c) => c.done).length;
   const percent = Math.round((completed / checklist.length) * 100);
 
@@ -95,7 +92,11 @@ export function OverviewTab({ settings, pages, workspace, onEditHome }) {
                     item.done ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400',
                   )}
                 >
-                  {item.done ? <I.check size={12} /> : <span className="w-1.5 h-1.5 rounded-full bg-current" />}
+                  {item.done ? (
+                    <I.check size={12} />
+                  ) : (
+                    <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                  )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <p
@@ -118,7 +119,12 @@ export function OverviewTab({ settings, pages, workspace, onEditHome }) {
           <div className="grid grid-cols-2 gap-3">
             <SnapshotCell icon={I.file} label="Pages" value={pages.length} sub={`${stats.livePages} live`} />
             <SnapshotCell icon={I.layers} label="Blocks" value={stats.totalBlocks} sub="across all pages" />
-            <SnapshotCell icon={I.pkg} label="Products" value={products.length} sub={`${stats.activeProducts} active`} />
+            <SnapshotCell
+              icon={I.pkg}
+              label="Products"
+              value={products.length}
+              sub={`${stats.activeProducts} active`}
+            />
             <SnapshotCell icon={I.tag} label="Categories" value={stats.categories} sub="defined" />
           </div>
           <div className="border-t border-slate-100 mt-4 pt-4">
@@ -132,7 +138,16 @@ export function OverviewTab({ settings, pages, workspace, onEditHome }) {
                 hint={storeUrl || 'No domain configured yet'}
                 disabled={!storeUrl}
               />
-              <QuickLink onClick={onEditHome} icon={I.edit} label="Edit homepage" hint={stats.homeExists ? `${stats.homeBlocks} block${stats.homeBlocks === 1 ? '' : 's'}` : 'Create the home page'} />
+              <QuickLink
+                onClick={onEditHome}
+                icon={I.edit}
+                label="Edit homepage"
+                hint={
+                  stats.homeExists
+                    ? `${stats.homeBlocks} block${stats.homeBlocks === 1 ? '' : 's'}`
+                    : 'Create the home page'
+                }
+              />
             </div>
           </div>
         </Card>
@@ -146,8 +161,7 @@ export function OverviewTab({ settings, pages, workspace, onEditHome }) {
             <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
               Visit, revenue and traffic-source breakdowns will appear here once the storefront starts
               receiving real traffic. Connect Google Analytics or Meta Pixel from{' '}
-              <span className="font-medium text-slate-700">Settings → Integrations</span> to start
-              tracking.
+              <span className="font-medium text-slate-700">Settings → Integrations</span> to start tracking.
             </p>
           </div>
         </div>
@@ -160,7 +174,10 @@ export function OverviewTab({ settings, pages, workspace, onEditHome }) {
         ) : (
           <div className="space-y-1">
             {pages.slice(0, 8).map((p) => (
-              <div key={p.id} className="flex items-center gap-3 py-2 border-b border-slate-100 last:border-0">
+              <div
+                key={p.id}
+                className="flex items-center gap-3 py-2 border-b border-slate-100 last:border-0"
+              >
                 <span className="font-mono text-[10px] text-slate-500 w-40 truncate">{pathOf(p)}</span>
                 <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
                   <div
@@ -238,14 +255,20 @@ function StoreHeader({ settings, domain, stats, storeUrl, onEditHome }) {
             rel="noreferrer noopener"
             className={cn(
               'inline-flex items-center gap-1.5 text-sm mt-1',
-              storeUrl ? 'text-slate-700 hover:text-slate-900' : 'text-slate-400 cursor-not-allowed pointer-events-none',
+              storeUrl
+                ? 'text-slate-700 hover:text-slate-900'
+                : 'text-slate-400 cursor-not-allowed pointer-events-none',
             )}
           >
             {domain} <I.external size={12} />
           </a>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
-            <StoreKpi label="Pages" value={stats.livePages + stats.draftPages} sub={`${stats.livePages} live`} />
+            <StoreKpi
+              label="Pages"
+              value={stats.livePages + stats.draftPages}
+              sub={`${stats.livePages} live`}
+            />
             <StoreKpi label="Blocks" value={stats.totalBlocks} sub="placed across pages" />
             <StoreKpi label="Products" value={stats.activeProducts} sub="active in catalogue" />
             <StoreKpi label="Categories" value={stats.categories} sub="defined" />
@@ -355,14 +378,49 @@ function buildChecklist({ settings, pages, stats }) {
   const hasPublished = pages.some((p) => p.is_published);
 
   return [
-    { id: 'identity', label: 'Set your store name', hint: 'Identifies your store everywhere.', done: hasIdentity },
-    { id: 'contact', label: 'Add contact details', hint: 'Email or phone customers can reach you on.', done: hasContact },
+    {
+      id: 'identity',
+      label: 'Set your store name',
+      hint: 'Identifies your store everywhere.',
+      done: hasIdentity,
+    },
+    {
+      id: 'contact',
+      label: 'Add contact details',
+      hint: 'Email or phone customers can reach you on.',
+      done: hasContact,
+    },
     { id: 'home', label: 'Build your home page', hint: 'Drop in a hero and a product grid.', done: hasHome },
-    { id: 'content', label: 'Add at least one block', hint: 'A storefront needs content to render.', done: hasContent },
-    { id: 'catalogue', label: 'List at least one product', hint: 'Active products appear on the storefront.', done: hasCatalogue },
-    { id: 'nav', label: 'Set top-level navigation', hint: 'Visitors need a way to move around.', done: hasNav },
+    {
+      id: 'content',
+      label: 'Add at least one block',
+      hint: 'A storefront needs content to render.',
+      done: hasContent,
+    },
+    {
+      id: 'catalogue',
+      label: 'List at least one product',
+      hint: 'Active products appear on the storefront.',
+      done: hasCatalogue,
+    },
+    {
+      id: 'nav',
+      label: 'Set top-level navigation',
+      hint: 'Visitors need a way to move around.',
+      done: hasNav,
+    },
     { id: 'pay', label: 'Enable a payment method', hint: 'Stripe, PayPal or Afterpay.', done: hasPayments },
-    { id: 'domain', label: 'Connect a custom domain (optional)', hint: 'Point your domain at the storefront.', done: hasDomain },
-    { id: 'publish', label: 'Publish at least one page', hint: 'Switch the home page to Published.', done: hasPublished },
+    {
+      id: 'domain',
+      label: 'Connect a custom domain (optional)',
+      hint: 'Point your domain at the storefront.',
+      done: hasDomain,
+    },
+    {
+      id: 'publish',
+      label: 'Publish at least one page',
+      hint: 'Switch the home page to Published.',
+      done: hasPublished,
+    },
   ];
 }

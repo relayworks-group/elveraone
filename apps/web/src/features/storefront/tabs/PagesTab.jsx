@@ -44,10 +44,7 @@ export function PagesTab({ workspaceId, pages, loading, onEdit }) {
     return pages.filter((p) => {
       if (type !== 'all' && p.page_type !== type) return false;
       if (!lower) return true;
-      return (
-        (p.title || '').toLowerCase().includes(lower) ||
-        (p.slug || '').toLowerCase().includes(lower)
-      );
+      return (p.title || '').toLowerCase().includes(lower) || (p.slug || '').toLowerCase().includes(lower);
     });
   }, [pages, q, type]);
 
@@ -104,9 +101,7 @@ function PagesTable({ rows, onEdit, onCreate }) {
       <Card className="p-12 text-center">
         <I.file size={28} className="mx-auto text-slate-300 mb-3" />
         <p className="text-sm font-medium text-slate-700">No pages match</p>
-        <p className="text-xs text-slate-500 mt-1 mb-4">
-          Start with the homepage or build a custom page.
-        </p>
+        <p className="text-xs text-slate-500 mt-1 mb-4">Start with the homepage or build a custom page.</p>
         <Button variant="outline" size="sm" onClick={onCreate}>
           <I.plus size={12} /> New page
         </Button>
@@ -120,11 +115,21 @@ function PagesTable({ rows, onEdit, onCreate }) {
         <table className="w-full text-sm">
           <thead className="bg-slate-50/60 border-b border-slate-200">
             <tr className="text-left">
-              <th className="px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Page</th>
-              <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Type</th>
-              <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 text-right">Blocks</th>
-              <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Last edit</th>
-              <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Status</th>
+              <th className="px-4 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Page
+              </th>
+              <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Type
+              </th>
+              <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500 text-right">
+                Blocks
+              </th>
+              <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Last edit
+              </th>
+              <th className="px-3 py-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Status
+              </th>
               <th className="w-32 px-3 py-2.5"></th>
             </tr>
           </thead>
@@ -152,7 +157,9 @@ function PagesTable({ rows, onEdit, onCreate }) {
                     </div>
                   </td>
                   <td className="px-3 py-3 align-middle">
-                    <Badge tone="slate" size="sm">{TYPE_LABELS[p.page_type]}</Badge>
+                    <Badge tone="slate" size="sm">
+                      {TYPE_LABELS[p.page_type]}
+                    </Badge>
                   </td>
                   <td className="px-3 py-3 align-middle text-right">
                     <span className="font-mono text-sm text-slate-700 tabular-nums">

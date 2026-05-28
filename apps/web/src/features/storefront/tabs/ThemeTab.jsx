@@ -80,8 +80,8 @@ export function ThemeTab({ settings, onApply, saving }) {
         <div>
           <p className="text-sm font-semibold">Theme changes preview before going live</p>
           <p className="text-xs text-slate-300 mt-0.5 leading-relaxed">
-            Hit Preview to see your real content with the candidate theme. Apply when you're happy —
-            visitors keep seeing the current theme until then.
+            Hit Preview to see your real content with the candidate theme. Apply when you're happy — visitors
+            keep seeing the current theme until then.
           </p>
         </div>
       </div>
@@ -92,14 +92,21 @@ export function ThemeTab({ settings, onApply, saving }) {
           return (
             <Card
               key={t.id}
-              className={cn('overflow-hidden transition-all', isCurrent ? 'ring-2 ring-slate-900' : 'hover:border-slate-300')}
+              className={cn(
+                'overflow-hidden transition-all',
+                isCurrent ? 'ring-2 ring-slate-900' : 'hover:border-slate-300',
+              )}
             >
               <ThemePreview kind={t.preview} />
               <div className="p-4 flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <p className="font-semibold text-slate-900">{t.name}</p>
-                    {isCurrent && <Badge tone="green" size="xs">Current</Badge>}
+                    {isCurrent && (
+                      <Badge tone="green" size="xs">
+                        Current
+                      </Badge>
+                    )}
                   </div>
                   <p className="text-xs text-slate-500 mt-1 leading-relaxed">{t.desc}</p>
                 </div>

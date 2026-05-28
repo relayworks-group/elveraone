@@ -174,13 +174,28 @@ const BlockId = z.string().trim().min(1).max(26);
 export const BlockSchema = z.discriminatedUnion('type', [
   z.object({ id: BlockId, type: z.literal('hero'), data: HeroBlockData, style: BlockStyleSchema }),
   z.object({ id: BlockId, type: z.literal('products'), data: ProductsBlockData, style: BlockStyleSchema }),
-  z.object({ id: BlockId, type: z.literal('categories'), data: CategoriesBlockData, style: BlockStyleSchema }),
+  z.object({
+    id: BlockId,
+    type: z.literal('categories'),
+    data: CategoriesBlockData,
+    style: BlockStyleSchema,
+  }),
   z.object({ id: BlockId, type: z.literal('text'), data: TextBlockData, style: BlockStyleSchema }),
   z.object({ id: BlockId, type: z.literal('image_text'), data: ImageTextBlockData, style: BlockStyleSchema }),
   z.object({ id: BlockId, type: z.literal('features'), data: FeaturesBlockData, style: BlockStyleSchema }),
-  z.object({ id: BlockId, type: z.literal('featured_product'), data: FeaturedProductBlockData, style: BlockStyleSchema }),
+  z.object({
+    id: BlockId,
+    type: z.literal('featured_product'),
+    data: FeaturedProductBlockData,
+    style: BlockStyleSchema,
+  }),
   z.object({ id: BlockId, type: z.literal('faq'), data: FaqBlockData, style: BlockStyleSchema }),
-  z.object({ id: BlockId, type: z.literal('hotspot_image'), data: HotspotImageBlockData, style: BlockStyleSchema }),
+  z.object({
+    id: BlockId,
+    type: z.literal('hotspot_image'),
+    data: HotspotImageBlockData,
+    style: BlockStyleSchema,
+  }),
 ]);
 
 // New / incoming blocks (POST): no id yet, the server issues one.

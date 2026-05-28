@@ -60,10 +60,7 @@ const IntegrationsSchema = z
   .strict()
   .nullable();
 
-const AliasDomainsSchema = z
-  .array(z.string().trim().min(1).max(255))
-  .max(10)
-  .nullable();
+const AliasDomainsSchema = z.array(z.string().trim().min(1).max(255)).max(10).nullable();
 
 const ShippingZoneSchema = z
   .object({

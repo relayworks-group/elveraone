@@ -95,7 +95,9 @@ export function Storefront() {
             onClick={() => setTab(t.id)}
             className={cn(
               'relative inline-flex items-center gap-2 pb-3 text-sm font-medium border-b-2 transition-colors -mb-px',
-              tab === t.id ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-900',
+              tab === t.id
+                ? 'border-slate-900 text-slate-900'
+                : 'border-transparent text-slate-500 hover:text-slate-900',
             )}
           >
             {t.label}
@@ -123,12 +125,7 @@ export function Storefront() {
       )}
 
       {tab === 'pages' && (
-        <PagesTab
-          workspaceId={workspaceId}
-          pages={pages}
-          loading={pagesQ.isLoading}
-          onEdit={openEditor}
-        />
+        <PagesTab workspaceId={workspaceId} pages={pages} loading={pagesQ.isLoading} onEdit={openEditor} />
       )}
 
       {tab === 'theme' && (
@@ -146,9 +143,7 @@ export function Storefront() {
         />
       )}
 
-      {tab === 'settings' && settings ? (
-        <SettingsTab workspaceId={workspaceId} settings={settings} />
-      ) : null}
+      {tab === 'settings' && settings ? <SettingsTab workspaceId={workspaceId} settings={settings} /> : null}
     </PageShell>
   );
 }

@@ -36,7 +36,9 @@ export function SettingsTab({ workspaceId, settings }) {
                 onClick={() => setActive(s.id)}
                 className={cn(
                   'w-full text-left px-3 py-1.5 rounded-md text-sm transition-colors',
-                  active === s.id ? 'bg-slate-900 text-white font-medium' : 'text-slate-600 hover:bg-slate-50',
+                  active === s.id
+                    ? 'bg-slate-900 text-white font-medium'
+                    : 'text-slate-600 hover:bg-slate-50',
                 )}
               >
                 {s.label}
@@ -130,22 +132,47 @@ function GeneralSettings({ workspaceId, settings }) {
         <p className="text-xs text-slate-500 mb-5">Basic information about your storefront.</p>
         <div className="space-y-4 max-w-lg">
           <Field label="Store name">
-            <Input value={form.store_name} onChange={(e) => set('store_name', e.target.value)} placeholder="My Store" />
+            <Input
+              value={form.store_name}
+              onChange={(e) => set('store_name', e.target.value)}
+              placeholder="My Store"
+            />
           </Field>
           <Field label="Tagline">
-            <Input value={form.store_tagline} onChange={(e) => set('store_tagline', e.target.value)} placeholder="Built with care." />
+            <Input
+              value={form.store_tagline}
+              onChange={(e) => set('store_tagline', e.target.value)}
+              placeholder="Built with care."
+            />
           </Field>
           <Field label="Contact email">
-            <Input type="email" value={form.store_email} onChange={(e) => set('store_email', e.target.value)} placeholder="hello@example.com" />
+            <Input
+              type="email"
+              value={form.store_email}
+              onChange={(e) => set('store_email', e.target.value)}
+              placeholder="hello@example.com"
+            />
           </Field>
           <Field label="Phone">
-            <Input value={form.store_phone} onChange={(e) => set('store_phone', e.target.value)} placeholder="+61 …" />
+            <Input
+              value={form.store_phone}
+              onChange={(e) => set('store_phone', e.target.value)}
+              placeholder="+61 …"
+            />
           </Field>
           <Field label="Address">
-            <Textarea rows={2} value={form.store_address} onChange={(e) => set('store_address', e.target.value)} />
+            <Textarea
+              rows={2}
+              value={form.store_address}
+              onChange={(e) => set('store_address', e.target.value)}
+            />
           </Field>
           <Field label="ABN / ACN">
-            <Input value={form.abn_acn} onChange={(e) => set('abn_acn', e.target.value)} placeholder="AU business number" />
+            <Input
+              value={form.abn_acn}
+              onChange={(e) => set('abn_acn', e.target.value)}
+              placeholder="AU business number"
+            />
           </Field>
           <div className="flex items-end justify-between pt-1">
             <div>
@@ -261,8 +288,16 @@ function DomainRow({ domain, primary, alias, ssl, onRemove }) {
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <p className="font-mono text-sm font-semibold text-slate-900 truncate">{domain}</p>
-          {primary && <Badge tone="slate" size="xs">Default</Badge>}
-          {alias && <Badge tone="slate" size="xs">Alias</Badge>}
+          {primary && (
+            <Badge tone="slate" size="xs">
+              Default
+            </Badge>
+          )}
+          {alias && (
+            <Badge tone="slate" size="xs">
+              Alias
+            </Badge>
+          )}
         </div>
       </div>
       {ssl && (
@@ -313,10 +348,18 @@ function ThemeBrandingSettings({ workspaceId, settings }) {
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl">
           <Field label="Logo URL" hint="Direct image URL. Upload via Settings → Files (coming).">
-            <Input value={form.store_logo} onChange={(e) => set('store_logo', e.target.value)} placeholder="https://…/logo.png" />
+            <Input
+              value={form.store_logo}
+              onChange={(e) => set('store_logo', e.target.value)}
+              placeholder="https://…/logo.png"
+            />
           </Field>
           <Field label="Logo size" hint="e.g. 48px, 3rem">
-            <Input value={form.store_logo_size} onChange={(e) => set('store_logo_size', e.target.value)} placeholder="48px" />
+            <Input
+              value={form.store_logo_size}
+              onChange={(e) => set('store_logo_size', e.target.value)}
+              placeholder="48px"
+            />
           </Field>
           <Field label="Heading colour">
             <ColorInput value={form.global_heading_color} onChange={(v) => set('global_heading_color', v)} />
@@ -391,7 +434,8 @@ function NavigationSettings({ workspaceId, settings }) {
   };
   const removeLink = (i) =>
     setForm({ ...form, navigation_links: form.navigation_links.filter((_, idx) => idx !== i) });
-  const addLink = () => setForm({ ...form, navigation_links: [...form.navigation_links, { label: '', url: '/' }] });
+  const addLink = () =>
+    setForm({ ...form, navigation_links: [...form.navigation_links, { label: '', url: '/' }] });
   const moveLink = (i, dir) => {
     const ni = dir === 'up' ? i - 1 : i + 1;
     if (ni < 0 || ni >= form.navigation_links.length) return;
@@ -406,7 +450,9 @@ function NavigationSettings({ workspaceId, settings }) {
         <div className="flex items-center justify-between mb-3">
           <div>
             <p className="text-sm font-semibold text-slate-900">Main navigation</p>
-            <p className="text-xs text-slate-500 mt-0.5">Reorder with arrows. Appears in the header on every page.</p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Reorder with arrows. Appears in the header on every page.
+            </p>
           </div>
           <Button variant="outline" size="sm" onClick={addLink}>
             <I.plus size={12} /> Add menu item
@@ -421,17 +467,38 @@ function NavigationSettings({ workspaceId, settings }) {
             form.navigation_links.map((m, i) => (
               <div key={i} className="flex items-center gap-3 p-3 rounded-lg border border-slate-200">
                 <div className="flex flex-col gap-0.5">
-                  <button onClick={() => moveLink(i, 'up')} disabled={i === 0} className="w-5 h-5 rounded text-slate-400 hover:bg-slate-100 disabled:opacity-30">
+                  <button
+                    onClick={() => moveLink(i, 'up')}
+                    disabled={i === 0}
+                    className="w-5 h-5 rounded text-slate-400 hover:bg-slate-100 disabled:opacity-30"
+                  >
                     <I.chevUp size={11} />
                   </button>
-                  <button onClick={() => moveLink(i, 'down')} disabled={i === form.navigation_links.length - 1} className="w-5 h-5 rounded text-slate-400 hover:bg-slate-100 disabled:opacity-30">
+                  <button
+                    onClick={() => moveLink(i, 'down')}
+                    disabled={i === form.navigation_links.length - 1}
+                    className="w-5 h-5 rounded text-slate-400 hover:bg-slate-100 disabled:opacity-30"
+                  >
                     <I.chevDown size={11} />
                   </button>
                 </div>
                 <I.grip size={14} className="text-slate-300" />
-                <Input value={m.label} onChange={(e) => setLink(i, { label: e.target.value })} placeholder="Label" className="flex-1" />
-                <Input value={m.url} onChange={(e) => setLink(i, { url: e.target.value })} placeholder="/path-or-url" className="flex-1 font-mono" />
-                <button onClick={() => removeLink(i)} className="w-7 h-7 rounded-md hover:bg-rose-50 text-slate-400 hover:text-rose-600 flex items-center justify-center">
+                <Input
+                  value={m.label}
+                  onChange={(e) => setLink(i, { label: e.target.value })}
+                  placeholder="Label"
+                  className="flex-1"
+                />
+                <Input
+                  value={m.url}
+                  onChange={(e) => setLink(i, { url: e.target.value })}
+                  placeholder="/path-or-url"
+                  className="flex-1 font-mono"
+                />
+                <button
+                  onClick={() => removeLink(i)}
+                  className="w-7 h-7 rounded-md hover:bg-rose-50 text-slate-400 hover:text-rose-600 flex items-center justify-center"
+                >
                   <I.trash size={12} />
                 </button>
               </div>
@@ -474,8 +541,7 @@ function CheckoutSettings({ workspaceId, settings }) {
     guest_checkout_enabled: settings?.guest_checkout_enabled ?? true,
   };
   const { form, setForm, dirty } = useDirtyForm(seed);
-  const setPay = (k, v) =>
-    setForm({ ...form, payment_methods: { ...form.payment_methods, [k]: v } });
+  const setPay = (k, v) => setForm({ ...form, payment_methods: { ...form.payment_methods, [k]: v } });
 
   const save = async () => {
     try {
@@ -605,7 +671,13 @@ function TaxesShippingSettings({ workspaceId, settings }) {
       ...form,
       shipping_zones: [
         ...form.shipping_zones,
-        { id: `tmp-${Math.random().toString(36).slice(2, 8)}`, label: 'New zone', countries: ['AU'], rate: 0, free_over: null },
+        {
+          id: `tmp-${Math.random().toString(36).slice(2, 8)}`,
+          label: 'New zone',
+          countries: ['AU'],
+          rate: 0,
+          free_over: null,
+        },
       ],
     });
 
@@ -658,9 +730,16 @@ function TaxesShippingSettings({ workspaceId, settings }) {
         ) : (
           <div className="space-y-3">
             {form.shipping_zones.map((z, i) => (
-              <div key={z.id || i} className="p-3 rounded-lg border border-slate-200 grid grid-cols-1 md:grid-cols-[1.5fr_2fr_1fr_1fr_auto] gap-2 items-end">
+              <div
+                key={z.id || i}
+                className="p-3 rounded-lg border border-slate-200 grid grid-cols-1 md:grid-cols-[1.5fr_2fr_1fr_1fr_auto] gap-2 items-end"
+              >
                 <Field label="Label">
-                  <Input value={z.label || ''} onChange={(e) => setZone(i, { label: e.target.value })} placeholder="Australia" />
+                  <Input
+                    value={z.label || ''}
+                    onChange={(e) => setZone(i, { label: e.target.value })}
+                    placeholder="Australia"
+                  />
                 </Field>
                 <Field label="Countries (ISO codes)" hint="Comma-separated. e.g. AU, NZ">
                   <Input
@@ -770,7 +849,9 @@ function SeoSettings({ workspaceId, settings }) {
             <Input
               value={form.seo_title}
               onChange={(e) => set('seo_title', e.target.value.slice(0, 160))}
-              placeholder={settings?.store_name ? `${settings.store_name} · Australia` : 'Your store · Australia'}
+              placeholder={
+                settings?.store_name ? `${settings.store_name} · Australia` : 'Your store · Australia'
+              }
             />
           </Field>
           <Field label="Meta description" hint={`${descLen}/160 characters · target 150–160`}>
@@ -781,7 +862,10 @@ function SeoSettings({ workspaceId, settings }) {
               placeholder="A short description visitors see in search results."
             />
           </Field>
-          <Field label="Social share image (URL)" hint="1200×630 recommended. Used by Facebook, X, LinkedIn previews.">
+          <Field
+            label="Social share image (URL)"
+            hint="1200×630 recommended. Used by Facebook, X, LinkedIn previews."
+          >
             <Input
               value={form.og_image_url}
               onChange={(e) => set('og_image_url', e.target.value)}
@@ -790,16 +874,18 @@ function SeoSettings({ workspaceId, settings }) {
           </Field>
 
           <div className="border-t border-slate-100 pt-4">
-            <p className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-2">Search preview</p>
+            <p className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-2">
+              Search preview
+            </p>
             <div className="p-4 rounded-lg border border-slate-200 bg-white">
-              <p className="text-xs text-emerald-700">
-                {settings?.custom_domain || 'yourstore.example.com'}
-              </p>
+              <p className="text-xs text-emerald-700">{settings?.custom_domain || 'yourstore.example.com'}</p>
               <p className="text-base text-blue-700 mt-0.5 font-medium leading-tight">
                 {form.seo_title || settings?.store_name || 'Your store · Untitled'}
               </p>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                {form.seo_description || settings?.store_tagline || 'Add a meta description so this looks great in search results.'}
+                {form.seo_description ||
+                  settings?.store_tagline ||
+                  'Add a meta description so this looks great in search results.'}
               </p>
             </div>
           </div>
@@ -893,12 +979,11 @@ function IntegrationsSettings({ workspaceId, settings }) {
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Connected
                     </Badge>
                   ) : (
-                    <Badge tone="slate" size="sm">Not connected</Badge>
+                    <Badge tone="slate" size="sm">
+                      Not connected
+                    </Badge>
                   )}
-                  <Switch
-                    checked={!!cur.enabled}
-                    onCheckedChange={(v) => setOne(it.key, { enabled: v })}
-                  />
+                  <Switch checked={!!cur.enabled} onCheckedChange={(v) => setOne(it.key, { enabled: v })} />
                 </div>
                 {cur.enabled ? (
                   <Input

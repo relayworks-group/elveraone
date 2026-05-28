@@ -133,14 +133,26 @@ function StylePanel({ style, onUpdate }) {
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Font size" hint="e.g. 1rem, 18px">
-          <Input value={s.font_size || ''} placeholder="default" onChange={(e) => patch('font_size', e.target.value)} />
+          <Input
+            value={s.font_size || ''}
+            placeholder="default"
+            onChange={(e) => patch('font_size', e.target.value)}
+          />
         </Field>
         <Field label="Min height" hint="e.g. 480px">
-          <Input value={s.height || ''} placeholder="auto" onChange={(e) => patch('height', e.target.value)} />
+          <Input
+            value={s.height || ''}
+            placeholder="auto"
+            onChange={(e) => patch('height', e.target.value)}
+          />
         </Field>
       </div>
       <Field label="Vertical padding" hint="e.g. 4rem, 80px">
-        <Input value={s.padding_y || ''} placeholder="default" onChange={(e) => patch('padding_y', e.target.value)} />
+        <Input
+          value={s.padding_y || ''}
+          placeholder="default"
+          onChange={(e) => patch('padding_y', e.target.value)}
+        />
       </Field>
       <Field label="Alignment">
         <SegmentedControl
@@ -166,17 +178,29 @@ function HeroFields({ data, onUpdate }) {
         <Input value={data.heading || ''} onChange={(e) => patch('heading', e.target.value)} />
       </Field>
       <Field label="Subheading">
-        <Textarea rows={2} value={data.subheading || ''} onChange={(e) => patch('subheading', e.target.value)} />
+        <Textarea
+          rows={2}
+          value={data.subheading || ''}
+          onChange={(e) => patch('subheading', e.target.value)}
+        />
       </Field>
       <Field label="Background image (URL)">
-        <Input value={data.image || ''} placeholder="https://…" onChange={(e) => patch('image', e.target.value)} />
+        <Input
+          value={data.image || ''}
+          placeholder="https://…"
+          onChange={(e) => patch('image', e.target.value)}
+        />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="CTA label">
           <Input value={data.cta_label || ''} onChange={(e) => patch('cta_label', e.target.value)} />
         </Field>
         <Field label="CTA link">
-          <Input value={data.cta_url || ''} placeholder="/products" onChange={(e) => patch('cta_url', e.target.value)} />
+          <Input
+            value={data.cta_url || ''}
+            placeholder="/products"
+            onChange={(e) => patch('cta_url', e.target.value)}
+          />
         </Field>
       </div>
     </>
@@ -304,7 +328,11 @@ function ImageTextFields({ data, onUpdate }) {
         <Textarea rows={4} value={data.body || ''} onChange={(e) => patch('body', e.target.value)} />
       </Field>
       <Field label="Image URL">
-        <Input value={data.image || ''} placeholder="https://…" onChange={(e) => patch('image', e.target.value)} />
+        <Input
+          value={data.image || ''}
+          placeholder="https://…"
+          onChange={(e) => patch('image', e.target.value)}
+        />
       </Field>
       <Field label="Image position">
         <SegmentedControl
@@ -328,7 +356,11 @@ function FeaturesFields({ data, onUpdate }) {
     copy[i] = { ...copy[i], ...next };
     patch('items', copy);
   };
-  const remove = (i) => patch('items', items.filter((_, idx) => idx !== i));
+  const remove = (i) =>
+    patch(
+      'items',
+      items.filter((_, idx) => idx !== i),
+    );
   const add = () => patch('items', [...items, { icon: 'check', title: 'New feature', body: '' }]);
   return (
     <>
@@ -344,9 +376,22 @@ function FeaturesFields({ data, onUpdate }) {
                 <I.trash size={12} />
               </button>
             </div>
-            <Input value={it.icon || ''} placeholder="icon key (e.g. truck)" onChange={(e) => setItem(i, { icon: e.target.value })} />
-            <Input value={it.title || ''} placeholder="Title" onChange={(e) => setItem(i, { title: e.target.value })} />
-            <Textarea rows={2} value={it.body || ''} placeholder="Description" onChange={(e) => setItem(i, { body: e.target.value })} />
+            <Input
+              value={it.icon || ''}
+              placeholder="icon key (e.g. truck)"
+              onChange={(e) => setItem(i, { icon: e.target.value })}
+            />
+            <Input
+              value={it.title || ''}
+              placeholder="Title"
+              onChange={(e) => setItem(i, { title: e.target.value })}
+            />
+            <Textarea
+              rows={2}
+              value={it.body || ''}
+              placeholder="Description"
+              onChange={(e) => setItem(i, { body: e.target.value })}
+            />
           </div>
         ))}
       </div>
@@ -397,7 +442,11 @@ function FaqFields({ data, onUpdate }) {
     copy[i] = { ...copy[i], ...next };
     patch('items', copy);
   };
-  const remove = (i) => patch('items', items.filter((_, idx) => idx !== i));
+  const remove = (i) =>
+    patch(
+      'items',
+      items.filter((_, idx) => idx !== i),
+    );
   const add = () => patch('items', [...items, { question: 'New question?', answer: '' }]);
   return (
     <>
@@ -413,8 +462,17 @@ function FaqFields({ data, onUpdate }) {
                 <I.trash size={12} />
               </button>
             </div>
-            <Input value={it.question || ''} placeholder="Question" onChange={(e) => setItem(i, { question: e.target.value })} />
-            <Textarea rows={2} value={it.answer || ''} placeholder="Answer" onChange={(e) => setItem(i, { answer: e.target.value })} />
+            <Input
+              value={it.question || ''}
+              placeholder="Question"
+              onChange={(e) => setItem(i, { question: e.target.value })}
+            />
+            <Textarea
+              rows={2}
+              value={it.answer || ''}
+              placeholder="Answer"
+              onChange={(e) => setItem(i, { answer: e.target.value })}
+            />
           </div>
         ))}
       </div>
@@ -433,12 +491,20 @@ function HotspotImageFields({ data, onUpdate, products }) {
     copy[i] = { ...copy[i], ...next };
     patch('hotspots', copy);
   };
-  const remove = (i) => patch('hotspots', hotspots.filter((_, idx) => idx !== i));
+  const remove = (i) =>
+    patch(
+      'hotspots',
+      hotspots.filter((_, idx) => idx !== i),
+    );
   const add = () => patch('hotspots', [...hotspots, { x: 50, y: 50, product_id: '' }]);
   return (
     <>
       <Field label="Image URL">
-        <Input value={data.image || ''} placeholder="https://…" onChange={(e) => patch('image', e.target.value)} />
+        <Input
+          value={data.image || ''}
+          placeholder="https://…"
+          onChange={(e) => patch('image', e.target.value)}
+        />
       </Field>
       <div className="space-y-2">
         {hotspots.map((h, i) => (
@@ -450,8 +516,22 @@ function HotspotImageFields({ data, onUpdate, products }) {
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <Input type="number" min="0" max="100" value={h.x} onChange={(e) => setHotspot(i, { x: Number(e.target.value) })} placeholder="x %" />
-              <Input type="number" min="0" max="100" value={h.y} onChange={(e) => setHotspot(i, { y: Number(e.target.value) })} placeholder="y %" />
+              <Input
+                type="number"
+                min="0"
+                max="100"
+                value={h.x}
+                onChange={(e) => setHotspot(i, { x: Number(e.target.value) })}
+                placeholder="x %"
+              />
+              <Input
+                type="number"
+                min="0"
+                max="100"
+                value={h.y}
+                onChange={(e) => setHotspot(i, { y: Number(e.target.value) })}
+                placeholder="y %"
+              />
             </div>
             <select
               value={h.product_id || ''}
@@ -497,7 +577,9 @@ export function BlockInspector({ block, onUpdate, onDelete, onDuplicate, product
       <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50/40">
         <div className="min-w-0">
           <p className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Block</p>
-          <p className="text-sm font-bold text-slate-900 capitalize truncate">{block.type.replace('_', ' ')}</p>
+          <p className="text-sm font-bold text-slate-900 capitalize truncate">
+            {block.type.replace('_', ' ')}
+          </p>
         </div>
         <div className="flex items-center gap-1">
           {onDuplicate ? (
@@ -521,7 +603,9 @@ export function BlockInspector({ block, onUpdate, onDelete, onDuplicate, product
         </div>
       </div>
       <Section icon={I.edit} title="Content">
-        {Fields ? <Fields data={block.data || {}} onUpdate={updateData} products={products} categories={categories} /> : (
+        {Fields ? (
+          <Fields data={block.data || {}} onUpdate={updateData} products={products} categories={categories} />
+        ) : (
           <p className="text-xs text-slate-400">No editor for this block type.</p>
         )}
       </Section>

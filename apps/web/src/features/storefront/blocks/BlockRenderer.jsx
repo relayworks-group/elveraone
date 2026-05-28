@@ -82,9 +82,17 @@ function NavigationBar({ settings, storeBase }) {
   return (
     <header className="border-b border-slate-200 bg-white">
       <div className="max-w-6xl mx-auto px-6 py-4 flex items-center gap-6">
-        <a href={homeHref} className="flex items-center gap-2 font-bold tracking-tight" style={{ color: settings?.global_heading_color }}>
+        <a
+          href={homeHref}
+          className="flex items-center gap-2 font-bold tracking-tight"
+          style={{ color: settings?.global_heading_color }}
+        >
           {settings?.store_logo ? (
-            <img src={settings.store_logo} alt={settings?.store_name || 'logo'} style={{ height: settings?.store_logo_size || '32px' }} />
+            <img
+              src={settings.store_logo}
+              alt={settings?.store_name || 'logo'}
+              style={{ height: settings?.store_logo_size || '32px' }}
+            />
           ) : (
             <span className="text-lg">{settings?.store_name || 'Your Store'}</span>
           )}
@@ -92,7 +100,9 @@ function NavigationBar({ settings, storeBase }) {
         <nav className="ml-auto hidden md:flex items-center gap-6 text-sm text-slate-700">
           {links.length === 0 ? (
             <>
-              <a href={homeHref} className="hover:text-slate-900">Shop</a>
+              <a href={homeHref} className="hover:text-slate-900">
+                Shop
+              </a>
               <a className="hover:text-slate-900">About</a>
               <a className="hover:text-slate-900">Contact</a>
             </>
@@ -108,7 +118,10 @@ function NavigationBar({ settings, storeBase }) {
           <button className="w-9 h-9 rounded-md hover:bg-slate-100 inline-flex items-center justify-center text-slate-700">
             <I.search size={15} />
           </button>
-          <a href={cartHref} className="w-9 h-9 rounded-md hover:bg-slate-100 inline-flex items-center justify-center text-slate-700">
+          <a
+            href={cartHref}
+            className="w-9 h-9 rounded-md hover:bg-slate-100 inline-flex items-center justify-center text-slate-700"
+          >
             <I.cart size={15} />
           </a>
         </div>
@@ -155,15 +168,20 @@ function Footer({ settings }) {
           <ul className="space-y-1 text-sm text-slate-700">
             {settings?.store_email ? <li>{settings.store_email}</li> : null}
             {settings?.store_phone ? <li>{settings.store_phone}</li> : null}
-            {settings?.store_address ? <li className="text-xs leading-relaxed">{settings.store_address}</li> : null}
+            {settings?.store_address ? (
+              <li className="text-xs leading-relaxed">{settings.store_address}</li>
+            ) : null}
           </ul>
         </div>
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Legal</p>
           <p className="text-xs text-slate-500 leading-relaxed">
-            {settings?.footer_text || `© ${new Date().getFullYear()} ${settings?.store_name || 'Your Store'}. All rights reserved.`}
+            {settings?.footer_text ||
+              `© ${new Date().getFullYear()} ${settings?.store_name || 'Your Store'}. All rights reserved.`}
           </p>
-          {settings?.abn_acn ? <p className="text-[11px] text-slate-400 mt-1">ABN/ACN {settings.abn_acn}</p> : null}
+          {settings?.abn_acn ? (
+            <p className="text-[11px] text-slate-400 mt-1">ABN/ACN {settings.abn_acn}</p>
+          ) : null}
         </div>
       </div>
     </footer>
@@ -174,7 +192,11 @@ function Footer({ settings }) {
 function HeroBlock({ block }) {
   const d = block.data || {};
   const align = d.alignment || 'center';
-  const style = resolveBlockStyle(block.style, { bg_color: '#0f172a', text_color: '#ffffff', padding_y: '5rem' });
+  const style = resolveBlockStyle(block.style, {
+    bg_color: '#0f172a',
+    text_color: '#ffffff',
+    padding_y: '5rem',
+  });
   const dark = isDarkBg(style.backgroundColor);
   return (
     <div
@@ -182,19 +204,29 @@ function HeroBlock({ block }) {
       style={{
         ...style,
         textAlign: align,
-        backgroundImage: d.image ? `linear-gradient(135deg, rgba(15,23,42,0.55), rgba(15,23,42,0.55)), url(${d.image})` : undefined,
+        backgroundImage: d.image
+          ? `linear-gradient(135deg, rgba(15,23,42,0.55), rgba(15,23,42,0.55)), url(${d.image})`
+          : undefined,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
       }}
     >
       <div className={cn('max-w-3xl py-20', align === 'center' && 'mx-auto', align === 'right' && 'ml-auto')}>
         {d.heading ? (
-          <h1 className="text-4xl md:text-5xl font-bold tracking-tight leading-tight" style={{ letterSpacing: '-0.025em' }}>
+          <h1
+            className="text-4xl md:text-5xl font-bold tracking-tight leading-tight"
+            style={{ letterSpacing: '-0.025em' }}
+          >
             {d.heading}
           </h1>
         ) : null}
         {d.subheading ? (
-          <p className={cn('mt-4 text-lg leading-relaxed', dark || d.image ? 'text-white/85' : 'text-slate-600')}>
+          <p
+            className={cn(
+              'mt-4 text-lg leading-relaxed',
+              dark || d.image ? 'text-white/85' : 'text-slate-600',
+            )}
+          >
             {d.subheading}
           </p>
         ) : null}
@@ -203,7 +235,9 @@ function HeroBlock({ block }) {
             href={d.cta_url || '#'}
             className={cn(
               'inline-flex items-center gap-1.5 mt-7 px-5 h-11 rounded-md font-semibold text-sm',
-              dark || d.image ? 'bg-white text-slate-900 hover:bg-slate-100' : 'bg-slate-900 text-white hover:bg-slate-800',
+              dark || d.image
+                ? 'bg-white text-slate-900 hover:bg-slate-100'
+                : 'bg-slate-900 text-white hover:bg-slate-800',
             )}
           >
             {d.cta_label}
@@ -223,16 +257,18 @@ function ProductsBlock({ block, products, storeBase }) {
   return (
     <div className="px-6" style={style}>
       <div className="max-w-6xl mx-auto">
-        {d.heading ? <h2 className="text-3xl font-bold tracking-tight mb-8 text-center" style={{ letterSpacing: '-0.02em' }}>{d.heading}</h2> : null}
-        <div
-          className="grid gap-4"
-          style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
-        >
-          {list.length === 0 ? (
-            Array.from({ length: cols }).map((_, i) => <ProductTilePlaceholder key={i} />)
-          ) : (
-            list.map((p) => <ProductTile key={p.id} product={p} storeBase={storeBase} />)
-          )}
+        {d.heading ? (
+          <h2
+            className="text-3xl font-bold tracking-tight mb-8 text-center"
+            style={{ letterSpacing: '-0.02em' }}
+          >
+            {d.heading}
+          </h2>
+        ) : null}
+        <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+          {list.length === 0
+            ? Array.from({ length: cols }).map((_, i) => <ProductTilePlaceholder key={i} />)
+            : list.map((p) => <ProductTile key={p.id} product={p} storeBase={storeBase} />)}
         </div>
       </div>
     </div>
@@ -243,7 +279,10 @@ function pickProducts(products, d) {
   const all = Array.isArray(products) ? products : [];
   const limit = d.limit || 6;
   if (Array.isArray(d.product_ids) && d.product_ids.length > 0) {
-    return d.product_ids.map((id) => all.find((p) => p.id === id)).filter(Boolean).slice(0, limit);
+    return d.product_ids
+      .map((id) => all.find((p) => p.id === id))
+      .filter(Boolean)
+      .slice(0, limit);
   }
   let copy = all.filter((p) => p.is_active !== false);
   switch (d.sort_by) {
@@ -269,7 +308,11 @@ function ProductTile({ product, storeBase }) {
     <a className="group block" href={href}>
       <div className="aspect-square bg-slate-100 rounded-md overflow-hidden">
         {img ? (
-          <img src={img} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+          <img
+            src={img}
+            alt={product.name}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+          />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-slate-300">
             <I.image size={28} />
@@ -299,34 +342,43 @@ function CategoriesBlock({ block, categories, storeBase }) {
   const style = resolveBlockStyle(block.style, { padding_y: '4rem' });
   const cols = Math.min(Math.max(d.columns || 3, 1), 6);
   const all = Array.isArray(categories) ? categories : [];
-  const list = Array.isArray(d.category_ids) && d.category_ids.length
-    ? d.category_ids.map((id) => all.find((c) => c.id === id)).filter(Boolean)
-    : all.slice(0, 6);
+  const list =
+    Array.isArray(d.category_ids) && d.category_ids.length
+      ? d.category_ids.map((id) => all.find((c) => c.id === id)).filter(Boolean)
+      : all.slice(0, 6);
   return (
     <div className="px-6" style={style}>
       <div className="max-w-6xl mx-auto">
-        {d.heading ? <h2 className="text-3xl font-bold tracking-tight mb-8 text-center" style={{ letterSpacing: '-0.02em' }}>{d.heading}</h2> : null}
+        {d.heading ? (
+          <h2
+            className="text-3xl font-bold tracking-tight mb-8 text-center"
+            style={{ letterSpacing: '-0.02em' }}
+          >
+            {d.heading}
+          </h2>
+        ) : null}
         <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-          {list.length === 0 ? (
-            Array.from({ length: cols }).map((_, i) => (
-              <div key={i} className="aspect-[5/3] rounded-md bg-slate-100 flex items-center justify-center text-slate-400 text-sm">
-                Category
-              </div>
-            ))
-          ) : (
-            list.map((c) => (
-              <a
-                key={c.id}
-                href={storeBase ? `${storeBase}/category/${c.slug}` : undefined}
-                className="group block aspect-[5/3] rounded-md bg-slate-900 text-white relative overflow-hidden"
-              >
-                <div className="absolute inset-0 bg-gradient-to-br from-slate-700 to-slate-900 opacity-90 group-hover:opacity-100 transition-opacity" />
-                <div className="relative h-full flex items-end p-5">
-                  <p className="text-lg font-semibold tracking-tight">{c.name}</p>
+          {list.length === 0
+            ? Array.from({ length: cols }).map((_, i) => (
+                <div
+                  key={i}
+                  className="aspect-[5/3] rounded-md bg-slate-100 flex items-center justify-center text-slate-400 text-sm"
+                >
+                  Category
                 </div>
-              </a>
-            ))
-          )}
+              ))
+            : list.map((c) => (
+                <a
+                  key={c.id}
+                  href={storeBase ? `${storeBase}/category/${c.slug}` : undefined}
+                  className="group block aspect-[5/3] rounded-md bg-slate-900 text-white relative overflow-hidden"
+                >
+                  <div className="absolute inset-0 bg-gradient-to-br from-slate-700 to-slate-900 opacity-90 group-hover:opacity-100 transition-opacity" />
+                  <div className="relative h-full flex items-end p-5">
+                    <p className="text-lg font-semibold tracking-tight">{c.name}</p>
+                  </div>
+                </a>
+              ))}
         </div>
       </div>
     </div>
@@ -338,7 +390,13 @@ function TextBlock({ block }) {
   const style = resolveBlockStyle(block.style, { padding_y: '3.5rem' });
   return (
     <div className="px-6" style={style}>
-      <div className={cn('max-w-3xl', d.alignment === 'center' && 'mx-auto text-center', d.alignment === 'right' && 'ml-auto text-right')}>
+      <div
+        className={cn(
+          'max-w-3xl',
+          d.alignment === 'center' && 'mx-auto text-center',
+          d.alignment === 'right' && 'ml-auto text-right',
+        )}
+      >
         {d.heading ? (
           <h2 className="text-3xl font-bold tracking-tight mb-3" style={{ letterSpacing: '-0.02em' }}>
             {d.heading}
@@ -358,7 +416,12 @@ function ImageTextBlock({ block }) {
   const reverse = d.image_position === 'right';
   return (
     <div className="px-6" style={style}>
-      <div className={cn('max-w-6xl mx-auto grid md:grid-cols-2 gap-10 items-center', reverse && 'md:[&>*:first-child]:order-2')}>
+      <div
+        className={cn(
+          'max-w-6xl mx-auto grid md:grid-cols-2 gap-10 items-center',
+          reverse && 'md:[&>*:first-child]:order-2',
+        )}
+      >
         <div className="aspect-[5/4] bg-slate-100 rounded-md overflow-hidden">
           {d.image ? (
             <img src={d.image} alt={d.heading || ''} className="w-full h-full object-cover" />
@@ -390,7 +453,14 @@ function FeaturesBlock({ block }) {
   return (
     <div className="px-6" style={style}>
       <div className="max-w-6xl mx-auto">
-        {d.heading ? <h2 className="text-3xl font-bold tracking-tight mb-8 text-center" style={{ letterSpacing: '-0.02em' }}>{d.heading}</h2> : null}
+        {d.heading ? (
+          <h2
+            className="text-3xl font-bold tracking-tight mb-8 text-center"
+            style={{ letterSpacing: '-0.02em' }}
+          >
+            {d.heading}
+          </h2>
+        ) : null}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {items.map((it, i) => {
             const Ic = I[it.icon] || I.check;
@@ -436,10 +506,19 @@ function FeaturedProductBlock({ block, products, storeBase }) {
             </div>
             <div>
               <p className="text-[11px] font-mono uppercase tracking-[0.2em] text-slate-500">Featured</p>
-              <h2 className="text-3xl font-bold tracking-tight mt-2" style={{ letterSpacing: '-0.02em' }}>{product.name}</h2>
+              <h2 className="text-3xl font-bold tracking-tight mt-2" style={{ letterSpacing: '-0.02em' }}>
+                {product.name}
+              </h2>
               <p className="text-2xl font-mono mt-2">${Number(product.price || 0).toFixed(2)}</p>
-              {product.description ? <p className="text-base text-slate-600 leading-relaxed mt-4 whitespace-pre-wrap">{product.description}</p> : null}
-              <a href={href} className="inline-flex items-center gap-1.5 mt-6 px-5 h-11 rounded-md bg-slate-900 text-white font-semibold text-sm">
+              {product.description ? (
+                <p className="text-base text-slate-600 leading-relaxed mt-4 whitespace-pre-wrap">
+                  {product.description}
+                </p>
+              ) : null}
+              <a
+                href={href}
+                className="inline-flex items-center gap-1.5 mt-6 px-5 h-11 rounded-md bg-slate-900 text-white font-semibold text-sm"
+              >
                 View product <I.arrowRight size={14} />
               </a>
             </div>
@@ -455,7 +534,9 @@ function FeaturedProductBlock({ block, products, storeBase }) {
                 </div>
               )}
             </div>
-            <h2 className="text-3xl font-bold tracking-tight" style={{ letterSpacing: '-0.02em' }}>{product.name}</h2>
+            <h2 className="text-3xl font-bold tracking-tight" style={{ letterSpacing: '-0.02em' }}>
+              {product.name}
+            </h2>
             <p className="text-2xl font-mono mt-2">${Number(product.price || 0).toFixed(2)}</p>
           </div>
         )}
@@ -471,7 +552,14 @@ function FaqBlock({ block }) {
   return (
     <div className="px-6" style={style}>
       <div className="max-w-3xl mx-auto">
-        {d.heading ? <h2 className="text-3xl font-bold tracking-tight mb-6 text-center" style={{ letterSpacing: '-0.02em' }}>{d.heading}</h2> : null}
+        {d.heading ? (
+          <h2
+            className="text-3xl font-bold tracking-tight mb-6 text-center"
+            style={{ letterSpacing: '-0.02em' }}
+          >
+            {d.heading}
+          </h2>
+        ) : null}
         <div className="divide-y divide-slate-200 border-y border-slate-200">
           {items.map((it, i) => (
             <details key={i} className="py-4 group">
@@ -479,7 +567,9 @@ function FaqBlock({ block }) {
                 {it.question}
                 <I.chevDown size={16} className="text-slate-400 group-open:rotate-180 transition-transform" />
               </summary>
-              {it.answer ? <p className="text-sm text-slate-600 mt-3 leading-relaxed whitespace-pre-wrap">{it.answer}</p> : null}
+              {it.answer ? (
+                <p className="text-sm text-slate-600 mt-3 leading-relaxed whitespace-pre-wrap">{it.answer}</p>
+              ) : null}
             </details>
           ))}
         </div>

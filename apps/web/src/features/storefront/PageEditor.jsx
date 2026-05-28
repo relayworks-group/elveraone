@@ -179,11 +179,15 @@ export function PageEditor({ page, settings, onClose }) {
           </button>
           <div className="min-w-0 flex-1">
             <nav className="flex items-center gap-1.5 text-xs text-slate-500">
-              <button onClick={cancel} className="hover:text-slate-900">Storefront</button>
+              <button onClick={cancel} className="hover:text-slate-900">
+                Storefront
+              </button>
               <I.chevRight size={11} className="text-slate-300" />
               <span>Pages</span>
               <I.chevRight size={11} className="text-slate-300" />
-              <span className="text-slate-900 font-medium capitalize">{title || page.page_type.replace('_', ' ')}</span>
+              <span className="text-slate-900 font-medium capitalize">
+                {title || page.page_type.replace('_', ' ')}
+              </span>
             </nav>
             <h1 className="text-xl font-bold text-slate-900 tracking-tight mt-0.5">
               Edit {page.page_type === 'custom' ? `“${title || slug || 'page'}”` : `${page.page_type} page`}
@@ -219,7 +223,11 @@ export function PageEditor({ page, settings, onClose }) {
             <Button variant="outline" onClick={cancel}>
               Cancel
             </Button>
-            <Button variant="outline" disabled={updatePage.isPending} onClick={() => save({ publish: false })}>
+            <Button
+              variant="outline"
+              disabled={updatePage.isPending}
+              onClick={() => save({ publish: false })}
+            >
               Save draft
             </Button>
             <Button onClick={() => save({ publish: true })} disabled={updatePage.isPending}>
@@ -289,8 +297,7 @@ export function PageEditor({ page, settings, onClose }) {
             <div
               className="mx-auto bg-white transition-all"
               style={{
-                maxWidth:
-                  viewport === 'desktop' ? '100%' : viewport === 'tablet' ? 720 : 380,
+                maxWidth: viewport === 'desktop' ? '100%' : viewport === 'tablet' ? 720 : 380,
               }}
             >
               <BlockRenderer
@@ -397,7 +404,11 @@ function BlocksListCard({ blocks, selectedId, onSelect, onAdd, onDragEnd, onMove
       <DragDropContext onDragEnd={onDragEnd}>
         <Droppable droppableId="blocks">
           {(provided) => (
-            <div ref={provided.innerRef} {...provided.droppableProps} className="py-1.5 px-1.5 space-y-0.5 min-h-[40px]">
+            <div
+              ref={provided.innerRef}
+              {...provided.droppableProps}
+              className="py-1.5 px-1.5 space-y-0.5 min-h-[40px]"
+            >
               {blocks.map((b, i) => {
                 const reg = BLOCK_REGISTRY.find((r) => r.type === b.type);
                 const Ic = (reg && I[reg.icon]) || I.file;
@@ -483,7 +494,16 @@ function SmallButton({ onClick, disabled, dark, children }) {
   );
 }
 
-function PageMetaCard({ page, title, slug, isPublished, onTitleChange, onSlugChange, onPublishedChange, isSingleton }) {
+function PageMetaCard({
+  page,
+  title,
+  slug,
+  isPublished,
+  onTitleChange,
+  onSlugChange,
+  onPublishedChange,
+  isSingleton,
+}) {
   const slugEditable = page.page_type === 'custom' || page.page_type === 'category';
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -498,13 +518,19 @@ function PageMetaCard({ page, title, slug, isPublished, onTitleChange, onSlugCha
         {slugEditable && (
           <div>
             <Label className="mb-1.5 block text-xs">URL slug</Label>
-            <Input value={slug} onChange={(e) => onSlugChange(e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-'))} placeholder="about" />
+            <Input
+              value={slug}
+              onChange={(e) => onSlugChange(e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-'))}
+              placeholder="about"
+            />
           </div>
         )}
         <div className="flex items-center justify-between pt-1">
           <div>
             <Label className="block text-xs">Published</Label>
-            <p className="text-[11px] text-slate-400 mt-0.5">{isPublished ? 'Visible to visitors' : 'Hidden from visitors'}</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              {isPublished ? 'Visible to visitors' : 'Hidden from visitors'}
+            </p>
           </div>
           <Switch checked={isPublished} onCheckedChange={onPublishedChange} />
         </div>
@@ -520,7 +546,14 @@ function PageMetaCard({ page, title, slug, isPublished, onTitleChange, onSlugCha
 
 function AddBlockModal({ open, onClose, onPick }) {
   return (
-    <Modal open={open} onClose={onClose} title="Add a block" description="Click a block to add it to the end of the page." size="xl" icon={<I.plus size={16} />}>
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Add a block"
+      description="Click a block to add it to the end of the page."
+      size="xl"
+      icon={<I.plus size={16} />}
+    >
       <div className="grid grid-cols-2 gap-2">
         {BLOCK_REGISTRY.map((t) => {
           const Ic = I[t.icon] || I.file;

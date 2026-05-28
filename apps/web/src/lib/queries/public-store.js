@@ -56,8 +56,7 @@ export function usePublicPage(slug, pageType, pageSlug = '') {
   return useQuery({
     queryKey: key(slug, 'page', pageType, pageSlug),
     enabled: !!slug && !!pageType,
-    queryFn: ({ signal }) =>
-      publicFetch(`/pages/${pageType}${qs({ slug: pageSlug })}`, { slug, signal }),
+    queryFn: ({ signal }) => publicFetch(`/pages/${pageType}${qs({ slug: pageSlug })}`, { slug, signal }),
     select: (r) => r?.data,
     retry: false,
   });
