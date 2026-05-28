@@ -22,22 +22,30 @@ import { I } from '@/components/ui/icon';
 import { ProductImageCarousel } from './ProductImageCarousel';
 import { ConfirmModal } from './ConfirmModal';
 import { ProductImageGallery } from './ProductImageGallery';
+import { TagInput, TagBadgeList } from './TagInput';
+import { ChannelRow } from './Channels';
+import { CHANNELS, channelCount } from './constants';
 
+// Manually-added products default to non-tracked (per the design's warning
+// dialog: "this is for non-tracked products"). Channels default to website +
+// POS on; wholesale stays off until the user opts in.
 const EMPTY = {
   name: '',
   description: '',
   sku: '',
   category_id: '',
-  cost_price: '',
   price: '',
   sale_price: '',
   tax_rate: '',
   stock_quantity: '',
   low_stock_threshold: '',
   track_inventory: false,
-  is_active: false,
+  visible_website: true,
+  visible_pos: true,
+  visible_wholesale: false,
   image_url: '',
   images: [],
+  tags: [],
 };
 
 function defaultsFrom(product) {
@@ -47,16 +55,18 @@ function defaultsFrom(product) {
     description: product.description ?? '',
     sku: product.sku ?? '',
     category_id: product.category_id ?? '',
-    cost_price: product.cost_price ?? '',
     price: product.price ?? '',
     sale_price: product.sale_price ?? '',
     tax_rate: product.tax_rate ?? '',
     stock_quantity: product.stock_quantity ?? '',
     low_stock_threshold: product.low_stock_threshold ?? '',
     track_inventory: !!product.track_inventory,
-    is_active: !!product.is_active,
+    visible_website: product.visible_website ?? true,
+    visible_pos: product.visible_pos ?? true,
+    visible_wholesale: product.visible_wholesale ?? false,
     image_url: product.image_url ?? '',
     images: Array.isArray(product.images) ? product.images : [],
+    tags: Array.isArray(product.tags) ? product.tags : [],
   };
 }
 
@@ -98,19 +108,21 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
     window.scrollTo({ top: 0 });
   }, []);
 
-  // Watch for live preview + metrics
+  // Watch for live preview + metrics. Cost / margin intentionally absent —
+  // cost is tracked per-PO and surfaced from the Inventory page.
   const values = watch();
-  const numCost = Number(values.cost_price) || 0;
   const numRetail = Number(values.price) || 0;
   const numSale = values.sale_price === '' || values.sale_price == null ? null : Number(values.sale_price);
   const numStock = Number(values.stock_quantity) || 0;
   const numReorder = Number(values.low_stock_threshold) || 0;
   const numTax = Number(values.tax_rate) || 10;
 
-  const margin = numRetail > 0 ? Math.round(((numRetail - numCost) / numRetail) * 100) : 0;
-  const markup = numCost > 0 ? Math.round(((numRetail - numCost) / numCost) * 100) : 0;
   const gst = numRetail * (numTax / (100 + numTax));
-  const profit = numRetail - numCost;
+  const liveChannels = channelCount({
+    visible_website: values.visible_website,
+    visible_pos: values.visible_pos,
+    visible_wholesale: values.visible_wholesale,
+  });
   const stockStatus = useMemo(() => {
     if (!values.track_inventory) return 'untracked';
     if (numStock === 0) return 'out';
@@ -122,11 +134,19 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
   // "unset" on edit (the API never sees the field, so the old value sticks).
   // For nullable identifiers like `category_id`, convert empty → explicit null
   // when editing so the user can move a product back to "Uncategorised".
+  //
+  // Channel booleans are always included verbatim (clean drops only blanks,
+  // not `false`). "Live" status is now derived from the three channel flags;
+  // there's no separate is_active column anymore.
   const prepare = (vals) => {
     const out = clean(vals);
     if (isEdit && vals.category_id === '' && product?.category_id) {
       out.category_id = null;
     }
+    out.visible_website = !!vals.visible_website;
+    out.visible_pos = !!vals.visible_pos;
+    out.visible_wholesale = !!vals.visible_wholesale;
+    out.tags = Array.isArray(vals.tags) ? vals.tags : [];
     return out;
   };
 
@@ -157,13 +177,29 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
     await onSave(prepare(vals));
   });
 
-  // Save-as-draft = same save, but force is_active=false before submit
+  // Save as draft = unpublish everywhere (all three channels off). Save &
+  // publish = at least Website + POS on (preserve whatever the user has set
+  // for wholesale).
   const saveAsDraft = handleSubmit(async (vals) => {
-    await onSave(prepare({ ...vals, is_active: false }));
+    await onSave(
+      prepare({
+        ...vals,
+        visible_website: false,
+        visible_pos: false,
+        visible_wholesale: false,
+      }),
+    );
   });
-  // Save & publish = force is_active=true
   const savePublish = handleSubmit(async (vals) => {
-    await onSave(prepare({ ...vals, is_active: true }));
+    const anyChannel = vals.visible_website || vals.visible_pos || vals.visible_wholesale;
+    await onSave(
+      prepare({
+        ...vals,
+        // If none are on yet, sensible default = website + POS.
+        visible_website: anyChannel ? vals.visible_website : true,
+        visible_pos: anyChannel ? vals.visible_pos : true,
+      }),
+    );
   });
 
   const goBack = () => {
@@ -337,6 +373,22 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
                   <FieldError msg={errors.tax_rate?.message} />
                 </div>
               </div>
+
+              {/* Tags — Shopify-style chip input. Drives storefront collection
+                  pages (e.g. "Bestseller" → /collections/bestseller). */}
+              <div>
+                <Label className="mb-1.5 block">Tags</Label>
+                <Controller
+                  control={control}
+                  name="tags"
+                  render={({ field }) => <TagInput value={field.value || []} onChange={field.onChange} />}
+                />
+                <p className="text-[11px] text-slate-400 mt-1.5">
+                  Tags drive storefront pages and collections — e.g. add{' '}
+                  <span className="font-mono">Bestseller</span> to feature this on your homepage.
+                </p>
+                <FieldError msg={errors.tags?.message} />
+              </div>
             </div>
           </Card>
 
@@ -344,18 +396,10 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
           <Card className="p-5">
             <SectionHeader
               title="Pricing & stock"
-              subtitle="Cost, retail and stock. Margins update live on the right."
+              subtitle="Retail price and stock behaviour. Cost is tracked per-PO and shown on the right."
             />
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <MoneyField
-                  label="Cost price (AUD)"
-                  name="cost_price"
-                  register={register}
-                  error={errors.cost_price?.message}
-                  disabled={isEdit}
-                  hint={isEdit ? 'Locked after creation — historical COGS is preserved.' : undefined}
-                />
                 <MoneyField
                   label="Retail price (AUD)"
                   required
@@ -363,36 +407,82 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
                   register={register}
                   error={errors.price?.message}
                 />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <MoneyField
                   label="Sale price (optional)"
                   name="sale_price"
                   register={register}
                   error={errors.sale_price?.message}
                 />
-                <div>
-                  <Label className="mb-1.5 block">Stock quantity</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    className="font-mono"
-                    placeholder="0"
-                    {...register('stock_quantity')}
-                  />
-                  <FieldError msg={errors.stock_quantity?.message} />
-                </div>
               </div>
 
+              <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                <I.info size={11} className="text-slate-400" />
+                Cost price is set per-batch via Purchase Orders — Elvera maintains a weighted average
+                automatically.
+              </p>
+
+              {/* Track inventory toggle — when ON, stock + reorder become read-only */}
+              <ControlRow
+                title="Track inventory"
+                desc="Decrement stock on every sale and surface low-stock alerts. When on, stock is adjusted via Purchase Orders, Invoices and Stocktakes — not directly here."
+                control={
+                  <Controller
+                    control={control}
+                    name="track_inventory"
+                    render={({ field }) => (
+                      <Switch checked={!!field.value} onCheckedChange={field.onChange} />
+                    )}
+                  />
+                }
+                highlighted={!!values.track_inventory}
+              />
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <Label className="mb-1.5 block">
+                    Stock quantity
+                    {values.track_inventory && (
+                      <span className="text-[10px] font-mono text-slate-400 ml-2 normal-case">read-only</span>
+                    )}
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      min="0"
+                      className={cn(
+                        'font-mono',
+                        values.track_inventory && 'bg-slate-50 text-slate-400 cursor-not-allowed pr-9',
+                      )}
+                      placeholder="0"
+                      disabled={!!values.track_inventory}
+                      {...register('stock_quantity')}
+                    />
+                    {values.track_inventory && (
+                      <I.lock
+                        size={11}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none"
+                      />
+                    )}
+                  </div>
+                  {values.track_inventory && (
+                    <p className="text-[11px] text-slate-500 mt-1.5 flex items-start gap-1">
+                      <I.info size={11} className="text-slate-400 shrink-0 mt-0.5" />
+                      Set via PO or Invoice — open the Inventory page to adjust.
+                    </p>
+                  )}
+                  <FieldError msg={errors.stock_quantity?.message} />
+                </div>
                 <div>
                   <Label className="mb-1.5 block">Reorder point</Label>
                   <Input
                     type="number"
                     min="0"
-                    className="font-mono"
+                    className={cn(
+                      'font-mono',
+                      !values.track_inventory && 'bg-slate-50 text-slate-400 cursor-not-allowed',
+                    )}
                     placeholder="Trigger a draft PO at this level"
+                    disabled={!values.track_inventory}
                     {...register('low_stock_threshold')}
                   />
                   <p className="text-[11px] text-slate-400 mt-1.5">
@@ -400,19 +490,6 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
                   </p>
                   <FieldError msg={errors.low_stock_threshold?.message} />
                 </div>
-                <ControlRow
-                  title="Track inventory"
-                  desc="Decrement stock on each order. Required for low-stock alerts."
-                  control={
-                    <Controller
-                      control={control}
-                      name="track_inventory"
-                      render={({ field }) => (
-                        <Switch checked={!!field.value} onCheckedChange={field.onChange} />
-                      )}
-                    />
-                  }
-                />
               </div>
             </div>
           </Card>
@@ -448,24 +525,34 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
             <FieldError msg={errors.images?.message} />
           </Card>
 
-          {/* Visibility */}
+          {/* Visibility — per-channel. A product can be live on the website
+              but hidden at POS, or wholesale-only. */}
           <Card className="p-5">
-            <SectionHeader title="Visibility" subtitle="Where this product appears for customers." />
+            <SectionHeader
+              title="Visibility"
+              subtitle="Toggle each channel independently. A product can be live on the website but hidden at POS, for example."
+            />
             <div className="space-y-2.5">
-              <ToggleRow
-                title="Active"
-                desc="Inactive products are hidden from the storefront and POS."
-                control={
-                  <Controller
-                    control={control}
-                    name="is_active"
-                    render={({ field }) => (
-                      <Switch checked={!!field.value} onCheckedChange={field.onChange} />
-                    )}
-                  />
-                }
-              />
+              {CHANNELS.map((ch) => (
+                <Controller
+                  key={ch.id}
+                  control={control}
+                  name={ch.field}
+                  render={({ field }) => (
+                    <ChannelRow channel={ch} value={!!field.value} onChange={field.onChange} />
+                  )}
+                />
+              ))}
             </div>
+            {liveChannels === 0 && (
+              <div className="mt-3 flex items-start gap-2 px-3 py-2 rounded-md bg-amber-50 border border-amber-100">
+                <I.alertTri size={12} className="text-amber-600 mt-0.5 shrink-0" />
+                <p className="text-[11px] text-amber-800 leading-relaxed">
+                  Not visible anywhere. Customers can&apos;t find or buy this product until you enable at
+                  least one channel.
+                </p>
+              </div>
+            )}
           </Card>
         </div>
 
@@ -478,9 +565,19 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
                 <p className="text-[10px] font-mono uppercase tracking-wider text-slate-500">
                   Storefront preview
                 </p>
-                <Badge tone={values.is_active ? 'green' : 'slate'} size="sm">
-                  {values.is_active ? 'Live' : 'Draft'}
-                </Badge>
+                {liveChannels === 0 ? (
+                  <Badge tone="slate" size="sm">
+                    Hidden
+                  </Badge>
+                ) : liveChannels === 3 ? (
+                  <Badge tone="green" size="sm">
+                    All channels
+                  </Badge>
+                ) : (
+                  <Badge tone="green" size="sm">
+                    {liveChannels} channels
+                  </Badge>
+                )}
               </div>
               {values.name ? (
                 <div className="p-3">
@@ -489,6 +586,11 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
                   <p className="text-xs text-slate-500 line-clamp-2 mt-0.5 min-h-[28px]">
                     {values.description || 'Add a description…'}
                   </p>
+                  {Array.isArray(values.tags) && values.tags.length > 0 && (
+                    <div className="mt-2">
+                      <TagBadgeList tags={values.tags} max={3} />
+                    </div>
+                  )}
                   <div className="flex items-baseline gap-2 mt-2">
                     <span className="text-base font-bold text-slate-900 tabular-nums">
                       ${(numSale ?? numRetail).toFixed(2)}
@@ -512,25 +614,49 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
               )}
             </Card>
 
-            {/* Live metrics */}
+            {/* Channels at a glance */}
             <Card className="p-4">
-              <p className="text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-3">
-                Live metrics
-              </p>
-              <div className="space-y-2.5">
-                <MetricRow
-                  label="Margin"
-                  value={numCost > 0 ? `${margin}%` : '—'}
-                  tone={margin >= 50 ? 'green' : margin >= 30 ? 'slate' : 'amber'}
-                />
-                <MetricRow label="Markup" value={numCost > 0 ? `${markup}%` : '—'} />
-                <MetricRow label="GST" value={fmt.moneyFull(gst)} />
-                <MetricRow label="Profit / unit" value={fmt.moneyFull(profit)} />
-                <div className="pt-2 border-t border-slate-100 space-y-2.5">
-                  <MetricRow label="Stock value (cost)" value={fmt.moneyFull(numStock * numCost)} />
-                  <MetricRow label="Stock value (retail)" value={fmt.moneyFull(numStock * numRetail)} />
-                </div>
+              <p className="text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-3">Channels</p>
+              <div className="space-y-1.5">
+                {CHANNELS.map((ch) => {
+                  const on = !!values[ch.field];
+                  const Ic = ch.icon;
+                  return (
+                    <div key={ch.id} className="flex items-center gap-2.5 text-sm">
+                      {Ic ? <Ic size={12} className={cn(on ? 'text-slate-700' : 'text-slate-300')} /> : null}
+                      <span className={cn('flex-1', on ? 'text-slate-700' : 'text-slate-400')}>
+                        {ch.label}
+                      </span>
+                      <span
+                        className={cn('text-[10px] font-mono', on ? 'text-emerald-600' : 'text-slate-400')}
+                      >
+                        {on ? '● Live' : '○ Hidden'}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
+            </Card>
+
+            {/* Pricing readout — no cost/margin (cost lives in PO) */}
+            <Card className="p-4">
+              <p className="text-[10px] font-mono uppercase tracking-wider text-slate-500 mb-3">Pricing</p>
+              <div className="space-y-2.5">
+                <MetricRow label="Retail" value={fmt.moneyFull(numRetail)} />
+                {numSale != null && (
+                  <MetricRow label="Sale price" value={fmt.moneyFull(numSale)} tone="amber" />
+                )}
+                <MetricRow label={`GST ${numTax}%`} value={fmt.moneyFull(gst)} />
+                {values.track_inventory && (
+                  <div className="pt-2 border-t border-slate-100 space-y-2.5">
+                    <MetricRow label="Stock on hand" value={`${numStock} units`} />
+                    <MetricRow label="Stock value (retail)" value={fmt.moneyFull(numStock * numRetail)} />
+                  </div>
+                )}
+              </div>
+              <p className="text-[10px] text-slate-400 mt-3 leading-relaxed">
+                Cost & margin are tracked per-PO. View on the Inventory page.
+              </p>
             </Card>
 
             {/* Stock status */}
@@ -667,21 +793,14 @@ function MoneyField({ label, name, register, error, required, disabled, hint }) 
   );
 }
 
-function ControlRow({ title, desc, control }) {
+function ControlRow({ title, desc, control, highlighted }) {
   return (
-    <div className="flex items-start gap-3 p-3 rounded-lg border border-slate-200 bg-slate-50/40">
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-slate-900">{title}</p>
-        <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{desc}</p>
-      </div>
-      <div className="shrink-0">{control}</div>
-    </div>
-  );
-}
-
-function ToggleRow({ title, desc, control }) {
-  return (
-    <div className="flex items-start gap-3 p-3 rounded-lg border border-slate-200">
+    <div
+      className={cn(
+        'flex items-start gap-3 p-3 rounded-lg border transition-colors',
+        highlighted ? 'border-slate-300 bg-slate-50/60' : 'border-slate-200',
+      )}
+    >
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-slate-900">{title}</p>
         <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{desc}</p>
