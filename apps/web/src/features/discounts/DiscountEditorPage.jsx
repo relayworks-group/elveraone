@@ -8,11 +8,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { I } from '@/components/ui/icon';
+import { useAuth } from '@/lib/auth';
+import { useProducts, flattenProducts } from '@/lib/queries/product';
+import { useCategories } from '@/lib/queries/category';
+import { useDiscountCodes, flattenDiscountCodes } from '@/lib/queries/discount-code';
 import { ConfirmModal } from '../products/ConfirmModal';
 import { DISCOUNT_TYPES } from './DiscountsList';
+import { TagInput } from '../products/TagInput';
+import { SUGGESTED_TAGS } from '../products/constants';
 
 const EMPTY = {
   code: '',
@@ -25,7 +30,19 @@ const EMPTY = {
   start_date: '',
   expiry_date: '',
   applies_to: 'all',
+  scope_product_ids: [],
+  scope_category_ids: [],
+  scope_tags: [],
+  gift_product_ids: [],
+  gift_quantity: 1,
+  eligible_customer_emails: [],
+  per_customer_rule: 'unlimited',
+  per_customer_window_days: '',
+  per_customer_window_orders: '',
   combinable: false,
+  combine_mode: 'none',
+  excluded_code_ids: [],
+  trigger: 'manual',
   channels: { storefront: true, pos: true, wholesale: false },
   is_active: false,
   description: '',
@@ -60,7 +77,32 @@ function defaultsFrom(discount) {
     start_date: toDateInput(discount.start_date),
     expiry_date: toDateInput(discount.expiry_date),
     applies_to: discount.applies_to || 'all',
+    scope_product_ids: Array.isArray(discount.scope_product_ids) ? discount.scope_product_ids : [],
+    scope_category_ids: Array.isArray(discount.scope_category_ids) ? discount.scope_category_ids : [],
+    scope_tags: Array.isArray(discount.scope_tags) ? discount.scope_tags : [],
+    gift_product_ids: Array.isArray(discount.gift_product_ids) ? discount.gift_product_ids : [],
+    gift_quantity: discount.gift_quantity != null ? Number(discount.gift_quantity) : 1,
+    eligible_customer_emails: Array.isArray(discount.eligible_customer_emails)
+      ? discount.eligible_customer_emails
+      : [],
+    per_customer_rule: ['unlimited', 'once_per_customer', 'once_per_n_days', 'once_per_n_orders'].includes(
+      discount.per_customer_rule,
+    )
+      ? discount.per_customer_rule
+      : 'unlimited',
+    per_customer_window_days: discount.per_customer_window_days ?? '',
+    per_customer_window_orders: discount.per_customer_window_orders ?? '',
     combinable: !!discount.combinable,
+    combine_mode:
+      discount.combine_mode === 'none' ||
+      discount.combine_mode === 'all' ||
+      discount.combine_mode === 'except'
+        ? discount.combine_mode
+        : discount.combinable
+          ? 'all'
+          : 'none',
+    excluded_code_ids: Array.isArray(discount.excluded_code_ids) ? discount.excluded_code_ids : [],
+    trigger: discount.trigger === 'automatic' ? 'automatic' : 'manual',
     channels: discount.channels || { storefront: true, pos: true, wholesale: false },
     is_active: !!discount.is_active,
     description: discount.description ?? '',
@@ -89,6 +131,23 @@ function randomCode() {
 
 export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, saving, deleting }) {
   const isEdit = !!discount;
+  const { currentWorkspace } = useAuth();
+  const workspaceId = currentWorkspace?.id;
+
+  const productsQ = useProducts(workspaceId, { limit: 200 });
+  const products = useMemo(() => flattenProducts(productsQ), [productsQ]);
+  const categoriesQ = useCategories(workspaceId);
+  const categories = categoriesQ.data || [];
+
+  // Other discount codes in this workspace, used by the "Exclude these
+  // codes" picker. The current code is filtered out so it can't list
+  // itself as a mutual exclusion.
+  const allDiscountsQ = useDiscountCodes(workspaceId, { limit: 200 });
+  const otherDiscounts = useMemo(() => {
+    const list = flattenDiscountCodes(allDiscountsQ);
+    return discount?.id ? list.filter((d) => d.id !== discount.id) : list;
+  }, [allDiscountsQ, discount?.id]);
+
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
 
@@ -118,6 +177,7 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
     if (values.type === 'percentage') return Math.round(previewSubtotal * (v / 100) * 100) / 100;
     if (values.type === 'fixed') return Math.min(previewSubtotal, v);
     if (values.type === 'free_shipping') return 7.95;
+    // free_gift doesn't reduce the cart subtotal; it adds a $0 line.
     return 0;
   }, [values.type, values.value]);
   const total = Math.max(0, previewSubtotal - discountAmt);
@@ -218,6 +278,21 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
           <Card className="p-5">
             <SectionH title="Discount details" sub="The customer-facing code and what it does." />
             <div className="space-y-4">
+              {/* Trigger — fundamental switch between "code at checkout" and
+                  "applies automatically." Sits at the top because it changes
+                  how every other field reads. */}
+              <div>
+                <Label className="mb-1.5 block">How is it triggered?</Label>
+                <Controller
+                  control={control}
+                  name="trigger"
+                  render={({ field }) => (
+                    <TriggerPicker value={field.value || 'manual'} onChange={field.onChange} />
+                  )}
+                />
+                <FieldError msg={errors.trigger?.message} />
+              </div>
+
               <div>
                 <Label className="mb-1.5 block">
                   Code <span className="text-red-500">*</span>
@@ -247,7 +322,9 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
                 </div>
                 <FieldError msg={errors.code?.message} />
                 <p className="text-[11px] text-slate-400 mt-1.5">
-                  Customers enter this at checkout. Case-insensitive.
+                  {values.trigger === 'automatic'
+                    ? 'Internal label — customers never see or type this. Used in reports.'
+                    : 'Customers enter this at checkout. Case-insensitive.'}
                 </p>
               </div>
 
@@ -265,7 +342,7 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
                   control={control}
                   name="type"
                   render={({ field }) => (
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
                       {Object.entries(DISCOUNT_TYPES).map(([k, v]) => {
                         const Ic = I[v.icon] || I.tag;
                         const active = field.value === k;
@@ -321,6 +398,20 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
                   </div>
                   <FieldError msg={errors.value?.message} />
                 </div>
+              ) : values.type === 'free_gift' ? (
+                <GiftFields
+                  products={products}
+                  selected={values.gift_product_ids || []}
+                  onChangeSelected={(ids) =>
+                    setValue('gift_product_ids', ids, { shouldDirty: true, shouldValidate: true })
+                  }
+                  quantity={values.gift_quantity || 1}
+                  onChangeQuantity={(n) =>
+                    setValue('gift_quantity', n, { shouldDirty: true, shouldValidate: true })
+                  }
+                  threshold={values.minimum_order}
+                  giftError={errors.gift_product_ids?.message}
+                />
               ) : (
                 <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-xs text-slate-600">
                   <span className="font-semibold text-slate-900">
@@ -373,6 +464,40 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
             </div>
           </Card>
 
+          {/* Scope — what this discount applies to */}
+          <Card className="p-5">
+            <SectionH
+              title="Scope"
+              sub="Apply this discount to your whole catalogue, or restrict it to specific products, categories or tags."
+            />
+            <Controller
+              control={control}
+              name="applies_to"
+              render={({ field: scopeField }) => (
+                <ScopeSection
+                  appliesTo={scopeField.value || 'all'}
+                  onAppliesToChange={scopeField.onChange}
+                  productIds={values.scope_product_ids || []}
+                  setProductIds={(ids) =>
+                    setValue('scope_product_ids', ids, { shouldDirty: true, shouldValidate: true })
+                  }
+                  categoryIds={values.scope_category_ids || []}
+                  setCategoryIds={(ids) =>
+                    setValue('scope_category_ids', ids, { shouldDirty: true, shouldValidate: true })
+                  }
+                  tags={values.scope_tags || []}
+                  setTags={(t) => setValue('scope_tags', t, { shouldDirty: true, shouldValidate: true })}
+                  products={products}
+                  categories={categories}
+                />
+              )}
+            />
+            <FieldError msg={errors.applies_to?.message} />
+            <FieldError msg={errors.scope_product_ids?.message} />
+            <FieldError msg={errors.scope_category_ids?.message} />
+            <FieldError msg={errors.scope_tags?.message} />
+          </Card>
+
           {/* Audience */}
           <Card className="p-5">
             <SectionH title="Customer eligibility" sub="Who can use this code." />
@@ -408,6 +533,60 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
                 </div>
               )}
             />
+
+            {/* Manual allowlist — narrows the segment to a hand-picked list
+                of customer emails. Empty = no restriction (segment alone). */}
+            <div className="mt-5 pt-5 border-t border-slate-100">
+              <p className="text-xs font-semibold text-slate-700 mb-1">
+                Allowed customers <span className="text-slate-400 font-normal">(optional)</span>
+              </p>
+              <p className="text-[11px] text-slate-500 leading-relaxed mb-3">
+                Restrict redemption to a hand-picked list. Empty = anyone in the segment above. Once the CRM
+                is built, you’ll be able to search customers here too.
+              </p>
+              <Controller
+                control={control}
+                name="eligible_customer_emails"
+                render={({ field }) => <EmailAllowlist value={field.value || []} onChange={field.onChange} />}
+              />
+              <FieldError msg={errors.eligible_customer_emails?.message} />
+            </div>
+
+            {/* Per-customer usage cap */}
+            <div className="mt-5 pt-5 border-t border-slate-100">
+              <p className="text-xs font-semibold text-slate-700 mb-1">Per-customer usage</p>
+              <p className="text-[11px] text-slate-500 leading-relaxed mb-3">
+                How often each customer can redeem this code. Enforced against confirmed (paid) orders at
+                checkout.
+              </p>
+              <Controller
+                control={control}
+                name="per_customer_rule"
+                render={({ field }) => (
+                  <PerCustomerRulePicker
+                    value={field.value || 'unlimited'}
+                    onChange={field.onChange}
+                    windowDays={values.per_customer_window_days}
+                    onWindowDaysChange={(v) =>
+                      setValue('per_customer_window_days', v, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                    windowOrders={values.per_customer_window_orders}
+                    onWindowOrdersChange={(v) =>
+                      setValue('per_customer_window_orders', v, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                  />
+                )}
+              />
+              <FieldError msg={errors.per_customer_rule?.message} />
+              <FieldError msg={errors.per_customer_window_days?.message} />
+              <FieldError msg={errors.per_customer_window_orders?.message} />
+            </div>
           </Card>
 
           {/* Schedule */}
@@ -427,18 +606,31 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
                 <FieldError msg={errors.expiry_date?.message} />
               </div>
             </div>
-            <div className="mt-3 max-w-md">
+            <div className="mt-5 pt-5 border-t border-slate-100">
+              <p className="text-xs font-semibold text-slate-700 mb-1">Combinability</p>
+              <p className="text-[11px] text-slate-500 leading-relaxed mb-3">
+                Control whether this code can stack with other discounts at checkout.
+              </p>
               <Controller
                 control={control}
-                name="combinable"
+                name="combine_mode"
                 render={({ field }) => (
-                  <Checkbox
-                    checked={!!field.value}
-                    onCheckedChange={field.onChange}
-                    label="Can be combined with other discounts"
+                  <CombineModeSelect
+                    value={field.value || 'none'}
+                    onChange={field.onChange}
+                    excluded={values.excluded_code_ids || []}
+                    onExcludedChange={(ids) =>
+                      setValue('excluded_code_ids', ids, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                    otherDiscounts={otherDiscounts}
+                    excludedError={errors.excluded_code_ids?.message}
                   />
                 )}
               />
+              <FieldError msg={errors.combine_mode?.message} />
             </div>
           </Card>
 
@@ -671,4 +863,653 @@ function CartTotalLine({ label, v, positive }) {
 function FieldError({ msg }) {
   if (!msg) return null;
   return <p className="mt-1 text-xs text-red-500">{msg}</p>;
+}
+
+// ─── Scope picker ──────────────────────────────────────────────────
+// A 2x2 radio of "All / Products / Categories / Tags" plus the picker for
+// whichever scope is selected. Selections for the inactive scopes are kept
+// in form state (so toggling back doesn't lose them) but are ignored at
+// apply-time by the shared `isProductEligibleForDiscount` helper.
+
+const SCOPE_OPTIONS = [
+  { id: 'all', label: 'All products', desc: 'Discount applies to every line in the cart.' },
+  { id: 'product', label: 'Specific products', desc: 'Pick products from your catalogue.' },
+  { id: 'category', label: 'Specific categories', desc: 'Pick one or more categories.' },
+  { id: 'tag', label: 'Specific tags', desc: 'Match by Shopify-style product tags.' },
+];
+
+function ScopeSection({
+  appliesTo,
+  onAppliesToChange,
+  productIds,
+  setProductIds,
+  categoryIds,
+  setCategoryIds,
+  tags,
+  setTags,
+  products,
+  categories,
+}) {
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {SCOPE_OPTIONS.map((opt) => {
+          const active = opt.id === appliesTo;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => onAppliesToChange(opt.id)}
+              className={cn(
+                'text-left flex items-start gap-3 p-3 rounded-lg border transition-colors',
+                active ? 'border-slate-900 bg-slate-50' : 'border-slate-200 hover:border-slate-300',
+              )}
+            >
+              <span
+                className={cn(
+                  'w-4 h-4 mt-0.5 rounded-full border-2 flex items-center justify-center shrink-0',
+                  active ? 'border-slate-900 bg-slate-900' : 'border-slate-300',
+                )}
+              >
+                {active && <span className="block w-1.5 h-1.5 rounded-full bg-white" />}
+              </span>
+              <span className="min-w-0">
+                <span className="text-sm font-medium text-slate-900 block">{opt.label}</span>
+                <span className="text-[11px] text-slate-500 leading-relaxed">{opt.desc}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {appliesTo === 'product' && (
+        <ProductPicker products={products} selected={productIds} onChange={setProductIds} />
+      )}
+      {appliesTo === 'category' && (
+        <CategoryPicker categories={categories} selected={categoryIds} onChange={setCategoryIds} />
+      )}
+      {appliesTo === 'tag' && (
+        <div>
+          <Label className="mb-1.5 block text-xs">Tags</Label>
+          <TagInput value={tags} onChange={setTags} suggestions={SUGGESTED_TAGS} />
+          <p className="text-[11px] text-slate-400 mt-1.5">
+            Products carrying any of these tags qualify. Case-insensitive.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProductPicker({ products, selected, onChange, label = 'Products' }) {
+  const [q, setQ] = useState('');
+  const sel = new Set(selected);
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return products;
+    return products.filter((p) => `${p.name || ''} ${p.sku || ''}`.toLowerCase().includes(needle));
+  }, [products, q]);
+  const toggle = (id) => {
+    const next = new Set(sel);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onChange([...next]);
+  };
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <Label className="text-xs">
+          {label} ({selected.length} selected)
+        </Label>
+        {selected.length > 0 && (
+          <button
+            type="button"
+            onClick={() => onChange([])}
+            className="text-[11px] text-slate-500 hover:text-slate-900"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+      <div className="relative mb-2">
+        <I.search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search by name or SKU…"
+          className="pl-8 h-9"
+        />
+      </div>
+      <div className="max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
+        {filtered.length === 0 ? (
+          <p className="px-3 py-4 text-xs text-slate-400 text-center">No products match.</p>
+        ) : (
+          filtered.map((p) => {
+            const on = sel.has(p.id);
+            return (
+              <label
+                key={p.id}
+                className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-slate-50 cursor-pointer"
+              >
+                <input type="checkbox" checked={on} onChange={() => toggle(p.id)} className="rounded" />
+                <span className="flex-1 truncate text-slate-900">{p.name}</span>
+                <span className="font-mono text-[11px] text-slate-500 truncate max-w-[120px]">
+                  {p.sku || '—'}
+                </span>
+                <span className="font-mono text-xs text-slate-500 w-16 text-right tabular-nums">
+                  ${Number(p.price || 0).toFixed(2)}
+                </span>
+              </label>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CategoryPicker({ categories, selected, onChange }) {
+  const sel = new Set(selected);
+  const toggle = (id) => {
+    const next = new Set(sel);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onChange([...next]);
+  };
+  return (
+    <div>
+      <Label className="mb-1.5 block text-xs">Categories ({selected.length} selected)</Label>
+      {categories.length === 0 ? (
+        <p className="px-3 py-3 text-xs text-slate-400 text-center border border-dashed border-slate-200 rounded-lg">
+          No categories defined. Add them on the Products page.
+        </p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {categories.map((c) => {
+            const on = sel.has(c.id);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => toggle(c.id)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-medium border transition-colors',
+                  on
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300',
+                )}
+              >
+                {on ? <I.check size={11} /> : null}
+                {c.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Email allowlist (manual customer eligibility) ─────────────────
+// Chip input for arbitrary emails plus a paste-friendly text fallback —
+// supports comma- or newline-separated bulk paste. v1 stores plain emails;
+// when CRM lands, this widens to a search-from-customers component.
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function EmailAllowlist({ value, onChange }) {
+  const [input, setInput] = useState('');
+  const list = Array.isArray(value) ? value : [];
+
+  const addMany = (raw) => {
+    const tokens = String(raw)
+      .split(/[\s,;]+/)
+      .map((t) => t.trim().toLowerCase())
+      .filter(Boolean);
+    if (tokens.length === 0) return false;
+
+    const next = [...list];
+    const dup = new Set(next);
+    let added = 0;
+    let invalid = 0;
+    for (const t of tokens) {
+      if (dup.has(t)) continue;
+      if (!EMAIL_RE.test(t)) {
+        invalid += 1;
+        continue;
+      }
+      next.push(t);
+      dup.add(t);
+      added += 1;
+    }
+    if (added > 0) onChange(next);
+    if (invalid > 0 && added === 0) return false;
+    return true;
+  };
+
+  const remove = (email) => onChange(list.filter((e) => e !== email));
+
+  return (
+    <div>
+      <div
+        className="flex items-center gap-1.5 flex-wrap min-h-[40px] px-2 py-1.5 rounded-lg border border-slate-200 bg-white focus-within:border-slate-400 focus-within:ring-2 focus-within:ring-slate-900/10 cursor-text"
+        onClick={(e) => {
+          const inp = e.currentTarget.querySelector('input');
+          if (inp) inp.focus();
+        }}
+      >
+        {list.map((email) => (
+          <span
+            key={email}
+            className="inline-flex items-center gap-1 h-6 pl-2 pr-1 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700"
+          >
+            <I.mail size={10} className="text-slate-400" />
+            {email}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                remove(email);
+              }}
+              className="w-4 h-4 rounded inline-flex items-center justify-center hover:bg-black/10"
+              aria-label={`Remove ${email}`}
+            >
+              <I.x size={9} />
+            </button>
+          </span>
+        ))}
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ',' || e.key === ' ' || e.key === ';') {
+              e.preventDefault();
+              if (addMany(input)) setInput('');
+            } else if (e.key === 'Backspace' && !input && list.length > 0) {
+              remove(list[list.length - 1]);
+            }
+          }}
+          onPaste={(e) => {
+            const text = (e.clipboardData || window.clipboardData)?.getData('text');
+            if (text && /[\s,;]/.test(text)) {
+              e.preventDefault();
+              if (addMany(text)) setInput('');
+            }
+          }}
+          onBlur={() => {
+            if (input && addMany(input)) setInput('');
+          }}
+          type="email"
+          placeholder={list.length === 0 ? 'Add emails — Enter, comma, or paste a list…' : ''}
+          className="flex-1 min-w-[160px] h-7 px-1 text-sm outline-none bg-transparent placeholder:text-slate-400"
+        />
+      </div>
+      <p className="text-[11px] text-slate-400 mt-1.5">
+        {list.length === 0
+          ? 'No restriction — anyone in the segment above can redeem.'
+          : `${list.length} customer${list.length === 1 ? '' : 's'} allowed`}
+        {list.length > 0 ? (
+          <>
+            {' · '}
+            <button
+              type="button"
+              onClick={() => onChange([])}
+              className="text-slate-500 hover:text-slate-900 underline"
+            >
+              Clear list
+            </button>
+          </>
+        ) : null}
+      </p>
+    </div>
+  );
+}
+
+// ─── Per-customer usage rule ───────────────────────────────────────
+// 4 stacked radios — Unlimited, Once per customer, Once every X days,
+// Once every X orders. The window inputs only appear for their rule and
+// must be > 0 (enforced by the shared zod schema).
+
+const PER_CUSTOMER_OPTIONS = [
+  { id: 'unlimited', label: 'Unlimited', desc: 'No per-customer cap.' },
+  {
+    id: 'once_per_customer',
+    label: 'Once per customer',
+    desc: 'Each customer can redeem this code only once, ever.',
+  },
+  {
+    id: 'once_per_n_days',
+    label: 'Once every X days',
+    desc: 'Customer can redeem again after the window passes.',
+  },
+  {
+    id: 'once_per_n_orders',
+    label: 'Once every X orders',
+    desc: 'Allowed again after the customer places another N orders.',
+  },
+];
+
+function PerCustomerRulePicker({
+  value,
+  onChange,
+  windowDays,
+  onWindowDaysChange,
+  windowOrders,
+  onWindowOrdersChange,
+}) {
+  return (
+    <div className="space-y-2">
+      {PER_CUSTOMER_OPTIONS.map((opt) => {
+        const active = value === opt.id;
+        return (
+          <div
+            key={opt.id}
+            className={cn(
+              'rounded-lg border transition-colors',
+              active ? 'border-slate-900 bg-slate-50' : 'border-slate-200',
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => onChange(opt.id)}
+              className="w-full text-left flex items-start gap-3 p-3"
+            >
+              <span
+                className={cn(
+                  'w-4 h-4 mt-0.5 rounded-full border-2 flex items-center justify-center shrink-0',
+                  active ? 'border-slate-900 bg-slate-900' : 'border-slate-300',
+                )}
+              >
+                {active && <span className="block w-1.5 h-1.5 rounded-full bg-white" />}
+              </span>
+              <span className="min-w-0">
+                <span className="text-sm font-medium text-slate-900 block">{opt.label}</span>
+                <span className="text-[11px] text-slate-500 leading-relaxed">{opt.desc}</span>
+              </span>
+            </button>
+
+            {active && opt.id === 'once_per_n_days' && (
+              <div className="px-3 pb-3 pl-9">
+                <div className="inline-flex items-center gap-2 text-xs text-slate-700">
+                  <span>Once every</span>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="3650"
+                    placeholder="30"
+                    value={windowDays ?? ''}
+                    onChange={(e) => onWindowDaysChange(e.target.value === '' ? '' : Number(e.target.value))}
+                    className="h-8 w-20 font-mono"
+                  />
+                  <span>days</span>
+                </div>
+              </div>
+            )}
+
+            {active && opt.id === 'once_per_n_orders' && (
+              <div className="px-3 pb-3 pl-9">
+                <div className="inline-flex items-center gap-2 text-xs text-slate-700">
+                  <span>Once every</span>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="1000"
+                    placeholder="5"
+                    value={windowOrders ?? ''}
+                    onChange={(e) =>
+                      onWindowOrdersChange(e.target.value === '' ? '' : Number(e.target.value))
+                    }
+                    className="h-8 w-20 font-mono"
+                  />
+                  <span>orders</span>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── Trigger picker ────────────────────────────────────────────────
+// Manual (customer types the code) vs automatic (checkout applies the
+// code itself when conditions are met). The fundamental switch — sits
+// at the top of the editor because it changes how everything else reads.
+
+const TRIGGER_OPTIONS = [
+  {
+    id: 'manual',
+    label: 'Code at checkout',
+    desc: 'Customer must enter the code to redeem.',
+    icon: 'tag',
+  },
+  {
+    id: 'automatic',
+    label: 'Automatic',
+    desc: 'Applies itself when the cart qualifies — no code needed.',
+    icon: 'sparkle',
+  },
+];
+
+function TriggerPicker({ value, onChange }) {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      {TRIGGER_OPTIONS.map((opt) => {
+        const Ic = I[opt.icon] || I.tag;
+        const active = value === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => onChange(opt.id)}
+            className={cn(
+              'text-left flex items-start gap-3 p-3 rounded-lg border transition-colors',
+              active ? 'border-slate-900 bg-slate-50' : 'border-slate-200 hover:border-slate-300',
+            )}
+          >
+            <span
+              className={cn(
+                'w-9 h-9 rounded-md flex items-center justify-center shrink-0',
+                active ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500',
+              )}
+            >
+              <Ic size={15} />
+            </span>
+            <span className="min-w-0">
+              <span className="text-sm font-medium text-slate-900 block">{opt.label}</span>
+              <span className="text-[11px] text-slate-500 leading-relaxed">{opt.desc}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── Combine-mode select ───────────────────────────────────────────
+// 3-option radio + a conditional picker when "except" is chosen. The
+// picker lists other discount codes in the workspace so the merchant
+// can mark this code as mutually exclusive with specific codes.
+
+const COMBINE_OPTIONS = [
+  { id: 'none', label: 'Don’t combine', desc: 'Customer can apply only this code at checkout.' },
+  { id: 'all', label: 'Combine with any', desc: 'Stacks with any other combinable code.' },
+  {
+    id: 'except',
+    label: 'Combine, except…',
+    desc: 'Stacks with most codes, but block specific ones below.',
+  },
+];
+
+function CombineModeSelect({ value, onChange, excluded, onExcludedChange, otherDiscounts, excludedError }) {
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {COMBINE_OPTIONS.map((opt) => {
+          const active = value === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => onChange(opt.id)}
+              className={cn(
+                'text-left flex items-start gap-2 p-3 rounded-lg border transition-colors',
+                active ? 'border-slate-900 bg-slate-50' : 'border-slate-200 hover:border-slate-300',
+              )}
+            >
+              <span
+                className={cn(
+                  'w-4 h-4 mt-0.5 rounded-full border-2 flex items-center justify-center shrink-0',
+                  active ? 'border-slate-900 bg-slate-900' : 'border-slate-300',
+                )}
+              >
+                {active && <span className="block w-1.5 h-1.5 rounded-full bg-white" />}
+              </span>
+              <span className="min-w-0">
+                <span className="text-sm font-medium text-slate-900 block">{opt.label}</span>
+                <span className="text-[11px] text-slate-500 leading-relaxed">{opt.desc}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {value === 'except' && (
+        <DiscountCodePicker
+          discounts={otherDiscounts || []}
+          selected={excluded || []}
+          onChange={onExcludedChange}
+        />
+      )}
+      {excludedError ? <p className="text-xs text-red-500">{excludedError}</p> : null}
+    </div>
+  );
+}
+
+function DiscountCodePicker({ discounts, selected, onChange }) {
+  const [q, setQ] = useState('');
+  const sel = new Set(selected);
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return discounts;
+    return discounts.filter((d) => `${d.code || ''} ${d.name || ''}`.toLowerCase().includes(needle));
+  }, [discounts, q]);
+  const toggle = (id) => {
+    const next = new Set(sel);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    onChange([...next]);
+  };
+
+  if (discounts.length === 0) {
+    return (
+      <p className="px-3 py-3 text-xs text-slate-400 text-center border border-dashed border-slate-200 rounded-lg">
+        No other discount codes exist yet in this workspace.
+      </p>
+    );
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <Label className="text-xs">Exclude these codes ({selected.length} selected)</Label>
+        {selected.length > 0 && (
+          <button
+            type="button"
+            onClick={() => onChange([])}
+            className="text-[11px] text-slate-500 hover:text-slate-900"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+      <div className="relative mb-2">
+        <I.search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search by code or name…"
+          className="pl-8 h-9"
+        />
+      </div>
+      <div className="max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
+        {filtered.length === 0 ? (
+          <p className="px-3 py-4 text-xs text-slate-400 text-center">No codes match.</p>
+        ) : (
+          filtered.map((d) => {
+            const on = sel.has(d.id);
+            return (
+              <label
+                key={d.id}
+                className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-slate-50 cursor-pointer"
+              >
+                <input type="checkbox" checked={on} onChange={() => toggle(d.id)} className="rounded" />
+                <span className="font-mono text-xs font-semibold text-slate-900 w-28 truncate">{d.code}</span>
+                <span className="flex-1 truncate text-slate-700">{d.name || '—'}</span>
+              </label>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Free-gift fields ──────────────────────────────────────────────
+// Free-gift discount config. The discount has no `value`; instead it
+// adds one of the chosen gift products to the cart at $0 when the cart
+// subtotal hits `minimum_order`. The checkout picks the first in-stock
+// gift; out-of-stock products are skipped (handled at checkout time).
+function GiftFields({
+  products,
+  selected,
+  onChangeSelected,
+  quantity,
+  onChangeQuantity,
+  threshold,
+  giftError,
+}) {
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-xs text-slate-600">
+        <span className="font-semibold text-slate-900">Free gift.</span> When the cart subtotal hits{' '}
+        <span className="font-mono font-semibold text-slate-900">${Number(threshold || 0).toFixed(2)}</span>,
+        the first in-stock gift is added at $0. Set the spend threshold below in the{' '}
+        <span className="italic">Requirements</span> section.
+      </div>
+
+      <ProductPicker
+        products={products}
+        selected={selected}
+        onChange={onChangeSelected}
+        label="Gift products"
+      />
+      {giftError ? <p className="text-xs text-red-500">{giftError}</p> : null}
+
+      <div className="max-w-[220px]">
+        <Label className="mb-1.5 block text-xs">Gift quantity</Label>
+        <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden">
+          <button
+            type="button"
+            onClick={() => onChangeQuantity(Math.max(1, (Number(quantity) || 1) - 1))}
+            className="w-9 h-10 hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center"
+          >
+            <I.minus size={13} />
+          </button>
+          <span className="w-12 text-center text-sm font-mono tabular-nums">{Number(quantity) || 1}</span>
+          <button
+            type="button"
+            onClick={() => onChangeQuantity(Math.min(99, (Number(quantity) || 1) + 1))}
+            className="w-9 h-10 hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center"
+          >
+            <I.plus size={13} />
+          </button>
+        </div>
+        <p className="text-[11px] text-slate-400 mt-1.5">
+          How many of the gift to add per redemption (1–99).
+        </p>
+      </div>
+    </div>
+  );
 }

@@ -6,6 +6,15 @@ function normaliseCode(code) {
   return typeof code === 'string' ? code.trim().toUpperCase() : code;
 }
 
+// Keep the legacy boolean in sync with the new combine_mode so any code
+// still reading `combinable` (reports, exports) stays correct without
+// having to learn the new model. Future cleanup: drop combinable once
+// nothing reads it.
+function syncCombinable(patch) {
+  if (patch.combine_mode === undefined) return patch;
+  return { ...patch, combinable: patch.combine_mode !== 'none' };
+}
+
 // The (workspace_id, code) unique index is the only unique key on the table,
 // so when a code is supplied, any UniqueConstraintError thrown by an insert
 // or update is by elimination a code collision.
@@ -45,11 +54,13 @@ export const discountCodeService = {
       throw new ConflictError(`Discount code "${code}" already exists in this workspace`);
     }
     try {
-      return await discountCodeRepository.create({
-        ...data,
-        code,
-        workspace_id: workspaceId,
-      });
+      return await discountCodeRepository.create(
+        syncCombinable({
+          ...data,
+          code,
+          workspace_id: workspaceId,
+        }),
+      );
     } catch (err) {
       rethrowCodeConflict(err, code);
     }
@@ -71,7 +82,7 @@ export const discountCodeService = {
     }
 
     try {
-      await discountCodeRepository.update(id, workspaceId, next);
+      await discountCodeRepository.update(id, workspaceId, syncCombinable(next));
     } catch (err) {
       rethrowCodeConflict(err, next.code);
     }
