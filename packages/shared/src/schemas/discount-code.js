@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 const Money = z.coerce.number().nonnegative().multipleOf(0.01);
-const PositiveInt = z.coerce.number().int().positive();
 const Bool = z
   .union([z.boolean(), z.enum(['true', 'false'])])
   .transform((v) => (typeof v === 'string' ? v === 'true' : v));
@@ -70,8 +69,17 @@ const PerCustomerRuleSchema = z.enum([
   'once_per_n_days',
   'once_per_n_orders',
 ]);
-const PerCustomerWindowDays = z.coerce.number().int().min(1).max(3650).nullable().optional();
-const PerCustomerWindowOrders = z.coerce.number().int().min(1).max(1000).nullable().optional();
+// Window-value fields are only meaningful when their matching rule is
+// selected. An empty form input (`''`) must NOT trigger "must be ≥ 1" on
+// every save when the user picked Unlimited — so map empty/null → null
+// before zod coerces. The cross-field `perCustomerRuleOk` still enforces
+// a positive value when its rule IS selected.
+const PerCustomerWindowDays = z
+  .preprocess((v) => (v === '' || v == null ? null : v), z.coerce.number().int().min(1).max(3650).nullable())
+  .optional();
+const PerCustomerWindowOrders = z
+  .preprocess((v) => (v === '' || v == null ? null : v), z.coerce.number().int().min(1).max(1000).nullable())
+  .optional();
 
 const ChannelsSchema = z
   .object({
@@ -156,7 +164,11 @@ export const DiscountCodeCreateSchema = z
     type: DiscountTypeSchema,
     value: Money.optional().default(0),
     minimum_order: Money.optional().default(0),
-    usage_limit: PositiveInt.nullable().optional(),
+    // Same empty-string handling as the per-customer window fields: an
+    // unset input must validate, not coerce to 0 and fail `.positive()`.
+    usage_limit: z
+      .preprocess((v) => (v === '' || v == null ? null : v), z.coerce.number().int().positive().nullable())
+      .optional(),
     start_date: z.coerce.date().nullable().optional(),
     expiry_date: z.coerce.date().nullable().optional(),
     is_active: z.boolean().optional().default(true),

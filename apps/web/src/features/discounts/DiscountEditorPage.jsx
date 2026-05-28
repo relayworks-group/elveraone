@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { toast } from 'sonner';
 import { DiscountCodeCreateSchema, DiscountCodeUpdateSchema } from '@elvera/shared';
 import { cn } from '@/lib/cn';
 import { Card } from '@/components/ui/card';
@@ -194,12 +195,33 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
     return out;
   };
 
+  // On validation failure: toast a summary and pull the user to the first
+  // errored field so they don't have to hunt for the red message buried at
+  // the bottom of a tall form. Works for both register'd inputs (Code,
+  // Name) and Controller-driven fields (the radios pick up via their
+  // FieldError container's data-field marker).
+  const onInvalid = (errs) => {
+    const keys = Object.keys(errs);
+    const count = keys.length;
+    if (!count) return;
+    toast.error(`Please fix ${count} issue${count === 1 ? '' : 's'} before saving`);
+    const first = keys[0];
+    let el = document.querySelector(`[name="${first}"]`);
+    if (!el) el = document.querySelector(`[data-field="${first}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (typeof el.focus === 'function') el.focus({ preventScroll: true });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const saveAsDraft = handleSubmit(async (vals) => {
     await onSave(prepare({ ...vals, is_active: false }));
-  });
+  }, onInvalid);
   const saveAndActivate = handleSubmit(async (vals) => {
     await onSave(prepare({ ...vals, is_active: true }));
-  });
+  }, onInvalid);
 
   const goBack = () => {
     if (isDirty) setConfirmCancel(true);
@@ -399,19 +421,21 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
                   <FieldError msg={errors.value?.message} />
                 </div>
               ) : values.type === 'free_gift' ? (
-                <GiftFields
-                  products={products}
-                  selected={values.gift_product_ids || []}
-                  onChangeSelected={(ids) =>
-                    setValue('gift_product_ids', ids, { shouldDirty: true, shouldValidate: true })
-                  }
-                  quantity={values.gift_quantity || 1}
-                  onChangeQuantity={(n) =>
-                    setValue('gift_quantity', n, { shouldDirty: true, shouldValidate: true })
-                  }
-                  threshold={values.minimum_order}
-                  giftError={errors.gift_product_ids?.message}
-                />
+                <div data-field="gift_product_ids" tabIndex={-1} className="focus:outline-none">
+                  <GiftFields
+                    products={products}
+                    selected={values.gift_product_ids || []}
+                    onChangeSelected={(ids) =>
+                      setValue('gift_product_ids', ids, { shouldDirty: true, shouldValidate: true })
+                    }
+                    quantity={values.gift_quantity || 1}
+                    onChangeQuantity={(n) =>
+                      setValue('gift_quantity', n, { shouldDirty: true, shouldValidate: true })
+                    }
+                    threshold={values.minimum_order}
+                    giftError={errors.gift_product_ids?.message}
+                  />
+                </div>
               ) : (
                 <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-xs text-slate-600">
                   <span className="font-semibold text-slate-900">
@@ -465,7 +489,7 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
           </Card>
 
           {/* Scope — what this discount applies to */}
-          <Card className="p-5">
+          <Card className="p-5" data-field="applies_to" tabIndex={-1}>
             <SectionH
               title="Scope"
               sub="Apply this discount to your whole catalogue, or restrict it to specific products, categories or tags."
@@ -553,7 +577,11 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
             </div>
 
             {/* Per-customer usage cap */}
-            <div className="mt-5 pt-5 border-t border-slate-100">
+            <div
+              data-field="per_customer_rule"
+              tabIndex={-1}
+              className="mt-5 pt-5 border-t border-slate-100 focus:outline-none"
+            >
               <p className="text-xs font-semibold text-slate-700 mb-1">Per-customer usage</p>
               <p className="text-[11px] text-slate-500 leading-relaxed mb-3">
                 How often each customer can redeem this code. Enforced against confirmed (paid) orders at
