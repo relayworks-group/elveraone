@@ -16,6 +16,7 @@ export const DISCOUNT_TYPES = {
   fixed: { label: 'Fixed amount off', icon: 'dollar', fmt: (v) => `$${Number(v) || 0} off` },
   free_shipping: { label: 'Free shipping', icon: 'truck', fmt: () => 'Free shipping' },
   bogo: { label: 'Buy one get one', icon: 'pkg', fmt: () => 'Buy 1 get 1' },
+  free_gift: { label: 'Free gift', icon: 'gift', fmt: () => 'Free gift' },
 };
 
 export const STATUS_TONES = {

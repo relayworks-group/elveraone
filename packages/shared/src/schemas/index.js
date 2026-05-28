@@ -38,6 +38,10 @@ export {
   DiscountCodeUpdateSchema,
   DiscountCodeQuerySchema,
   DiscountTypeEnum,
+  AppliesToEnum,
+  isProductEligibleForDiscount,
+  applyDiscountToLines,
+  isCustomerEligibleForDiscount,
 } from './discount-code.js';
 export { UpdateStoreSettingsSchema } from './store-settings.js';
 export {

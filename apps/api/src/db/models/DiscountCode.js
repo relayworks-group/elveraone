@@ -10,7 +10,7 @@ const DiscountCode = sequelize.define(
     code: { type: DataTypes.STRING(64), allowNull: false },
     name: { type: DataTypes.STRING(255), allowNull: true, defaultValue: null },
     type: {
-      type: DataTypes.ENUM('percentage', 'fixed', 'free_shipping', 'bogo'),
+      type: DataTypes.ENUM('percentage', 'fixed', 'free_shipping', 'bogo', 'free_gift'),
       allowNull: false,
     },
     value: { type: DataTypes.DECIMAL(12, 2), allowNull: false, defaultValue: 0 },
@@ -22,7 +22,16 @@ const DiscountCode = sequelize.define(
     is_active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     description: { type: DataTypes.STRING(255), allowNull: true, defaultValue: null },
     customer_segment: { type: DataTypes.STRING(64), allowNull: true, defaultValue: null },
+    // Manual email allowlist — when non-empty, only these customers can
+    // redeem. v1 plain emails; widens to { customer_id?, email? } when CRM
+    // arrives. Empty/null = everyone (no restriction).
+    eligible_customer_emails: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
     applies_to: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'all' },
+    scope_product_ids: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
+    scope_category_ids: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
+    scope_tags: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
+    gift_product_ids: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
+    gift_quantity: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
     combinable: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     channels: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
   },

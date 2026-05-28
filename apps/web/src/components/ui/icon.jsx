@@ -227,12 +227,13 @@ const HelpCircle = inlineIcon(
     <line x1="12" x2="12.01" y1="17" y2="17" />
   </>,
 );
-// Closed-padlock — used as the "read-only / managed elsewhere" affordance
-// on the products table stock column and inside the editor.
-const Lock = inlineIcon(
+// Wrapped gift box — used by the free_gift discount type.
+const Gift = inlineIcon(
   <>
-    <rect width="18" height="11" x="3" y="11" rx="2" />
-    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    <rect width="20" height="14" x="2" y="7" rx="1" />
+    <path d="M12 7v14" />
+    <path d="M2 12h20" />
+    <path d="M7.5 7a2.5 2.5 0 0 1 0-5C9 2 10 3 12 7c2-4 3-5 4.5-5a2.5 2.5 0 0 1 0 5" />
   </>,
 );
 const Google = React.forwardRef(({ size = 16, className }, ref) => (
@@ -343,6 +344,7 @@ export const I = {
   grip: GripIcon,
   smartphone: SmartphoneIcon,
   lock: LockIcon,
+  gift: Gift,
   layout: LayoutIcon,
   helpCircle: HelpCircleIcon,
   shield: ShieldIcon,
