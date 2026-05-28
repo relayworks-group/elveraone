@@ -43,12 +43,7 @@ const GiftQuantity = z.coerce.number().int().min(1).max(99).optional().default(1
 // Manual eligibility allowlist — plain email addresses (v1; widens to
 // objects once the CRM Customer entity exists). Normalised to lowercase so
 // matching is case-insensitive and de-duped at apply-time.
-const EmailString = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .email('Enter a valid email address')
-  .max(255);
+const EmailString = z.string().trim().toLowerCase().email('Enter a valid email address').max(255);
 const EligibleCustomerEmails = z.array(EmailString).max(500).nullable().optional();
 
 // Combinability:
@@ -57,6 +52,26 @@ const EligibleCustomerEmails = z.array(EmailString).max(500).nullable().optional
 //   'except' → stacks with anyone EXCEPT the codes in excluded_code_ids
 const CombineModeSchema = z.enum(['none', 'all', 'except']);
 const ExcludedCodeIds = z.array(Ulid).max(50).nullable().optional();
+
+// Trigger:
+//   'manual'    → customer must enter the code at checkout (default)
+//   'automatic' → checkout auto-applies when conditions are met; hidden
+//                 from the "enter code" box on the public storefront
+const TriggerSchema = z.enum(['manual', 'automatic']);
+
+// Per-customer usage cap:
+//   'unlimited'         → no cap (default)
+//   'once_per_customer' → 1 redemption per customer, ever
+//   'once_per_n_days'   → 1 redemption per rolling N-day window
+//   'once_per_n_orders' → 1 redemption per N most-recent orders
+const PerCustomerRuleSchema = z.enum([
+  'unlimited',
+  'once_per_customer',
+  'once_per_n_days',
+  'once_per_n_orders',
+]);
+const PerCustomerWindowDays = z.coerce.number().int().min(1).max(3650).nullable().optional();
+const PerCustomerWindowOrders = z.coerce.number().int().min(1).max(1000).nullable().optional();
 
 const ChannelsSchema = z
   .object({
@@ -73,7 +88,8 @@ const ChannelsSchema = z
 function scopeIsConsistent(d) {
   if (!d.applies_to || d.applies_to === 'all') return true;
   if (d.applies_to === 'product') return Array.isArray(d.scope_product_ids) && d.scope_product_ids.length > 0;
-  if (d.applies_to === 'category') return Array.isArray(d.scope_category_ids) && d.scope_category_ids.length > 0;
+  if (d.applies_to === 'category')
+    return Array.isArray(d.scope_category_ids) && d.scope_category_ids.length > 0;
   if (d.applies_to === 'tag') return Array.isArray(d.scope_tags) && d.scope_tags.length > 0;
   return true;
 }
@@ -117,6 +133,22 @@ const combineModeIssue = {
   path: ['excluded_code_ids'],
 };
 
+// once_per_n_days requires a positive window_days; once_per_n_orders
+// requires a positive window_orders. Without them the rule degenerates.
+function perCustomerRuleOk(d) {
+  if (d.per_customer_rule === 'once_per_n_days') {
+    return Number.isInteger(d.per_customer_window_days) && d.per_customer_window_days > 0;
+  }
+  if (d.per_customer_rule === 'once_per_n_orders') {
+    return Number.isInteger(d.per_customer_window_orders) && d.per_customer_window_orders > 0;
+  }
+  return true;
+}
+const perCustomerIssue = {
+  message: 'Enter the window value for the selected per-customer rule',
+  path: ['per_customer_rule'],
+};
+
 export const DiscountCodeCreateSchema = z
   .object({
     code: DiscountCodeString,
@@ -142,40 +174,46 @@ export const DiscountCodeCreateSchema = z
     combinable: z.boolean().optional().default(false),
     combine_mode: CombineModeSchema.optional().default('none'),
     excluded_code_ids: ExcludedCodeIds,
+    trigger: TriggerSchema.optional().default('manual'),
+    per_customer_rule: PerCustomerRuleSchema.optional().default('unlimited'),
+    per_customer_window_days: PerCustomerWindowDays,
+    per_customer_window_orders: PerCustomerWindowOrders,
     channels: ChannelsSchema,
   })
   .refine(valueValid, valueValidIssue)
   .refine(scopeIsConsistent, scopeIssue)
   .refine(freeGiftConfigOk, freeGiftIssue)
-  .refine(combineModeConfigOk, combineModeIssue);
+  .refine(combineModeConfigOk, combineModeIssue)
+  .refine(perCustomerRuleOk, perCustomerIssue);
 
 // Update lets every field be optional. `partial()` can't sit on a refined
 // schema directly, so unwrap the inner ZodObject through every refinement
-// layer (Create has four: value, scope, free-gift, combine-mode).
-export const DiscountCodeUpdateSchema = DiscountCodeCreateSchema._def.schema._def.schema._def.schema._def.schema
-  .partial()
-  .refine(
-    (d) => {
-      if (d.type == null || d.value == null) return true;
-      if (d.type === 'percentage') return d.value > 0 && d.value <= 100;
-      if (d.type === 'fixed') return d.value > 0;
-      return true;
-    },
-    {
-      message: 'For percentage discounts value must be between 0 and 100',
-      path: ['value'],
-    },
-  )
-  // Scope check only fires when applies_to is present in the patch — a
-  // partial update that doesn't touch scope is allowed.
-  .refine((d) => (d.applies_to == null ? true : scopeIsConsistent(d)), scopeIssue)
-  // Free-gift check only when type is included in the patch.
-  .refine((d) => (d.type == null ? true : freeGiftConfigOk(d)), freeGiftIssue)
-  // Combine-mode check only when combine_mode is in the patch.
-  .refine(
-    (d) => (d.combine_mode == null ? true : combineModeConfigOk(d)),
-    combineModeIssue,
-  );
+// layer (Create has five: value, scope, free-gift, combine-mode,
+// per-customer).
+export const DiscountCodeUpdateSchema =
+  DiscountCodeCreateSchema._def.schema._def.schema._def.schema._def.schema._def.schema
+    .partial()
+    .refine(
+      (d) => {
+        if (d.type == null || d.value == null) return true;
+        if (d.type === 'percentage') return d.value > 0 && d.value <= 100;
+        if (d.type === 'fixed') return d.value > 0;
+        return true;
+      },
+      {
+        message: 'For percentage discounts value must be between 0 and 100',
+        path: ['value'],
+      },
+    )
+    // Scope check only fires when applies_to is present in the patch — a
+    // partial update that doesn't touch scope is allowed.
+    .refine((d) => (d.applies_to == null ? true : scopeIsConsistent(d)), scopeIssue)
+    // Free-gift check only when type is included in the patch.
+    .refine((d) => (d.type == null ? true : freeGiftConfigOk(d)), freeGiftIssue)
+    // Combine-mode check only when combine_mode is in the patch.
+    .refine((d) => (d.combine_mode == null ? true : combineModeConfigOk(d)), combineModeIssue)
+    // Per-customer check only when per_customer_rule is in the patch.
+    .refine((d) => (d.per_customer_rule == null ? true : perCustomerRuleOk(d)), perCustomerIssue);
 
 export const DiscountCodeQuerySchema = z.object({
   q: z.string().trim().min(1).max(64).optional(),
@@ -187,6 +225,62 @@ export const DiscountCodeQuerySchema = z.object({
 export const DiscountTypeEnum = DiscountTypeSchema;
 export const AppliesToEnum = AppliesToSchema;
 export const CombineModeEnum = CombineModeSchema;
+export const TriggerEnum = TriggerSchema;
+export const PerCustomerRuleEnum = PerCustomerRuleSchema;
+
+/**
+ * Is this customer still within the discount's per-customer usage cap?
+ *
+ *   customerRedemptions: Array of this customer's PAID redemptions of
+ *                        THIS discount, each `{ redeemed_at, order_id? }`.
+ *                        Caller is responsible for the query — typically
+ *                        a join of discount_redemptions × orders filtered
+ *                        to status='paid' + this customer + this code.
+ *   customerOrders:      For 'once_per_n_orders' only — the customer's
+ *                        last N paid orders (oldest to newest), each
+ *                        `{ id }`. Caller queries the slice.
+ *   now:                 Override for tests; defaults to wall-clock now.
+ *
+ * Rules:
+ *   unlimited           → always true
+ *   once_per_customer   → redemptions.length === 0
+ *   once_per_n_days     → no redemption within the trailing N-day window
+ *   once_per_n_orders   → no redemption associated with any of the
+ *                         customer's last N orders
+ *
+ * Race-safety: this is a pre-flight check used at validate-time. The
+ * finalisation path (checkout webhook) must re-run the same check inside
+ * the order-transaction to avoid a TOCTOU between two concurrent
+ * checkouts by the same customer.
+ */
+export function isCustomerWithinPerCustomerLimit(
+  discount,
+  { customerRedemptions = [], customerOrders = [], now = new Date() } = {},
+) {
+  if (!discount) return false;
+  const rule = discount.per_customer_rule || 'unlimited';
+  const redemptions = Array.isArray(customerRedemptions) ? customerRedemptions : [];
+
+  if (rule === 'unlimited') return true;
+  if (rule === 'once_per_customer') return redemptions.length === 0;
+
+  if (rule === 'once_per_n_days') {
+    const days = Number(discount.per_customer_window_days);
+    if (!Number.isFinite(days) || days <= 0) return true; // misconfigured → permissive
+    const windowMs = days * 86_400_000;
+    const cutoff = now.getTime() - windowMs;
+    return !redemptions.some((r) => new Date(r.redeemed_at).getTime() > cutoff);
+  }
+
+  if (rule === 'once_per_n_orders') {
+    const n = Number(discount.per_customer_window_orders);
+    if (!Number.isFinite(n) || n <= 0) return true;
+    const lastIds = (Array.isArray(customerOrders) ? customerOrders : []).slice(-n).map((o) => o.id);
+    return !redemptions.some((r) => r.order_id && lastIds.includes(r.order_id));
+  }
+
+  return true;
+}
 
 /**
  * Can these two discounts be applied to the same cart? Symmetric: returns
@@ -234,9 +328,7 @@ export function canCombineDiscounts(a, b) {
  */
 export function isCustomerEligibleForDiscount(customerEmail, discount) {
   if (!discount) return false;
-  const list = Array.isArray(discount.eligible_customer_emails)
-    ? discount.eligible_customer_emails
-    : [];
+  const list = Array.isArray(discount.eligible_customer_emails) ? discount.eligible_customer_emails : [];
   if (list.length === 0) return true; // no manual restriction
   if (!customerEmail) return false; // guest with no email can't satisfy an allowlist
   const needle = String(customerEmail).trim().toLowerCase();
@@ -276,9 +368,7 @@ export function isProductEligibleForDiscount(product, discount) {
       String(t).toLowerCase(),
     );
     if (want.length === 0) return false;
-    const have = (Array.isArray(product.tags) ? product.tags : []).map((t) =>
-      String(t).toLowerCase(),
-    );
+    const have = (Array.isArray(product.tags) ? product.tags : []).map((t) => String(t).toLowerCase());
     return have.some((t) => want.includes(t));
   }
 

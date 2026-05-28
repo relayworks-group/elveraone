@@ -407,9 +407,16 @@ function DiscountsTable({ rows, selected = [], setSelected, onOpen, onRowDelete 
                   </td>
                   <td className="px-4 py-3 align-middle">
                     <div className="min-w-0">
-                      <span className="font-mono text-sm font-bold text-slate-900 tracking-wide bg-slate-100 px-2 py-0.5 rounded">
-                        {d.code}
-                      </span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono text-sm font-bold text-slate-900 tracking-wide bg-slate-100 px-2 py-0.5 rounded">
+                          {d.code}
+                        </span>
+                        {d.trigger === 'automatic' && (
+                          <Badge tone="purple" size="xs">
+                            <I.sparkle size={9} /> Auto
+                          </Badge>
+                        )}
+                      </div>
                       {d.name && (
                         <p className="text-[11px] text-slate-500 mt-1 truncate max-w-[260px]">{d.name}</p>
                       )}

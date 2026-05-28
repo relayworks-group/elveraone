@@ -36,9 +36,13 @@ const EMPTY = {
   gift_product_ids: [],
   gift_quantity: 1,
   eligible_customer_emails: [],
+  per_customer_rule: 'unlimited',
+  per_customer_window_days: '',
+  per_customer_window_orders: '',
   combinable: false,
   combine_mode: 'none',
   excluded_code_ids: [],
+  trigger: 'manual',
   channels: { storefront: true, pos: true, wholesale: false },
   is_active: false,
   description: '',
@@ -81,6 +85,13 @@ function defaultsFrom(discount) {
     eligible_customer_emails: Array.isArray(discount.eligible_customer_emails)
       ? discount.eligible_customer_emails
       : [],
+    per_customer_rule: ['unlimited', 'once_per_customer', 'once_per_n_days', 'once_per_n_orders'].includes(
+      discount.per_customer_rule,
+    )
+      ? discount.per_customer_rule
+      : 'unlimited',
+    per_customer_window_days: discount.per_customer_window_days ?? '',
+    per_customer_window_orders: discount.per_customer_window_orders ?? '',
     combinable: !!discount.combinable,
     combine_mode:
       discount.combine_mode === 'none' ||
@@ -91,6 +102,7 @@ function defaultsFrom(discount) {
           ? 'all'
           : 'none',
     excluded_code_ids: Array.isArray(discount.excluded_code_ids) ? discount.excluded_code_ids : [],
+    trigger: discount.trigger === 'automatic' ? 'automatic' : 'manual',
     channels: discount.channels || { storefront: true, pos: true, wholesale: false },
     is_active: !!discount.is_active,
     description: discount.description ?? '',
@@ -266,6 +278,21 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
           <Card className="p-5">
             <SectionH title="Discount details" sub="The customer-facing code and what it does." />
             <div className="space-y-4">
+              {/* Trigger — fundamental switch between "code at checkout" and
+                  "applies automatically." Sits at the top because it changes
+                  how every other field reads. */}
+              <div>
+                <Label className="mb-1.5 block">How is it triggered?</Label>
+                <Controller
+                  control={control}
+                  name="trigger"
+                  render={({ field }) => (
+                    <TriggerPicker value={field.value || 'manual'} onChange={field.onChange} />
+                  )}
+                />
+                <FieldError msg={errors.trigger?.message} />
+              </div>
+
               <div>
                 <Label className="mb-1.5 block">
                   Code <span className="text-red-500">*</span>
@@ -295,7 +322,9 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
                 </div>
                 <FieldError msg={errors.code?.message} />
                 <p className="text-[11px] text-slate-400 mt-1.5">
-                  Customers enter this at checkout. Case-insensitive.
+                  {values.trigger === 'automatic'
+                    ? 'Internal label — customers never see or type this. Used in reports.'
+                    : 'Customers enter this at checkout. Case-insensitive.'}
                 </p>
               </div>
 
@@ -457,9 +486,7 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
                     setValue('scope_category_ids', ids, { shouldDirty: true, shouldValidate: true })
                   }
                   tags={values.scope_tags || []}
-                  setTags={(t) =>
-                    setValue('scope_tags', t, { shouldDirty: true, shouldValidate: true })
-                  }
+                  setTags={(t) => setValue('scope_tags', t, { shouldDirty: true, shouldValidate: true })}
                   products={products}
                   categories={categories}
                 />
@@ -514,17 +541,51 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
                 Allowed customers <span className="text-slate-400 font-normal">(optional)</span>
               </p>
               <p className="text-[11px] text-slate-500 leading-relaxed mb-3">
-                Restrict redemption to a hand-picked list. Empty = anyone in the segment above.
-                Once the CRM is built, you’ll be able to search customers here too.
+                Restrict redemption to a hand-picked list. Empty = anyone in the segment above. Once the CRM
+                is built, you’ll be able to search customers here too.
               </p>
               <Controller
                 control={control}
                 name="eligible_customer_emails"
-                render={({ field }) => (
-                  <EmailAllowlist value={field.value || []} onChange={field.onChange} />
-                )}
+                render={({ field }) => <EmailAllowlist value={field.value || []} onChange={field.onChange} />}
               />
               <FieldError msg={errors.eligible_customer_emails?.message} />
+            </div>
+
+            {/* Per-customer usage cap */}
+            <div className="mt-5 pt-5 border-t border-slate-100">
+              <p className="text-xs font-semibold text-slate-700 mb-1">Per-customer usage</p>
+              <p className="text-[11px] text-slate-500 leading-relaxed mb-3">
+                How often each customer can redeem this code. Enforced against confirmed (paid) orders at
+                checkout.
+              </p>
+              <Controller
+                control={control}
+                name="per_customer_rule"
+                render={({ field }) => (
+                  <PerCustomerRulePicker
+                    value={field.value || 'unlimited'}
+                    onChange={field.onChange}
+                    windowDays={values.per_customer_window_days}
+                    onWindowDaysChange={(v) =>
+                      setValue('per_customer_window_days', v, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                    windowOrders={values.per_customer_window_orders}
+                    onWindowOrdersChange={(v) =>
+                      setValue('per_customer_window_orders', v, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                  />
+                )}
+              />
+              <FieldError msg={errors.per_customer_rule?.message} />
+              <FieldError msg={errors.per_customer_window_days?.message} />
+              <FieldError msg={errors.per_customer_window_orders?.message} />
             </div>
           </Card>
 
@@ -886,9 +947,7 @@ function ProductPicker({ products, selected, onChange, label = 'Products' }) {
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     if (!needle) return products;
-    return products.filter((p) =>
-      `${p.name || ''} ${p.sku || ''}`.toLowerCase().includes(needle),
-    );
+    return products.filter((p) => `${p.name || ''} ${p.sku || ''}`.toLowerCase().includes(needle));
   }, [products, q]);
   const toggle = (id) => {
     const next = new Set(sel);
@@ -899,7 +958,9 @@ function ProductPicker({ products, selected, onChange, label = 'Products' }) {
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <Label className="text-xs">{label} ({selected.length} selected)</Label>
+        <Label className="text-xs">
+          {label} ({selected.length} selected)
+        </Label>
         {selected.length > 0 && (
           <button
             type="button"
@@ -1079,9 +1140,7 @@ function EmailAllowlist({ value, onChange }) {
             if (input && addMany(input)) setInput('');
           }}
           type="email"
-          placeholder={
-            list.length === 0 ? 'Add emails — Enter, comma, or paste a list…' : ''
-          }
+          placeholder={list.length === 0 ? 'Add emails — Enter, comma, or paste a list…' : ''}
           className="flex-1 min-w-[160px] h-7 px-1 text-sm outline-none bg-transparent placeholder:text-slate-400"
         />
       </div>
@@ -1106,6 +1165,168 @@ function EmailAllowlist({ value, onChange }) {
   );
 }
 
+// ─── Per-customer usage rule ───────────────────────────────────────
+// 4 stacked radios — Unlimited, Once per customer, Once every X days,
+// Once every X orders. The window inputs only appear for their rule and
+// must be > 0 (enforced by the shared zod schema).
+
+const PER_CUSTOMER_OPTIONS = [
+  { id: 'unlimited', label: 'Unlimited', desc: 'No per-customer cap.' },
+  {
+    id: 'once_per_customer',
+    label: 'Once per customer',
+    desc: 'Each customer can redeem this code only once, ever.',
+  },
+  {
+    id: 'once_per_n_days',
+    label: 'Once every X days',
+    desc: 'Customer can redeem again after the window passes.',
+  },
+  {
+    id: 'once_per_n_orders',
+    label: 'Once every X orders',
+    desc: 'Allowed again after the customer places another N orders.',
+  },
+];
+
+function PerCustomerRulePicker({
+  value,
+  onChange,
+  windowDays,
+  onWindowDaysChange,
+  windowOrders,
+  onWindowOrdersChange,
+}) {
+  return (
+    <div className="space-y-2">
+      {PER_CUSTOMER_OPTIONS.map((opt) => {
+        const active = value === opt.id;
+        return (
+          <div
+            key={opt.id}
+            className={cn(
+              'rounded-lg border transition-colors',
+              active ? 'border-slate-900 bg-slate-50' : 'border-slate-200',
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => onChange(opt.id)}
+              className="w-full text-left flex items-start gap-3 p-3"
+            >
+              <span
+                className={cn(
+                  'w-4 h-4 mt-0.5 rounded-full border-2 flex items-center justify-center shrink-0',
+                  active ? 'border-slate-900 bg-slate-900' : 'border-slate-300',
+                )}
+              >
+                {active && <span className="block w-1.5 h-1.5 rounded-full bg-white" />}
+              </span>
+              <span className="min-w-0">
+                <span className="text-sm font-medium text-slate-900 block">{opt.label}</span>
+                <span className="text-[11px] text-slate-500 leading-relaxed">{opt.desc}</span>
+              </span>
+            </button>
+
+            {active && opt.id === 'once_per_n_days' && (
+              <div className="px-3 pb-3 pl-9">
+                <div className="inline-flex items-center gap-2 text-xs text-slate-700">
+                  <span>Once every</span>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="3650"
+                    placeholder="30"
+                    value={windowDays ?? ''}
+                    onChange={(e) => onWindowDaysChange(e.target.value === '' ? '' : Number(e.target.value))}
+                    className="h-8 w-20 font-mono"
+                  />
+                  <span>days</span>
+                </div>
+              </div>
+            )}
+
+            {active && opt.id === 'once_per_n_orders' && (
+              <div className="px-3 pb-3 pl-9">
+                <div className="inline-flex items-center gap-2 text-xs text-slate-700">
+                  <span>Once every</span>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="1000"
+                    placeholder="5"
+                    value={windowOrders ?? ''}
+                    onChange={(e) =>
+                      onWindowOrdersChange(e.target.value === '' ? '' : Number(e.target.value))
+                    }
+                    className="h-8 w-20 font-mono"
+                  />
+                  <span>orders</span>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── Trigger picker ────────────────────────────────────────────────
+// Manual (customer types the code) vs automatic (checkout applies the
+// code itself when conditions are met). The fundamental switch — sits
+// at the top of the editor because it changes how everything else reads.
+
+const TRIGGER_OPTIONS = [
+  {
+    id: 'manual',
+    label: 'Code at checkout',
+    desc: 'Customer must enter the code to redeem.',
+    icon: 'tag',
+  },
+  {
+    id: 'automatic',
+    label: 'Automatic',
+    desc: 'Applies itself when the cart qualifies — no code needed.',
+    icon: 'sparkle',
+  },
+];
+
+function TriggerPicker({ value, onChange }) {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      {TRIGGER_OPTIONS.map((opt) => {
+        const Ic = I[opt.icon] || I.tag;
+        const active = value === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => onChange(opt.id)}
+            className={cn(
+              'text-left flex items-start gap-3 p-3 rounded-lg border transition-colors',
+              active ? 'border-slate-900 bg-slate-50' : 'border-slate-200 hover:border-slate-300',
+            )}
+          >
+            <span
+              className={cn(
+                'w-9 h-9 rounded-md flex items-center justify-center shrink-0',
+                active ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500',
+              )}
+            >
+              <Ic size={15} />
+            </span>
+            <span className="min-w-0">
+              <span className="text-sm font-medium text-slate-900 block">{opt.label}</span>
+              <span className="text-[11px] text-slate-500 leading-relaxed">{opt.desc}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // ─── Combine-mode select ───────────────────────────────────────────
 // 3-option radio + a conditional picker when "except" is chosen. The
 // picker lists other discount codes in the workspace so the merchant
@@ -1121,14 +1342,7 @@ const COMBINE_OPTIONS = [
   },
 ];
 
-function CombineModeSelect({
-  value,
-  onChange,
-  excluded,
-  onExcludedChange,
-  otherDiscounts,
-  excludedError,
-}) {
+function CombineModeSelect({ value, onChange, excluded, onExcludedChange, otherDiscounts, excludedError }) {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1179,9 +1393,7 @@ function DiscountCodePicker({ discounts, selected, onChange }) {
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     if (!needle) return discounts;
-    return discounts.filter((d) =>
-      `${d.code || ''} ${d.name || ''}`.toLowerCase().includes(needle),
-    );
+    return discounts.filter((d) => `${d.code || ''} ${d.name || ''}`.toLowerCase().includes(needle));
   }, [discounts, q]);
   const toggle = (id) => {
     const next = new Set(sel);
@@ -1261,12 +1473,9 @@ function GiftFields({
   return (
     <div className="space-y-4">
       <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-xs text-slate-600">
-        <span className="font-semibold text-slate-900">Free gift.</span>{' '}
-        When the cart subtotal hits{' '}
-        <span className="font-mono font-semibold text-slate-900">
-          ${Number(threshold || 0).toFixed(2)}
-        </span>
-        , the first in-stock gift is added at $0. Set the spend threshold below in the{' '}
+        <span className="font-semibold text-slate-900">Free gift.</span> When the cart subtotal hits{' '}
+        <span className="font-mono font-semibold text-slate-900">${Number(threshold || 0).toFixed(2)}</span>,
+        the first in-stock gift is added at $0. Set the spend threshold below in the{' '}
         <span className="italic">Requirements</span> section.
       </div>
 
@@ -1288,9 +1497,7 @@ function GiftFields({
           >
             <I.minus size={13} />
           </button>
-          <span className="w-12 text-center text-sm font-mono tabular-nums">
-            {Number(quantity) || 1}
-          </span>
+          <span className="w-12 text-center text-sm font-mono tabular-nums">{Number(quantity) || 1}</span>
           <button
             type="button"
             onClick={() => onChangeQuantity(Math.min(99, (Number(quantity) || 1) + 1))}

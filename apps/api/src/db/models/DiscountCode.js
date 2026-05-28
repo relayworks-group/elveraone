@@ -40,6 +40,17 @@ const DiscountCode = sequelize.define(
     // the discount-code ids this code is mutually exclusive with.
     combine_mode: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'none' },
     excluded_code_ids: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
+    // 'manual' (default — customer types the code) or 'automatic' (checkout
+    // applies it itself when conditions are met). VARCHAR so future trigger
+    // values (e.g. 'scheduled') don't need a column-type change.
+    trigger: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'manual' },
+    // Per-customer usage cap. 'unlimited' (default) = no cap; checkout
+    // enforces the rule against the customer's redemption history at
+    // validate + finalisation time. Windows are null unless their rule
+    // is selected.
+    per_customer_rule: { type: DataTypes.STRING(32), allowNull: false, defaultValue: 'unlimited' },
+    per_customer_window_days: { type: DataTypes.INTEGER, allowNull: true, defaultValue: null },
+    per_customer_window_orders: { type: DataTypes.INTEGER, allowNull: true, defaultValue: null },
     channels: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
   },
   {
