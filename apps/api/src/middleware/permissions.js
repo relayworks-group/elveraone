@@ -74,6 +74,32 @@ export const PERMISSIONS = {
   'PATCH /discount-codes/:id': { workspace_role: 'member' },
   'DELETE /discount-codes/:id': { workspace_role: 'admin' },
 
+  // ─── Storefront settings (singleton per workspace) ───
+  'GET /storefront/settings': { workspace_role: 'viewer' },
+  'PATCH /storefront/settings': { workspace_role: 'admin' },
+
+  // ─── Public storefront reads (unauthenticated, briefly cached) ───
+  // Tenant resolved server-side from the URL slug, Host header
+  // (custom_domain), or X-Storefront-Slug header. Never from the body.
+  'GET /public/stores/:slug': { workspace_role: null, platform_role: null, public: true },
+  'GET /public/pages/:type': { workspace_role: null, platform_role: null, public: true },
+  'GET /public/products': { workspace_role: null, platform_role: null, public: true },
+  'GET /public/products/:slug': { workspace_role: null, platform_role: null, public: true },
+  'GET /public/categories': { workspace_role: null, platform_role: null, public: true },
+
+  // ─── Storefront pages (CRUD on pages + on individual blocks) ───
+  'GET /storefront/pages': { workspace_role: 'viewer' },
+  'POST /storefront/pages': { workspace_role: 'member' },
+  'GET /storefront/pages/:id': { workspace_role: 'viewer' },
+  'PATCH /storefront/pages/:id': { workspace_role: 'member' },
+  'DELETE /storefront/pages/:id': { workspace_role: 'admin' },
+  'POST /storefront/pages/:id/blocks': { workspace_role: 'member' },
+  'PUT /storefront/pages/:id/blocks/reorder': { workspace_role: 'member' },
+  // Block ids are ULIDs, so the authorize middleware normalises this to
+  // `/storefront/pages/:id/blocks/:id` under the hood.
+  'PATCH /storefront/pages/:id/blocks/:id': { workspace_role: 'member' },
+  'DELETE /storefront/pages/:id/blocks/:id': { workspace_role: 'member' },
+
   // ─── Inventory ───
   'GET /inventory': { workspace_role: 'viewer' },
 

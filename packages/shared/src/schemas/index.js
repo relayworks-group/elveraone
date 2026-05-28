@@ -39,3 +39,18 @@ export {
   DiscountCodeQuerySchema,
   DiscountTypeEnum,
 } from './discount-code.js';
+export { UpdateStoreSettingsSchema } from './store-settings.js';
+export {
+  BlockSchema,
+  BlockInputSchema,
+  BlockTypeEnum,
+  BLOCK_TYPES,
+  BLOCK_DATA_SCHEMAS,
+  PageTypeEnum,
+  CreateStorePageSchema,
+  UpdateStorePageSchema,
+  StorePageQuerySchema,
+  AppendBlockSchema,
+  UpdateBlockSchema,
+  ReorderBlocksSchema,
+} from './store-page.js';
