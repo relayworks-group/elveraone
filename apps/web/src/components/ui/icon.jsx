@@ -43,7 +43,38 @@ import {
   UsersIcon,
   WalletIcon,
   XIcon,
+  UploadIcon,
+  LayoutGridIcon,
+  TrashIcon,
 } from '@animateicons/react/lucide';
+
+// Static fallbacks from plain lucide-react — these icons aren't yet exported
+// from @animateicons/react/lucide, so they render without hover animation.
+import {
+  Filter as FilterIcon,
+  List as ListIcon,
+  Pencil as PencilIcon,
+  Image as ImageIcon,
+  MoreHorizontal as MoreHorizontalIcon,
+  Star as StarIcon,
+  Target as TargetIcon,
+  GripVertical as GripIcon,
+  Smartphone as SmartphoneIcon,
+  Lock as LockIcon,
+  Layout as LayoutIcon,
+  HelpCircle as HelpCircleIcon,
+  Shield as ShieldIcon,
+  Type as TypeIcon,
+  Palette as PaletteIcon,
+  AlignLeft as AlignLeftIcon,
+  AlignCenter as AlignCenterIcon,
+  AlignRight as AlignRightIcon,
+  Globe as GlobeIcon,
+  ArrowUpRight as ArrowUpRightIcon,
+  Pin as PinIcon,
+  MoreVertical as MoreVerticalIcon,
+  Phone as PhoneIcon,
+} from 'lucide-react';
 
 import { cn } from '@/lib/cn';
 
@@ -196,6 +227,15 @@ const HelpCircle = inlineIcon(
     <line x1="12" x2="12.01" y1="17" y2="17" />
   </>,
 );
+// Wrapped gift box — used by the free_gift discount type.
+const Gift = inlineIcon(
+  <>
+    <rect width="20" height="14" x="2" y="7" rx="1" />
+    <path d="M12 7v14" />
+    <path d="M2 12h20" />
+    <path d="M7.5 7a2.5 2.5 0 0 1 0-5C9 2 10 3 12 7c2-4 3-5 4.5-5a2.5 2.5 0 0 1 0 5" />
+  </>,
+);
 const Google = React.forwardRef(({ size = 16, className }, ref) => (
   <svg ref={ref} aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" className={className}>
     <path
@@ -229,6 +269,9 @@ export const I = {
   terminal: TerminalIcon,
   pkg: BoxIcon,
   boxes: BoxesIcon,
+  // `dollar` alias for sign-of-money contexts. Uses the existing wallet/banknote
+  // glyph — we don't ship a literal "$" icon and the wallet reads as currency.
+  dollar: WalletIcon,
   wallet: WalletIcon,
   layers: LayersIcon,
   loader: LoaderCircleIcon,
@@ -286,4 +329,33 @@ export const I = {
   keyboard: Keyboard,
   help: HelpCircle,
   google: Google,
+  // toolbar / table actions
+  filter: FilterIcon,
+  upload: UploadIcon,
+  list: ListIcon,
+  layoutGrid: LayoutGridIcon,
+  edit: PencilIcon,
+  trash: TrashIcon,
+  image: ImageIcon,
+  imageIcon: ImageIcon,
+  moreHor: MoreHorizontalIcon,
+  star: StarIcon,
+  target: TargetIcon,
+  grip: GripIcon,
+  smartphone: SmartphoneIcon,
+  lock: LockIcon,
+  gift: Gift,
+  layout: LayoutIcon,
+  helpCircle: HelpCircleIcon,
+  shield: ShieldIcon,
+  type: TypeIcon,
+  palette: PaletteIcon,
+  alignLeft: AlignLeftIcon,
+  alignCenter: AlignCenterIcon,
+  alignRight: AlignRightIcon,
+  globe: GlobeIcon,
+  arrowUpRight: ArrowUpRightIcon,
+  pin: PinIcon,
+  moreV: MoreVerticalIcon,
+  phone: PhoneIcon,
 };

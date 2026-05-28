@@ -9,27 +9,44 @@ const WORKSPACE_ROLE_HIERARCHY = { viewer: 0, member: 1, admin: 2, owner: 3 };
 
 /**
  * Normalize an Express route path to match the permission table.
- * e.g. "/v1/products/01HYQZ123" → "GET /products/:id"
+ * Replaces every ULID-shape segment (26 chars, base32 Crockford alphabet) with
+ * `:id`, so `/v1/products/01HYQZ.../variations/01HZA...` becomes
+ * `GET /products/:id/variations/:id`. Param names in the permission table are
+ * documentation-only; the matcher treats every ULID slot the same.
  */
+const ULID_RE = /^[0-9A-HJKMNP-TV-Z]{26}$/i;
+
+// Pre-compile permission keys that contain `:`-style placeholders into
+// regexes once at module load. The matcher walks them only when exact and
+// ULID-normalised lookups fail — i.e. for routes parameterised by a
+// non-ULID slug like `/public/stores/:slug`. Compiled patterns cost ~zero
+// per request and the table is small (~70 entries).
+const PARAM_PATTERNS = Object.entries(PERMISSIONS)
+  .filter(([key]) => key.includes(':'))
+  .map(([key, value]) => {
+    const [method, pattern] = key.split(' ');
+    const regex = new RegExp(`^${pattern.replace(/:[a-zA-Z_]+/g, '[^/]+')}$`);
+    return { method, regex, value };
+  });
+
 function matchRoute(method, path) {
   // Strip /v1 prefix
   const clean = path.replace(/^\/v1/, '');
 
-  // Try exact match first
+  // Try exact match first (covers static paths like /auth/login)
   const exact = `${method} ${clean}`;
   if (PERMISSIONS[exact]) return PERMISSIONS[exact];
 
-  // Replace ULID-like segments (26 chars) or any ID-like segment with :param patterns
+  // Replace every ULID-shape segment with :id, then look up. Cheap and
+  // matches the bulk of admin routes (`/products/:id`, etc.).
   const segments = clean.split('/').filter(Boolean);
-  for (let i = segments.length - 1; i >= 0; i--) {
-    // Try replacing this segment with common param names
-    const paramNames = [':id', ':memberId', ':sessionId', ':workspaceId', ':inviteId'];
-    for (const param of paramNames) {
-      const trial = [...segments];
-      trial[i] = param;
-      const key = `${method} /${trial.join('/')}`;
-      if (PERMISSIONS[key]) return PERMISSIONS[key];
-    }
+  const normalised = segments.map((seg) => (ULID_RE.test(seg) ? ':id' : seg));
+  const normalisedKey = `${method} /${normalised.join('/')}`;
+  if (PERMISSIONS[normalisedKey]) return PERMISSIONS[normalisedKey];
+
+  // Fall back to pattern matching for non-ULID params (e.g. `:slug`).
+  for (const { method: m, regex, value } of PARAM_PATTERNS) {
+    if (m === method && regex.test(clean)) return value;
   }
 
   return null;

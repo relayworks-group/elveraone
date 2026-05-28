@@ -1,0 +1,54 @@
+import { Router } from 'express';
+import {
+  UpdateStoreSettingsSchema,
+  CreateStorePageSchema,
+  UpdateStorePageSchema,
+  StorePageQuerySchema,
+  AppendBlockSchema,
+  UpdateBlockSchema,
+  ReorderBlocksSchema,
+} from '@elvera/shared';
+import { validate } from '../../middleware/validate.js';
+import { storeSettingsController } from './store-settings.controller.js';
+import { storePageController } from './store-page.controller.js';
+
+const storefrontRoutes = Router();
+
+// Auth + workspace context + RBAC handled globally by authorize middleware.
+
+// ─── Settings (singleton per workspace) ───
+storefrontRoutes.get('/settings', storeSettingsController.get);
+storefrontRoutes.patch(
+  '/settings',
+  validate({ body: UpdateStoreSettingsSchema }),
+  storeSettingsController.update,
+);
+
+// ─── Pages (CRUD) ───
+storefrontRoutes.get('/pages', validate({ query: StorePageQuerySchema }), storePageController.list);
+storefrontRoutes.post('/pages', validate({ body: CreateStorePageSchema }), storePageController.create);
+storefrontRoutes.get('/pages/:id', storePageController.getById);
+storefrontRoutes.patch('/pages/:id', validate({ body: UpdateStorePageSchema }), storePageController.update);
+storefrontRoutes.delete('/pages/:id', storePageController.remove);
+
+// ─── Individual block CRUD on a page ───
+// Blocks live in a JSON column; these endpoints mutate the array in-place
+// so a page edit doesn't require shipping the whole blocks array.
+storefrontRoutes.post(
+  '/pages/:id/blocks',
+  validate({ body: AppendBlockSchema }),
+  storePageController.appendBlock,
+);
+storefrontRoutes.put(
+  '/pages/:id/blocks/reorder',
+  validate({ body: ReorderBlocksSchema }),
+  storePageController.reorderBlocks,
+);
+storefrontRoutes.patch(
+  '/pages/:id/blocks/:blockId',
+  validate({ body: UpdateBlockSchema }),
+  storePageController.updateBlock,
+);
+storefrontRoutes.delete('/pages/:id/blocks/:blockId', storePageController.removeBlock);
+
+export { storefrontRoutes };

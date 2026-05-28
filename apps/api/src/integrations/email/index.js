@@ -39,15 +39,29 @@ const smtpTransporter =
 logger.info({ provider, from: config.email.fromAddress }, 'Email transport initialized');
 
 /**
- * @param {{ to: string, subject: string, html: string, text?: string }} options
+ * @param {{ to: string, subject: string, html: string, text?: string, trackClicks?: boolean, trackOpens?: boolean }} options
  */
-async function sendViaSendGrid({ to, subject, html, text }) {
+async function sendViaSendGrid({ to, subject, html, text, trackClicks, trackOpens }) {
+  // Auth / transactional emails carry one-time tokens. Routing them through
+  // SendGrid's click-tracking redirector adds an attack surface and breaks
+  // when the branded-link cert is misprovisioned — callers opt out with
+  // `trackClicks: false`. We default to SendGrid's account-level behaviour
+  // (undefined → unchanged) so marketing senders aren't surprised later.
+  const tracking_settings = {};
+  if (trackClicks === false) {
+    tracking_settings.click_tracking = { enable: false, enable_text: false };
+  }
+  if (trackOpens === false) {
+    tracking_settings.open_tracking = { enable: false };
+  }
+
   const msg = {
     to,
     from: { email: config.email.fromAddress, name: config.email.fromName },
     subject,
     html,
     text,
+    ...(Object.keys(tracking_settings).length && { tracking_settings }),
     ...(config.email.sandbox && { mail_settings: { sandbox_mode: { enable: true } } }),
   };
   const [res] = await sgMail.send(msg);
@@ -71,7 +85,12 @@ async function sendViaNoop() {
  * want to block on email failure (e.g. registration) should wrap the call in
  * their own try/catch or fire-and-forget with `.catch()`.
  *
- * @param {{ to: string, subject: string, html: string, text?: string }} options
+ * `trackClicks` / `trackOpens` are honoured by the SendGrid adapter only:
+ * pass `trackClicks: false` for any email whose links are one-time tokens
+ * (verification, password-reset, workspace-invite) so SendGrid doesn't
+ * wrap them in a tracking redirector.
+ *
+ * @param {{ to: string, subject: string, html: string, text?: string, trackClicks?: boolean, trackOpens?: boolean }} options
  */
 export async function sendEmail(options) {
   const { to, subject } = options;
