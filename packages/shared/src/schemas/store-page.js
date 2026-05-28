@@ -148,43 +148,67 @@ export const BLOCK_TYPES = [
 
 export const BlockTypeEnum = z.enum(BLOCK_TYPES);
 
+// Per-block visual overrides — bg/text colour, type, alignment, height.
+// Editor-driven; the renderer maps these to inline style. Stored as a
+// sibling of `data` so the discriminated-union `data` schemas can stay
+// strict.
+export const BlockStyleSchema = z
+  .object({
+    bg_color: z.string().trim().max(32).optional(),
+    text_color: z.string().trim().max(32).optional(),
+    font_family: z.string().trim().max(64).optional(),
+    font_size: z.string().trim().max(32).optional(),
+    align: z.enum(['left', 'center', 'right']).optional(),
+    height: z.string().trim().max(16).optional(),
+    padding_y: z.string().trim().max(16).optional(),
+  })
+  .strict()
+  .nullable()
+  .optional();
+
+const BlockId = z.string().trim().min(1).max(26);
+
 // Discriminated union by `type` — zod uses the discriminator to route
 // validation to the correct `data` shape, giving a clean error path.
+// `style` is a sibling of `data` so per-type data schemas can stay strict.
 export const BlockSchema = z.discriminatedUnion('type', [
-  z.object({ id: z.string().trim().min(1).max(26), type: z.literal('hero'), data: HeroBlockData }),
-  z.object({ id: z.string().trim().min(1).max(26), type: z.literal('products'), data: ProductsBlockData }),
+  z.object({ id: BlockId, type: z.literal('hero'), data: HeroBlockData, style: BlockStyleSchema }),
+  z.object({ id: BlockId, type: z.literal('products'), data: ProductsBlockData, style: BlockStyleSchema }),
   z.object({
-    id: z.string().trim().min(1).max(26),
+    id: BlockId,
     type: z.literal('categories'),
     data: CategoriesBlockData,
+    style: BlockStyleSchema,
   }),
-  z.object({ id: z.string().trim().min(1).max(26), type: z.literal('text'), data: TextBlockData }),
-  z.object({ id: z.string().trim().min(1).max(26), type: z.literal('image_text'), data: ImageTextBlockData }),
-  z.object({ id: z.string().trim().min(1).max(26), type: z.literal('features'), data: FeaturesBlockData }),
+  z.object({ id: BlockId, type: z.literal('text'), data: TextBlockData, style: BlockStyleSchema }),
+  z.object({ id: BlockId, type: z.literal('image_text'), data: ImageTextBlockData, style: BlockStyleSchema }),
+  z.object({ id: BlockId, type: z.literal('features'), data: FeaturesBlockData, style: BlockStyleSchema }),
   z.object({
-    id: z.string().trim().min(1).max(26),
+    id: BlockId,
     type: z.literal('featured_product'),
     data: FeaturedProductBlockData,
+    style: BlockStyleSchema,
   }),
-  z.object({ id: z.string().trim().min(1).max(26), type: z.literal('faq'), data: FaqBlockData }),
+  z.object({ id: BlockId, type: z.literal('faq'), data: FaqBlockData, style: BlockStyleSchema }),
   z.object({
-    id: z.string().trim().min(1).max(26),
+    id: BlockId,
     type: z.literal('hotspot_image'),
     data: HotspotImageBlockData,
+    style: BlockStyleSchema,
   }),
 ]);
 
 // New / incoming blocks (POST): no id yet, the server issues one.
 export const BlockInputSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('hero'), data: HeroBlockData }),
-  z.object({ type: z.literal('products'), data: ProductsBlockData }),
-  z.object({ type: z.literal('categories'), data: CategoriesBlockData }),
-  z.object({ type: z.literal('text'), data: TextBlockData }),
-  z.object({ type: z.literal('image_text'), data: ImageTextBlockData }),
-  z.object({ type: z.literal('features'), data: FeaturesBlockData }),
-  z.object({ type: z.literal('featured_product'), data: FeaturedProductBlockData }),
-  z.object({ type: z.literal('faq'), data: FaqBlockData }),
-  z.object({ type: z.literal('hotspot_image'), data: HotspotImageBlockData }),
+  z.object({ type: z.literal('hero'), data: HeroBlockData, style: BlockStyleSchema }),
+  z.object({ type: z.literal('products'), data: ProductsBlockData, style: BlockStyleSchema }),
+  z.object({ type: z.literal('categories'), data: CategoriesBlockData, style: BlockStyleSchema }),
+  z.object({ type: z.literal('text'), data: TextBlockData, style: BlockStyleSchema }),
+  z.object({ type: z.literal('image_text'), data: ImageTextBlockData, style: BlockStyleSchema }),
+  z.object({ type: z.literal('features'), data: FeaturesBlockData, style: BlockStyleSchema }),
+  z.object({ type: z.literal('featured_product'), data: FeaturedProductBlockData, style: BlockStyleSchema }),
+  z.object({ type: z.literal('faq'), data: FaqBlockData, style: BlockStyleSchema }),
+  z.object({ type: z.literal('hotspot_image'), data: HotspotImageBlockData, style: BlockStyleSchema }),
 ]);
 
 // PATCH on a block sends just the new `data` payload; we look up the
