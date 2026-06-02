@@ -23,6 +23,7 @@ import { ProductImageCarousel } from './ProductImageCarousel';
 import { ConfirmModal } from './ConfirmModal';
 import { ProductImageGallery } from './ProductImageGallery';
 import { TagInput, TagBadgeList } from './TagInput';
+import { UnsavedChangesGuard } from '@/lib/UnsavedChangesGuard';
 import { ChannelRow } from './Channels';
 import { CHANNELS, channelCount } from './constants';
 
@@ -731,6 +732,10 @@ export function ProductFormPage({ product, onCancel, onSave, onDelete, saving, d
         description="You have unsaved changes. Going back will lose them."
         confirmLabel="Discard"
         tone="amber"
+      />
+      <UnsavedChangesGuard
+        isDirty={isDirty && !saving}
+        description="You have unsaved changes to this product. Leaving now will discard them."
       />
 
       <CategoryManageModal

@@ -236,11 +236,14 @@ function CreatePageModal({ open, onClose, workspaceId, onCreated }) {
       return;
     }
     try {
+      // Seed with a sensible starter layout so the page isn't blank when the
+      // user lands in the editor.
+      const { defaultBlocksFor } = await import('../lib/page-templates');
       const res = await create.mutateAsync({
         page_type: pageType,
         slug: needsSlug ? slug : undefined,
         title,
-        blocks: [],
+        blocks: defaultBlocksFor(pageType),
         is_published: false,
       });
       onCreated(res?.data?.id);

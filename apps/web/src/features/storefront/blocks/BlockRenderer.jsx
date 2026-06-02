@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { I } from '@/components/ui/icon';
 import { cn } from '@/lib/cn';
 import { resolveBlockStyle, isDarkBg } from './style.js';
@@ -192,15 +193,20 @@ function Footer({ settings }) {
 function HeroBlock({ block }) {
   const d = block.data || {};
   const align = d.alignment || 'center';
+  // Vertical placement of the content within the hero's min-height. Maps to
+  // flex justify-content on the outer flex column.
+  const v = d.vertical_align || 'middle';
+  const justify = v === 'top' ? 'justify-start' : v === 'bottom' ? 'justify-end' : 'justify-center';
   const style = resolveBlockStyle(block.style, {
     bg_color: '#0f172a',
     text_color: '#ffffff',
     padding_y: '5rem',
+    height: '320px',
   });
   const dark = isDarkBg(style.backgroundColor);
   return (
     <div
-      className="relative px-6 overflow-hidden"
+      className={cn('relative px-6 overflow-hidden flex flex-col', justify)}
       style={{
         ...style,
         textAlign: align,
@@ -211,7 +217,7 @@ function HeroBlock({ block }) {
         backgroundPosition: 'center',
       }}
     >
-      <div className={cn('max-w-3xl py-20', align === 'center' && 'mx-auto', align === 'right' && 'ml-auto')}>
+      <div className={cn('max-w-3xl', align === 'center' && 'mx-auto', align === 'right' && 'ml-auto')}>
         {d.heading ? (
           <h1
             className="text-4xl md:text-5xl font-bold tracking-tight leading-tight"
@@ -234,14 +240,13 @@ function HeroBlock({ block }) {
           <a
             href={d.cta_url || '#'}
             className={cn(
-              'inline-flex items-center gap-1.5 mt-7 px-5 h-11 rounded-md font-semibold text-sm',
+              'inline-flex items-center mt-7 px-5 h-11 rounded-md font-semibold text-sm',
               dark || d.image
                 ? 'bg-white text-slate-900 hover:bg-slate-100'
                 : 'bg-slate-900 text-white hover:bg-slate-800',
             )}
           >
             {d.cta_label}
-            <I.arrowRight size={14} />
           </a>
         ) : null}
       </div>
@@ -546,9 +551,17 @@ function FeaturedProductBlock({ block, products, storeBase }) {
 }
 
 function FaqBlock({ block }) {
+  // Controlled accordion. Previous version used native <details>/<summary>,
+  // which was being neutralised by BlockShell's `e.preventDefault()` (the
+  // editor preview swallows the click to select the block instead). The
+  // controlled version stops propagation on the toggle so the question
+  // expands while still letting clicks outside the question select the
+  // block in the editor.
   const d = block.data || {};
   const style = resolveBlockStyle(block.style, { padding_y: '4rem' });
   const items = Array.isArray(d.items) ? d.items : [];
+  // First item open by default, like most storefront FAQs.
+  const [openIdx, setOpenIdx] = useState(0);
   return (
     <div className="px-6" style={style}>
       <div className="max-w-3xl mx-auto">
@@ -561,17 +574,36 @@ function FaqBlock({ block }) {
           </h2>
         ) : null}
         <div className="divide-y divide-slate-200 border-y border-slate-200">
-          {items.map((it, i) => (
-            <details key={i} className="py-4 group">
-              <summary className="cursor-pointer list-none flex items-center justify-between text-base font-semibold text-slate-900">
-                {it.question}
-                <I.chevDown size={16} className="text-slate-400 group-open:rotate-180 transition-transform" />
-              </summary>
-              {it.answer ? (
-                <p className="text-sm text-slate-600 mt-3 leading-relaxed whitespace-pre-wrap">{it.answer}</p>
-              ) : null}
-            </details>
-          ))}
+          {items.map((it, i) => {
+            const isOpen = openIdx === i;
+            return (
+              <div key={i}>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setOpenIdx(isOpen ? -1 : i);
+                  }}
+                  className="w-full flex items-center justify-between gap-4 py-4 text-left text-base font-semibold text-slate-900"
+                >
+                  <span className="flex-1">{it.question}</span>
+                  <span
+                    className={cn(
+                      'w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-all',
+                      isOpen ? 'bg-slate-900 text-white rotate-180' : 'bg-slate-100 text-slate-500',
+                    )}
+                  >
+                    <I.chevDown size={13} />
+                  </span>
+                </button>
+                {isOpen && it.answer ? (
+                  <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap pb-4 -mt-1 pr-10">
+                    {it.answer}
+                  </p>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

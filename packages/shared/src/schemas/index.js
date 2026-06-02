@@ -62,4 +62,7 @@ export {
   AppendBlockSchema,
   UpdateBlockSchema,
   ReorderBlocksSchema,
+  VersionStatusEnum,
+  CreateStorePageVersionSchema,
+  UpdateStorePageVersionSchema,
 } from './store-page.js';
