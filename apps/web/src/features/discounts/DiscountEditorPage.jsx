@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
+import { UnsavedChangesGuard } from '@/lib/UnsavedChangesGuard';
 import { DiscountCodeCreateSchema, DiscountCodeUpdateSchema } from '@elvera/shared';
 import { cn } from '@/lib/cn';
 import { Card } from '@/components/ui/card';
@@ -809,6 +810,10 @@ export function DiscountEditorPage({ discount, onCancel, onSave, onDelete, savin
         description="You have unsaved changes."
         confirmLabel="Discard"
         tone="amber"
+      />
+      <UnsavedChangesGuard
+        isDirty={isDirty && !saving}
+        description="You have unsaved changes to this discount. Leaving now will discard them."
       />
       <ConfirmModal
         open={confirmDel}

@@ -26,6 +26,7 @@ import { BlockInspector } from './blocks/inspectors';
 import { BLOCK_REGISTRY, defaultDataFor } from './blocks/registry';
 import { storeHost } from './lib/view-store-url';
 import { ConfirmModal } from '@/features/products/ConfirmModal';
+import { UnsavedChangesGuard } from '@/lib/UnsavedChangesGuard';
 
 // Editor handles a single page row from the API. Local state holds
 // `blocks` + page meta during editing; Save PATCHes the whole row.
@@ -90,21 +91,6 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, []);
-
-  // Warn on browser/tab close or hard reload while there are unsaved edits.
-  // The in-app Cancel button already shows our own ConfirmModal; this covers
-  // the case where the user closes the tab, hits Cmd-W, or types a new URL
-  // — the browser shows its native "Leave site?" prompt only when `dirty`.
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const handler = (e) => {
-      e.preventDefault();
-      e.returnValue = '';
-      return '';
-    };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
-  }, [dirty]);
 
   const selected = useMemo(() => blocks.find((b) => b.id === selectedId), [blocks, selectedId]);
 
@@ -506,6 +492,11 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
         description="Unsaved edits will be lost."
         confirmLabel="Discard"
         tone="amber"
+      />
+
+      <UnsavedChangesGuard
+        isDirty={dirty}
+        description="You have unsaved edits on this page. Leaving now will discard them."
       />
 
       <ConfirmModal
