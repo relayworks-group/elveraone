@@ -48,9 +48,6 @@ export const PERMISSIONS = {
   'PATCH /workspaces/current': { workspace_role: 'admin' },
 
   // ─── Uploads / Files ───
-  // Baseline = viewer. The upload service enforces stricter per-purpose roles
-  // (member for product_image, admin for workspace_logo).
-  // `/uploads/presign` and `/files/presign` are aliases — same controller.
   'POST /uploads/presign': { workspace_role: 'viewer' },
   'POST /files/presign': { workspace_role: 'viewer' },
 
@@ -79,8 +76,6 @@ export const PERMISSIONS = {
   'PATCH /storefront/settings': { workspace_role: 'admin' },
 
   // ─── Public storefront reads (unauthenticated, briefly cached) ───
-  // Tenant resolved server-side from the URL slug, Host header
-  // (custom_domain), or X-Storefront-Slug header. Never from the body.
   'GET /public/stores/:slug': { workspace_role: null, platform_role: null, public: true },
   'GET /public/pages/:type': { workspace_role: null, platform_role: null, public: true },
   'GET /public/products': { workspace_role: null, platform_role: null, public: true },
@@ -99,6 +94,11 @@ export const PERMISSIONS = {
   // `/storefront/pages/:id/blocks/:id` under the hood.
   'PATCH /storefront/pages/:id/blocks/:id': { workspace_role: 'member' },
   'DELETE /storefront/pages/:id/blocks/:id': { workspace_role: 'member' },
+  'GET /storefront/pages/:id/versions': { workspace_role: 'viewer' },
+  'POST /storefront/pages/:id/versions': { workspace_role: 'member' },
+  'PATCH /storefront/pages/:id/versions/:id': { workspace_role: 'member' },
+  'POST /storefront/pages/:id/versions/:id/publish': { workspace_role: 'member' },
+  'DELETE /storefront/pages/:id/versions/:id': { workspace_role: 'member' },
 
   // ─── Inventory ───
   'GET /inventory': { workspace_role: 'viewer' },

@@ -7,6 +7,8 @@ import {
   AppendBlockSchema,
   UpdateBlockSchema,
   ReorderBlocksSchema,
+  CreateStorePageVersionSchema,
+  UpdateStorePageVersionSchema,
 } from '@elvera/shared';
 import { validate } from '../../middleware/validate.js';
 import { storeSettingsController } from './store-settings.controller.js';
@@ -50,5 +52,22 @@ storefrontRoutes.patch(
   storePageController.updateBlock,
 );
 storefrontRoutes.delete('/pages/:id/blocks/:blockId', storePageController.removeBlock);
+
+// ─── Page versions ───
+// Each page has one 'live' version + zero or more drafts. Publish promotes
+// a draft to live (and archives the previous live) atomically.
+storefrontRoutes.get('/pages/:id/versions', storePageController.listVersions);
+storefrontRoutes.post(
+  '/pages/:id/versions',
+  validate({ body: CreateStorePageVersionSchema }),
+  storePageController.createVersion,
+);
+storefrontRoutes.patch(
+  '/pages/:id/versions/:vid',
+  validate({ body: UpdateStorePageVersionSchema }),
+  storePageController.updateVersion,
+);
+storefrontRoutes.post('/pages/:id/versions/:vid/publish', storePageController.publishVersion);
+storefrontRoutes.delete('/pages/:id/versions/:vid', storePageController.deleteVersion);
 
 export { storefrontRoutes };

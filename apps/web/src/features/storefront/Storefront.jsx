@@ -1,12 +1,8 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { I } from '@/components/ui/icon';
-import { Button } from '@/components/ui/button';
 import { PageShell } from '@/components/ui/page-shell';
 import { cn } from '@/lib/cn';
-import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { queryClient } from '@/lib/query-client';
 import {
   useStoreSettings,
   useStorePages,
@@ -18,7 +14,6 @@ import { OverviewTab } from './tabs/OverviewTab';
 import { PagesTab } from './tabs/PagesTab';
 import { ThemeTab } from './tabs/ThemeTab';
 import { SettingsTab } from './tabs/SettingsTab';
-import { viewStoreUrl } from './lib/view-store-url';
 
 // 4-tab orchestrator following the Claude Design exactly:
 // Overview · Pages · Theme · Settings. Routing into the page editor
@@ -39,7 +34,15 @@ export function Storefront() {
   const editingPage = useMemo(() => pages.find((p) => p.id === editingId), [pages, editingId]);
 
   if (editingPage) {
-    return <PageEditor page={editingPage} settings={settings} onClose={() => setEditingId(null)} />;
+    return (
+      <PageEditor
+        page={editingPage}
+        settings={settings}
+        pages={pages}
+        onSwitchPage={(id) => setEditingId(id)}
+        onClose={() => setEditingId(null)}
+      />
+    );
   }
 
   const openEditor = (id) => setEditingId(id);
@@ -52,41 +55,11 @@ export function Storefront() {
   ];
 
   const homePage = pages.find((p) => p.page_type === 'home' && p.slug === '');
-  const storeUrl = viewStoreUrl({ settings, workspace: currentWorkspace });
 
   return (
     <PageShell
       title="Storefront"
       subtitle="Your hosted online store. Wired to inventory, books and customer accounts."
-      actions={
-        <>
-          <a
-            href={storeUrl || undefined}
-            target="_blank"
-            rel="noreferrer noopener"
-            className={cn(
-              'inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-lg text-sm font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-[0_1px_2px_rgba(0,0,0,.04)]',
-              !storeUrl && 'opacity-50 cursor-not-allowed pointer-events-none',
-            )}
-            title={storeUrl ? `Open ${storeUrl}` : 'No domain configured yet'}
-          >
-            <I.external size={14} /> View store
-          </a>
-          <Button
-            size="md"
-            onClick={async () => {
-              if (homePage) openEditor(homePage.id);
-              else {
-                await createSingleton(workspaceId, 'home', 'Home');
-                // After creation the cache is invalidated; we can't immediately
-                // resolve the new id here, so we leave the user on the tab list.
-              }
-            }}
-          >
-            <I.edit size={14} /> Edit homepage
-          </Button>
-        </>
-      }
     >
       <div className="flex items-center gap-6 border-b border-slate-200">
         {tabs.map((t) => (
@@ -146,19 +119,4 @@ export function Storefront() {
       {tab === 'settings' && settings ? <SettingsTab workspaceId={workspaceId} settings={settings} /> : null}
     </PageShell>
   );
-}
-
-// Helper for system-tile / Edit-homepage create flow.
-async function createSingleton(workspaceId, pageType, title) {
-  try {
-    await api('/storefront/pages', {
-      method: 'POST',
-      headers: { 'X-Workspace-Id': workspaceId },
-      body: { page_type: pageType, title, blocks: [], is_published: true },
-    });
-    queryClient.invalidateQueries({ queryKey: ['storefront-pages', workspaceId] });
-    toast.success(`${title} page created`);
-  } catch (err) {
-    toast.error(err.message || `Failed to create ${title.toLowerCase()} page`);
-  }
 }

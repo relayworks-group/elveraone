@@ -14,6 +14,7 @@ const StorePage = sequelize.define(
     slug: { type: DataTypes.STRING(160), allowNull: false, defaultValue: '' },
     title: { type: DataTypes.STRING(255), allowNull: false, defaultValue: '' },
     blocks: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
+    live_version_id: { type: DataTypes.CHAR(26), allowNull: true, defaultValue: null },
     is_published: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
   },
   {
