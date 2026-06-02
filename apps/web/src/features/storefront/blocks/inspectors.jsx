@@ -192,7 +192,7 @@ function HeroFields({ data, onUpdate }) {
         />
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="CTA label">
+        <Field label="CTA label" hint="Leave blank to hide the button">
           <Input value={data.cta_label || ''} onChange={(e) => patch('cta_label', e.target.value)} />
         </Field>
         <Field label="CTA link">
@@ -203,6 +203,17 @@ function HeroFields({ data, onUpdate }) {
           />
         </Field>
       </div>
+      <Field label="Vertical alignment">
+        <SegmentedControl
+          value={data.vertical_align || 'middle'}
+          onChange={(v) => patch('vertical_align', v)}
+          options={[
+            { value: 'top', label: 'Top' },
+            { value: 'middle', label: 'Middle' },
+            { value: 'bottom', label: 'Bottom' },
+          ]}
+        />
+      </Field>
     </>
   );
 }

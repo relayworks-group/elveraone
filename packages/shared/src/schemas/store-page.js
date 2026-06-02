@@ -21,6 +21,11 @@ const ImagePosition = z.enum(['left', 'right']).default('left');
 const HrefSchema = z.string().trim().min(1).max(1024);
 const ImageUrlSchema = z.string().trim().max(1024).url().or(z.literal(''));
 
+// Hero supports both horizontal text alignment (left / center / right) and
+// vertical content alignment (top / middle / bottom) — the latter matters
+// when the hero has a fixed min-height and the merchant wants the headline
+// pinned at the top of a tall banner rather than centred.
+const VerticalAlignment = z.enum(['top', 'middle', 'bottom']).default('middle');
 const HeroBlockData = z
   .object({
     heading: ShortText.optional().default(''),
@@ -29,6 +34,7 @@ const HeroBlockData = z
     cta_label: ShortText.optional().default(''),
     cta_url: HrefSchema.optional().default(''),
     alignment: Alignment.optional(),
+    vertical_align: VerticalAlignment.optional(),
   })
   .strict();
 

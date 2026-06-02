@@ -12,6 +12,7 @@ import { useAuth } from '@/lib/auth';
 import { useProducts, flattenProducts } from '@/lib/queries/product';
 import { useCategories } from '@/lib/queries/category';
 import { useUpdateStorePage, useDeleteStorePage } from '@/lib/queries/storefront';
+import { explainError } from '@/lib/explain-error';
 import { BlockRenderer } from './blocks/BlockRenderer';
 import { BlockInspector } from './blocks/inspectors';
 import { BLOCK_REGISTRY, defaultDataFor } from './blocks/registry';
@@ -21,7 +22,7 @@ import { ConfirmModal } from '@/features/products/ConfirmModal';
 // Editor handles a single page row from the API. Local state holds
 // `blocks` + page meta during editing; Save PATCHes the whole row.
 // Dirty bit gates the Cancel-confirmation prompt.
-export function PageEditor({ page, settings, onClose }) {
+export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }) {
   const { currentWorkspace } = useAuth();
   const workspaceId = currentWorkspace?.id;
 
@@ -49,6 +50,21 @@ export function PageEditor({ page, settings, onClose }) {
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, []);
+
+  // Warn on browser/tab close or hard reload while there are unsaved edits.
+  // The in-app Cancel button already shows our own ConfirmModal; this covers
+  // the case where the user closes the tab, hits Cmd-W, or types a new URL
+  // — the browser shows its native "Leave site?" prompt only when `dirty`.
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const handler = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+      return '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [dirty]);
 
   const selected = useMemo(() => blocks.find((b) => b.id === selectedId), [blocks, selectedId]);
 
@@ -143,7 +159,9 @@ export function PageEditor({ page, settings, onClose }) {
       setDirty(false);
       toast.success(publish === false ? 'Draft saved' : 'Page saved');
     } catch (err) {
-      toast.error(err.message || 'Failed to save page');
+      // Surface the specific field that failed validation, not the generic
+      // "Validation failed" from the API.
+      toast.error(explainError(err, 'Failed to save page'));
     }
   };
 
@@ -159,7 +177,7 @@ export function PageEditor({ page, settings, onClose }) {
       setConfirmDelete(false);
       onClose?.();
     } catch (err) {
-      toast.error(err.message || 'Failed to delete page');
+      toast.error(explainError(err, 'Failed to delete page'));
     }
   };
 
@@ -177,21 +195,25 @@ export function PageEditor({ page, settings, onClose }) {
           >
             <I.arrowLeft size={15} />
           </button>
-          <div className="min-w-0 flex-1">
-            <nav className="flex items-center gap-1.5 text-xs text-slate-500">
-              <button onClick={cancel} className="hover:text-slate-900">
-                Storefront
-              </button>
-              <I.chevRight size={11} className="text-slate-300" />
-              <span>Pages</span>
-              <I.chevRight size={11} className="text-slate-300" />
-              <span className="text-slate-900 font-medium capitalize">
-                {title || page.page_type.replace('_', ' ')}
-              </span>
-            </nav>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight mt-0.5">
-              Edit {page.page_type === 'custom' ? `“${title || slug || 'page'}”` : `${page.page_type} page`}
-            </h1>
+          <div className="min-w-0 flex-1 flex items-center gap-2">
+            {pages.length > 1 && onSwitchPage ? (
+              <PageSwitcher
+                pages={pages}
+                currentId={page.id}
+                onPick={(id) => {
+                  if (id === page.id) return;
+                  if (dirty && !window.confirm('You have unsaved changes. Switch pages anyway?')) return;
+                  onSwitchPage(id);
+                }}
+              />
+            ) : (
+              <div className="min-w-0">
+                <p className="text-xs text-slate-500">Storefront · Pages</p>
+                <h1 className="text-xl font-bold text-slate-900 tracking-tight capitalize">
+                  {title || page.page_type.replace('_', ' ')}
+                </h1>
+              </div>
+            )}
           </div>
 
           {/* Viewport toggle */}
@@ -237,9 +259,10 @@ export function PageEditor({ page, settings, onClose }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr_320px] gap-5 mt-5">
-        {/* LEFT — Blocks list */}
-        <div className="space-y-3">
+      <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr_320px] gap-5 mt-5 items-start">
+        {/* LEFT — Blocks list (sticky + its own scroll, so the long preview
+            doesn't push these controls off-screen) */}
+        <div className="space-y-3 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto pr-0.5 scrollbar-none">
           <BlocksListCard
             blocks={blocks}
             selectedId={selectedId}
@@ -280,9 +303,13 @@ export function PageEditor({ page, settings, onClose }) {
           )}
         </div>
 
-        {/* MIDDLE — Live preview */}
-        <div className="rounded-xl border border-slate-200 overflow-hidden bg-white shadow-sm">
-          <div className="px-3 py-2 border-b border-slate-100 bg-slate-50/60 flex items-center gap-2">
+        {/* MIDDLE — Live preview. Behaves like a real browser frame: the
+            URL bar pins to the top of the card and the page content inside
+            scrolls independently. The card itself is sticky + height-bounded
+            so it doesn't roll off-screen as the user reaches the bottom of
+            a long page. Matches the left rail / right inspector pattern. */}
+        <div className="rounded-xl border border-slate-200 overflow-hidden bg-white shadow-sm lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] flex flex-col">
+          <div className="shrink-0 px-3 py-2 border-b border-slate-100 bg-slate-50/60 flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-rose-300" />
             <span className="w-1.5 h-1.5 rounded-full bg-amber-300" />
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" />
@@ -293,7 +320,7 @@ export function PageEditor({ page, settings, onClose }) {
             </div>
             <span className="text-[10px] font-mono text-slate-400">{viewport}</span>
           </div>
-          <div className="bg-slate-50">
+          <div className="flex-1 overflow-y-auto bg-slate-50">
             <div
               className="mx-auto bg-white transition-all"
               style={{
@@ -323,9 +350,10 @@ export function PageEditor({ page, settings, onClose }) {
           </div>
         </div>
 
-        {/* RIGHT — Inspector */}
-        <aside>
-          <div className="lg:sticky lg:top-24">
+        {/* RIGHT — Inspector (sticky + independently scrollable, mirrors
+            the left rail so tall inspectors don't lock the page scroll). */}
+        <aside className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto pl-0.5 scrollbar-none">
+          <div>
             {selected ? (
               <BlockInspector
                 block={selected}
@@ -541,6 +569,104 @@ function PageMetaCard({
         )}
       </div>
     </div>
+  );
+}
+
+// Page-switcher dropdown in the editor header. Lets the merchant jump
+// between pages (home / product / category / cart / checkout / each
+// custom page) without going back to the Pages tab. The parent passes the
+// full pages list and a callback; the editor remounts when the id changes.
+const SWITCHER_TYPE_ICONS = {
+  home: 'home',
+  product: 'pkg',
+  category: 'tag',
+  cart: 'cart',
+  checkout: 'card',
+  custom: 'file',
+};
+const SWITCHER_TYPE_LABELS = {
+  home: 'Home',
+  product: 'Product',
+  category: 'Category',
+  cart: 'Cart',
+  checkout: 'Checkout',
+  custom: 'Custom',
+};
+
+function pagePathForSwitcher(p) {
+  if (p.page_type === 'home') return '/';
+  if (p.page_type === 'cart') return '/cart';
+  if (p.page_type === 'checkout') return '/checkout';
+  if (p.page_type === 'custom') return `/${p.slug}`;
+  if (p.page_type === 'category') return p.slug ? `/category/${p.slug}` : '/category';
+  if (p.page_type === 'product') return p.slug ? `/product/${p.slug}` : '/product';
+  return '/';
+}
+
+function PageSwitcher({ pages, currentId, onPick }) {
+  const [open, setOpen] = useState(false);
+  const current = pages.find((p) => p.id === currentId) || pages[0];
+  const CurrentIcon = (current && I[SWITCHER_TYPE_ICONS[current.page_type] || 'file']) || I.file;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="inline-flex items-center gap-2 h-9 pl-2.5 pr-2 rounded-lg border border-slate-200 bg-white text-sm font-semibold text-slate-900 hover:border-slate-300 min-w-[180px]"
+      >
+        <CurrentIcon size={14} className="text-slate-500" />
+        <span className="flex-1 text-left truncate capitalize">
+          {current?.title || SWITCHER_TYPE_LABELS[current?.page_type] || 'Page'}
+        </span>
+        <I.chevDown size={13} className="opacity-60" />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
+          <div className="absolute left-14 top-14 mt-1 w-72 bg-white rounded-xl border border-slate-200 shadow-xl z-40 overflow-hidden">
+            <div className="px-3 py-2 border-b border-slate-100">
+              <p className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Edit page</p>
+            </div>
+            <div className="py-1 max-h-80 overflow-y-auto">
+              {pages.map((p) => {
+                const PIc = I[SWITCHER_TYPE_ICONS[p.page_type] || 'file'] || I.file;
+                const isCurrent = p.id === currentId;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setOpen(false);
+                      onPick(p.id);
+                    }}
+                    className={cn(
+                      'w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2.5',
+                      isCurrent && 'bg-slate-50',
+                    )}
+                  >
+                    <PIc size={14} className="text-slate-500 shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-slate-900 flex items-center gap-1.5">
+                        {p.title || SWITCHER_TYPE_LABELS[p.page_type]}
+                        {!p.is_published && (
+                          <span className="text-[9px] font-mono uppercase tracking-wider text-amber-700">
+                            draft
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-[10px] font-mono text-slate-400 truncate">
+                        {pagePathForSwitcher(p)}
+                      </p>
+                    </div>
+                    {isCurrent && <I.check size={13} className="text-slate-900" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
+    </>
   );
 }
 
