@@ -10,6 +10,7 @@ import { Category } from './Category.js';
 import { DiscountCode } from './DiscountCode.js';
 import { StoreSettings } from './StoreSettings.js';
 import { StorePage } from './StorePage.js';
+import { StorePageVersion } from './StorePageVersion.js';
 
 // User <-> Workspace (through WorkspaceMember)
 User.belongsToMany(Workspace, {
@@ -71,6 +72,14 @@ StoreSettings.belongsTo(Workspace, { foreignKey: 'workspace_id' });
 Workspace.hasMany(StorePage, { foreignKey: 'workspace_id', as: 'storePages' });
 StorePage.belongsTo(Workspace, { foreignKey: 'workspace_id' });
 
+// StorePage <-> StorePageVersion (1:N). live_version_id on StorePage points
+// at the version currently served; the publish flow swaps this atomically.
+StorePage.hasMany(StorePageVersion, { foreignKey: 'page_id', as: 'versions' });
+StorePageVersion.belongsTo(StorePage, { foreignKey: 'page_id' });
+StorePage.belongsTo(StorePageVersion, { foreignKey: 'live_version_id', as: 'liveVersion' });
+Workspace.hasMany(StorePageVersion, { foreignKey: 'workspace_id' });
+StorePageVersion.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+
 const db = {
   sequelize,
   User,
@@ -84,6 +93,7 @@ const db = {
   DiscountCode,
   StoreSettings,
   StorePage,
+  StorePageVersion,
 };
 
 export { db };

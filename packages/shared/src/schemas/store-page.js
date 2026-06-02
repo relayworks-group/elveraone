@@ -1,30 +1,14 @@
 import { z } from 'zod';
 
-// Block schemas — single source of truth, used by:
-//   - the API to validate persisted page content
-//   - the storefront editor on the web to validate user input
-//   - the AI assistant to validate generated layouts before persisting
-//
-// The block list itself is a `z.array(BlockSchema)`. Each block has a stable
-// `id` (server-issued ULID) and a discriminator `type` that selects the
-// `data` shape. New block types are added by appending to the union below.
-
 const ShortText = z.string().trim().max(255);
 const LongText = z.string().trim().max(10000);
 const Alignment = z.enum(['left', 'center', 'right']).default('left');
 const Columns = z.number().int().min(1).max(6).default(3);
 const ImagePosition = z.enum(['left', 'right']).default('left');
 
-// Slug-safe URLs or relative paths. Allows `/products`, `/category/shoes`,
-// `https://...`, and `#anchor`. We deliberately don't try to fully validate
-// arbitrary URLs — that's the user's responsibility on a marketing surface.
 const HrefSchema = z.string().trim().min(1).max(1024);
 const ImageUrlSchema = z.string().trim().max(1024).url().or(z.literal(''));
 
-// Hero supports both horizontal text alignment (left / center / right) and
-// vertical content alignment (top / middle / bottom) — the latter matters
-// when the hero has a fixed min-height and the merchant wants the headline
-// pinned at the top of a tall banner rather than centred.
 const VerticalAlignment = z.enum(['top', 'middle', 'bottom']).default('middle');
 const HeroBlockData = z
   .object({
@@ -290,5 +274,23 @@ export const UpdateBlockSchema = z
 export const ReorderBlocksSchema = z
   .object({
     block_ids: z.array(z.string().trim().min(1).max(26)).min(1).max(200),
+  })
+  .strict();
+
+// ─── Page versions ───
+
+export const VersionStatusEnum = z.enum(['live', 'draft', 'archived']);
+
+export const CreateStorePageVersionSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    from_version_id: z.string().trim().min(1).max(26).optional(),
+  })
+  .strict();
+
+export const UpdateStorePageVersionSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    blocks: z.array(BlockInputSchema).max(200).optional(),
   })
   .strict();

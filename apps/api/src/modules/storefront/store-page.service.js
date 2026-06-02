@@ -2,7 +2,11 @@ import { UniqueConstraintError } from 'sequelize';
 import { BLOCK_DATA_SCHEMAS } from '@elvera/shared';
 import { ConflictError, NotFoundError, ValidationError } from '../../lib/errors.js';
 import { generateId } from '../../lib/ids.js';
+import { sequelize } from '../../db/connection.js';
+import { db } from '../../db/models/index.js';
 import { storePageRepository } from './store-page.repository.js';
+
+const { StorePageVersion, StorePage } = db;
 
 const SINGLETON_TYPES = new Set(['home', 'cart', 'checkout']);
 
@@ -14,10 +18,6 @@ function rethrowSlugConflict(err, { page_type, slug }) {
   throw err;
 }
 
-// Server-issues a fresh ULID for every new block. Editors send `{ type, data,
-// style? }` only; the id is opaque on the client and used for per-block
-// PATCH/DELETE. `style` is an editor-driven sibling object for per-block
-// visual overrides.
 function withBlockIds(blocks) {
   return (blocks || []).map((b) => ({
     id: generateId(),
@@ -53,14 +53,35 @@ export const storePageService = {
         throw new ConflictError(`The ${data.page_type} page already exists; use PATCH to edit it`);
       }
     }
+    const seedBlocks = withBlockIds(data.blocks);
+    // Atomic: create the page row + its initial Live version + link them.
+    // Without the transaction a failure between steps would leave the page
+    // with no live version (and visitors would 404).
     try {
-      return await storePageRepository.create({
-        workspace_id: workspaceId,
-        page_type: data.page_type,
-        slug,
-        title: data.title || '',
-        blocks: withBlockIds(data.blocks),
-        is_published: data.is_published ?? true,
+      return await sequelize.transaction(async (t) => {
+        const page = await StorePage.create(
+          {
+            workspace_id: workspaceId,
+            page_type: data.page_type,
+            slug,
+            title: data.title || '',
+            blocks: seedBlocks,
+            is_published: data.is_published ?? true,
+          },
+          { transaction: t },
+        );
+        const liveVersion = await StorePageVersion.create(
+          {
+            workspace_id: workspaceId,
+            page_id: page.id,
+            name: 'Live',
+            status: 'live',
+            blocks: seedBlocks,
+          },
+          { transaction: t },
+        );
+        await page.update({ live_version_id: liveVersion.id }, { transaction: t });
+        return page;
       });
     } catch (err) {
       rethrowSlugConflict(err, { page_type: data.page_type, slug });
@@ -93,6 +114,15 @@ export const storePageService = {
 
     try {
       await storePageRepository.update(id, workspaceId, next);
+      // Mirror block edits into the live version so the versions table
+      // stays the source of truth. Title/slug/is_published are page-level
+      // and don't propagate to versions (each version is just blocks).
+      if (next.blocks !== undefined && page.live_version_id) {
+        await StorePageVersion.update(
+          { blocks: next.blocks },
+          { where: { id: page.live_version_id, workspace_id: workspaceId } },
+        );
+      }
     } catch (err) {
       rethrowSlugConflict(err, { page_type: page.page_type, slug: next.slug ?? page.slug });
     }
@@ -163,5 +193,113 @@ export const storePageService = {
     const next = blockIds.map((id) => byId.get(id));
     await storePageRepository.update(pageId, workspaceId, { blocks: next });
     return storePageRepository.findById(pageId, workspaceId);
+  },
+
+  // ─── Versions ──────────────────────────────────────────────────────
+
+  async listVersions(workspaceId, pageId) {
+    // Ensure the page exists + belongs to the workspace (defence in depth).
+    await this.getById(workspaceId, pageId);
+    const rows = await StorePageVersion.findAll({
+      where: { workspace_id: workspaceId, page_id: pageId },
+      order: [
+        // Live first, then drafts by recency, then archives.
+        [sequelize.literal("FIELD(status, 'live', 'draft', 'archived')"), 'ASC'],
+        ['updated_at', 'DESC'],
+      ],
+    });
+    return { data: rows };
+  },
+
+  async createVersion(workspaceId, pageId, { name, from_version_id } = {}) {
+    const page = await this.getById(workspaceId, pageId);
+    const sourceVersionId = from_version_id || page.live_version_id;
+    if (!sourceVersionId) {
+      throw new ValidationError('Page has no live version to clone from');
+    }
+    const source = await StorePageVersion.findOne({
+      where: { id: sourceVersionId, workspace_id: workspaceId, page_id: pageId },
+    });
+    if (!source) throw new NotFoundError('Source version');
+
+    const created = await StorePageVersion.create({
+      workspace_id: workspaceId,
+      page_id: pageId,
+      name: name || 'Untitled draft',
+      status: 'draft',
+      // Deep-clone blocks so subsequent edits don't mutate the source row.
+      blocks: JSON.parse(JSON.stringify(source.blocks || [])),
+    });
+    return created;
+  },
+
+  async updateVersion(workspaceId, pageId, versionId, data) {
+    const version = await StorePageVersion.findOne({
+      where: { id: versionId, workspace_id: workspaceId, page_id: pageId },
+    });
+    if (!version) throw new NotFoundError('Version');
+
+    const next = {};
+    if (data.name !== undefined) next.name = data.name;
+    if (data.blocks !== undefined) {
+      // Same block-id preservation pattern as the page update.
+      next.blocks = (data.blocks || []).map((b) => ({
+        id: b.id && typeof b.id === 'string' ? b.id : generateId(),
+        type: b.type,
+        data: b.data,
+        ...(b.style ? { style: b.style } : {}),
+      }));
+    }
+    await version.update(next);
+
+    if (version.status === 'live' && next.blocks !== undefined) {
+      await storePageRepository.update(pageId, workspaceId, { blocks: next.blocks });
+    }
+    return version.reload();
+  },
+
+  async publishVersion(workspaceId, pageId, versionId) {
+    const page = await this.getById(workspaceId, pageId);
+    const target = await StorePageVersion.findOne({
+      where: { id: versionId, workspace_id: workspaceId, page_id: pageId },
+    });
+    if (!target) throw new NotFoundError('Version');
+    if (target.status === 'live') {
+      // Already live — no-op but still return current state so the editor
+      // can move on without erroring.
+      return { page, version: target };
+    }
+
+    await sequelize.transaction(async (t) => {
+      if (page.live_version_id) {
+        await StorePageVersion.update(
+          { status: 'archived' },
+          {
+            where: { id: page.live_version_id, workspace_id: workspaceId },
+            transaction: t,
+          },
+        );
+      }
+      await target.update({ status: 'live' }, { transaction: t });
+      await page.update({ live_version_id: target.id, blocks: target.blocks || [] }, { transaction: t });
+    });
+
+    return {
+      page: await storePageRepository.findById(pageId, workspaceId),
+      version: await target.reload(),
+    };
+  },
+
+  async deleteVersion(workspaceId, pageId, versionId) {
+    await this.getById(workspaceId, pageId);
+    const version = await StorePageVersion.findOne({
+      where: { id: versionId, workspace_id: workspaceId, page_id: pageId },
+    });
+    if (!version) throw new NotFoundError('Version');
+    if (version.status === 'live') {
+      throw new ValidationError('Cannot delete the live version. Publish a different version first.');
+    }
+    await version.destroy();
+    return { id: version.id, deleted: true };
   },
 };

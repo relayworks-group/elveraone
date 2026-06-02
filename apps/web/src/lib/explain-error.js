@@ -58,9 +58,7 @@ export function explainError(err, fallback) {
   const fieldErrors = d.fieldErrors || {};
   const formErrors = Array.isArray(d.formErrors) ? d.formErrors : [];
 
-  const entries = Object.entries(fieldErrors).filter(
-    ([, v]) => Array.isArray(v) && v.length > 0,
-  );
+  const entries = Object.entries(fieldErrors).filter(([, v]) => Array.isArray(v) && v.length > 0);
 
   if (entries.length > 0) {
     const [field, msgs] = entries[0];

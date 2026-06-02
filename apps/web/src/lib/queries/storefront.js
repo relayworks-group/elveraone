@@ -86,3 +86,73 @@ export function useDeleteStorePage(workspaceId) {
 export function flattenPages(query) {
   return query.data?.data || [];
 }
+
+// ─── Page versions ───
+const versionsKey = (workspaceId, pageId) => ['storefront-page-versions', workspaceId, pageId];
+
+export function usePageVersions(workspaceId, pageId) {
+  return useQuery({
+    queryKey: versionsKey(workspaceId, pageId),
+    enabled: !!workspaceId && !!pageId,
+    queryFn: () => api(`/storefront/pages/${pageId}/versions`, { headers: wsHeaders(workspaceId) }),
+    select: (r) => r?.data || [],
+  });
+}
+
+export function useCreatePageVersion(workspaceId, pageId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (values) =>
+      api(`/storefront/pages/${pageId}/versions`, {
+        method: 'POST',
+        headers: wsHeaders(workspaceId),
+        body: values,
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: versionsKey(workspaceId, pageId) }),
+  });
+}
+
+export function useUpdatePageVersion(workspaceId, pageId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...values }) =>
+      api(`/storefront/pages/${pageId}/versions/${id}`, {
+        method: 'PATCH',
+        headers: wsHeaders(workspaceId),
+        body: values,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: versionsKey(workspaceId, pageId) });
+      // A patched live version updates store_pages.blocks too — refresh
+      // the page list so the editor's mirror is current.
+      qc.invalidateQueries({ queryKey: pagesKey(workspaceId) });
+    },
+  });
+}
+
+export function usePublishPageVersion(workspaceId, pageId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (versionId) =>
+      api(`/storefront/pages/${pageId}/versions/${versionId}/publish`, {
+        method: 'POST',
+        headers: wsHeaders(workspaceId),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: versionsKey(workspaceId, pageId) });
+      qc.invalidateQueries({ queryKey: pagesKey(workspaceId) });
+    },
+  });
+}
+
+export function useDeletePageVersion(workspaceId, pageId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (versionId) =>
+      api(`/storefront/pages/${pageId}/versions/${versionId}`, {
+        method: 'DELETE',
+        headers: wsHeaders(workspaceId),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: versionsKey(workspaceId, pageId) }),
+  });
+}

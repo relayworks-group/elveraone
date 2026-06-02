@@ -50,4 +50,35 @@ export const storePageController = {
     const row = await storePageService.reorderBlocks(req.workspaceId, req.params.id, req.body.block_ids);
     res.json({ data: row });
   },
+
+  // ─── Versions ─────────────────────────────────────────────────────
+  async listVersions(req, res) {
+    const result = await storePageService.listVersions(req.workspaceId, req.params.id);
+    res.json(result);
+  },
+
+  async createVersion(req, res) {
+    const row = await storePageService.createVersion(req.workspaceId, req.params.id, req.body);
+    res.status(201).json({ data: row });
+  },
+
+  async updateVersion(req, res) {
+    const row = await storePageService.updateVersion(
+      req.workspaceId,
+      req.params.id,
+      req.params.vid,
+      req.body,
+    );
+    res.json({ data: row });
+  },
+
+  async publishVersion(req, res) {
+    const result = await storePageService.publishVersion(req.workspaceId, req.params.id, req.params.vid);
+    res.json({ data: result });
+  },
+
+  async deleteVersion(req, res) {
+    const result = await storePageService.deleteVersion(req.workspaceId, req.params.id, req.params.vid);
+    res.json({ data: result });
+  },
 };

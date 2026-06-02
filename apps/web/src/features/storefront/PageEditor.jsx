@@ -11,7 +11,15 @@ import { cn } from '@/lib/cn';
 import { useAuth } from '@/lib/auth';
 import { useProducts, flattenProducts } from '@/lib/queries/product';
 import { useCategories } from '@/lib/queries/category';
-import { useUpdateStorePage, useDeleteStorePage } from '@/lib/queries/storefront';
+import {
+  useUpdateStorePage,
+  useDeleteStorePage,
+  usePageVersions,
+  useCreatePageVersion,
+  useUpdatePageVersion,
+  usePublishPageVersion,
+  useDeletePageVersion,
+} from '@/lib/queries/storefront';
 import { explainError } from '@/lib/explain-error';
 import { BlockRenderer } from './blocks/BlockRenderer';
 import { BlockInspector } from './blocks/inspectors';
@@ -38,6 +46,38 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
   const [addOpen, setAddOpen] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [newVersionOpen, setNewVersionOpen] = useState(false);
+
+  // Versions for this page. The merchant edits the currently-selected
+  // version's blocks. By default we open the live version, so existing
+  // behaviour (edit the page directly) is unchanged.
+  const versionsQ = usePageVersions(workspaceId, page.id);
+  const versions = versionsQ.data || [];
+  const liveVersion = versions.find((v) => v.status === 'live');
+  const [editingVersionId, setEditingVersionId] = useState(null);
+  // Sync to the live version once versions load — without doing it again
+  // on every render (only when the editor opens or the page changes).
+  useEffect(() => {
+    if (!editingVersionId && liveVersion) setEditingVersionId(liveVersion.id);
+  }, [liveVersion, editingVersionId]);
+  // When the user switches versions in the dropdown, reload `blocks` from
+  // that version so the preview reflects it. Drop dirty state on switch
+  // (we confirm beforehand).
+  useEffect(() => {
+    if (!editingVersionId) return;
+    const v = versions.find((x) => x.id === editingVersionId);
+    if (!v) return;
+    setBlocks(v.blocks || []);
+    setDirty(false);
+  }, [editingVersionId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const editingVersion = versions.find((v) => v.id === editingVersionId) || liveVersion;
+  const editingLive = editingVersion?.status === 'live';
+
+  const createVersion = useCreatePageVersion(workspaceId, page.id);
+  const updateVersion = useUpdatePageVersion(workspaceId, page.id);
+  const publishVersion = usePublishPageVersion(workspaceId, page.id);
+  const deleteVersion = useDeletePageVersion(workspaceId, page.id);
 
   const productsQ = useProducts(workspaceId, { is_active: true, limit: 100 });
   const products = flattenProducts(productsQ);
@@ -129,39 +169,73 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
     markDirty();
   };
 
-  // ─── Save / Cancel ───
-  // PATCH /pages/:id with the whole blocks array. The API preserves block
-  // ids that look like ULIDs and mints new ones for the `tmp-*` ones we
-  // generated client-side.
+  // Strip client-side temp ids so the server can mint real ULIDs for new
+  // blocks. Server preserves ids that look like ULIDs.
+  const serialiseBlocks = () =>
+    blocks.map((b) => ({
+      ...(isUlid(b.id) ? { id: b.id } : {}),
+      type: b.type,
+      data: b.data || {},
+      ...(b.style ? { style: b.style } : {}),
+    }));
+
+  // ─── Save ───
+  // When editing the LIVE version, we save through the page-level PATCH
+  // (which mirrors to the live version on the server). When editing a
+  // DRAFT, we save the blocks against the version itself — the live site
+  // doesn't change until the draft is published.
   const save = async ({ publish } = {}) => {
     try {
-      const body = {
-        title,
-        slug,
-        is_published: publish ?? isPublished,
-        blocks: blocks.map((b) => ({
-          // Only send `id` for blocks the server originally minted (26-char
-          // ULID). For client-generated `tmp-*` ids we omit so the server
-          // assigns one.
-          ...(isUlid(b.id) ? { id: b.id } : {}),
-          type: b.type,
-          data: b.data || {},
-          ...(b.style ? { style: b.style } : {}),
-        })),
-      };
-      const res = await updatePage.mutateAsync({ id: page.id, ...body });
-      // Resync local block ids from the server's response — keeps subsequent
-      // duplications & re-saves working without temp-id leakage.
-      const fresh = res?.data?.blocks || [];
-      if (fresh.length === blocks.length) {
-        setBlocks(fresh);
+      const serialised = serialiseBlocks();
+      if (editingLive || !editingVersion) {
+        const res = await updatePage.mutateAsync({
+          id: page.id,
+          title,
+          slug,
+          is_published: publish ?? isPublished,
+          blocks: serialised,
+        });
+        const fresh = res?.data?.blocks || [];
+        if (fresh.length === blocks.length) setBlocks(fresh);
+      } else {
+        // Draft path. Title/slug/is_published are page-level — they apply
+        // regardless. Blocks go into the draft version, keeping the live
+        // site untouched.
+        if (title !== page.title || slug !== page.slug || (publish ?? isPublished) !== page.is_published) {
+          await updatePage.mutateAsync({
+            id: page.id,
+            title,
+            slug,
+            is_published: publish ?? isPublished,
+          });
+        }
+        const res = await updateVersion.mutateAsync({
+          id: editingVersion.id,
+          blocks: serialised,
+        });
+        const fresh = res?.data?.blocks || [];
+        if (fresh.length === blocks.length) setBlocks(fresh);
       }
       setDirty(false);
-      toast.success(publish === false ? 'Draft saved' : 'Page saved');
+      toast.success(publish === false ? 'Draft saved' : editingLive ? 'Page saved' : 'Working version saved');
     } catch (err) {
-      // Surface the specific field that failed validation, not the generic
-      // "Validation failed" from the API.
       toast.error(explainError(err, 'Failed to save page'));
+    }
+  };
+
+  // ─── Publish a draft → live ───
+  const handlePublishDraft = async () => {
+    if (!editingVersion || editingLive) return;
+    try {
+      // Make sure any unsaved block edits land before promoting.
+      if (dirty) {
+        await updateVersion.mutateAsync({ id: editingVersion.id, blocks: serialiseBlocks() });
+      }
+      await publishVersion.mutateAsync(editingVersion.id);
+      setDirty(false);
+      toast.success(`"${editingVersion.name}" is now live`);
+    } catch (err) {
+      toast.error(explainError(err, 'Failed to publish version'));
     }
   };
 
@@ -236,6 +310,27 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
             ))}
           </div>
 
+          {/* Version selector + status pill */}
+          {versions.length > 0 && editingVersion ? (
+            <VersionSwitcher
+              versions={versions}
+              currentId={editingVersion.id}
+              dirty={dirty}
+              onPick={(id) => setEditingVersionId(id)}
+              onCreate={() => setNewVersionOpen(true)}
+              onDelete={async (id) => {
+                try {
+                  await deleteVersion.mutateAsync(id);
+                  toast.success('Working version deleted');
+                  // If the deleted one was being edited, snap back to live.
+                  if (id === editingVersionId && liveVersion) setEditingVersionId(liveVersion.id);
+                } catch (err) {
+                  toast.error(explainError(err, 'Failed to delete version'));
+                }
+              }}
+            />
+          ) : null}
+
           <div className="flex items-center gap-2 ml-auto">
             {dirty && (
               <span className="text-[11px] text-amber-700 bg-amber-50 px-2 py-1 rounded-md font-medium flex items-center gap-1">
@@ -247,16 +342,41 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
             </Button>
             <Button
               variant="outline"
-              disabled={updatePage.isPending}
+              disabled={updatePage.isPending || updateVersion.isPending}
               onClick={() => save({ publish: false })}
             >
               Save draft
             </Button>
-            <Button onClick={() => save({ publish: true })} disabled={updatePage.isPending}>
-              <I.checkCircle size={13} /> Publish
-            </Button>
+            {editingLive ? (
+              <Button
+                onClick={() => save({ publish: true })}
+                disabled={updatePage.isPending || updateVersion.isPending}
+              >
+                <I.checkCircle size={13} /> Publish
+              </Button>
+            ) : (
+              <Button
+                onClick={handlePublishDraft}
+                disabled={publishVersion.isPending || updateVersion.isPending || updatePage.isPending}
+              >
+                <I.checkCircle size={13} /> Publish &amp; go live
+              </Button>
+            )}
           </div>
         </div>
+
+        {/* "Editing a draft" banner — visitors keep seeing the live version
+            until this draft is published. */}
+        {!editingLive && editingVersion ? (
+          <div className="pb-2.5 -mt-0.5">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-amber-50 border border-amber-100 text-[11px] text-amber-800">
+              <I.alertTri size={11} className="shrink-0" />
+              You&rsquo;re editing a working version —{' '}
+              <span className="font-semibold">&ldquo;{editingVersion.name}&rdquo;</span>. Changes stay hidden
+              until you publish. The live site is unaffected.
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr_320px] gap-5 mt-5 items-start">
@@ -396,6 +516,23 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
         description="This page and all its blocks will be removed. You can re-create it later."
         confirmLabel="Delete"
         tone="red"
+      />
+
+      <NewVersionModal
+        open={newVersionOpen}
+        pageTitle={page.title || page.page_type}
+        saving={createVersion.isPending}
+        onClose={() => setNewVersionOpen(false)}
+        onCreate={async (name) => {
+          try {
+            const res = await createVersion.mutateAsync({ name });
+            setNewVersionOpen(false);
+            setEditingVersionId(res?.data?.id);
+            toast.success('Working version created');
+          } catch (err) {
+            toast.error(explainError(err, 'Failed to create version'));
+          }
+        }}
       />
     </div>
   );
@@ -667,6 +804,156 @@ function PageSwitcher({ pages, currentId, onPick }) {
         </>
       )}
     </>
+  );
+}
+
+function VersionSwitcher({ versions, currentId, dirty, onPick, onCreate, onDelete }) {
+  const [open, setOpen] = useState(false);
+  const current = versions.find((v) => v.id === currentId) || versions[0];
+  const editingLive = current?.status === 'live';
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className={cn(
+          'inline-flex items-center gap-2 h-9 px-3 rounded-lg border text-sm font-medium transition-colors',
+          editingLive
+            ? 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+            : 'bg-amber-50 border-amber-200 text-amber-800',
+        )}
+      >
+        <span className={cn('w-1.5 h-1.5 rounded-full', editingLive ? 'bg-emerald-500' : 'bg-amber-500')} />
+        {editingLive ? 'Live' : current?.name || 'Draft'}
+        <I.chevDown size={13} className="opacity-60" />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
+          <div className="absolute left-0 top-full mt-1 w-72 bg-white rounded-xl border border-slate-200 shadow-xl z-40 overflow-hidden">
+            <div className="px-3 py-2 border-b border-slate-100">
+              <p className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                Versions of this page
+              </p>
+            </div>
+            <div className="py-1 max-h-72 overflow-y-auto">
+              {versions
+                .filter((v) => v.status !== 'archived')
+                .map((v) => {
+                  const isCurrent = v.id === currentId;
+                  return (
+                    <div
+                      key={v.id}
+                      className={cn(
+                        'group w-full px-3 py-2 hover:bg-slate-50 flex items-center gap-2.5',
+                        isCurrent && 'bg-slate-50',
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpen(false);
+                          if (v.id === currentId) return;
+                          if (dirty && !window.confirm('Discard unsaved edits and switch?')) return;
+                          onPick(v.id);
+                        }}
+                        className="flex-1 min-w-0 text-left flex items-center gap-2.5"
+                      >
+                        <span
+                          className={cn(
+                            'w-1.5 h-1.5 rounded-full shrink-0',
+                            v.status === 'live' ? 'bg-emerald-500' : 'bg-amber-500',
+                          )}
+                        />
+                        <span className="flex-1 min-w-0">
+                          <span className="text-sm font-medium text-slate-900 flex items-center gap-1.5">
+                            {v.name}
+                            {v.status === 'live' && (
+                              <span className="text-[9px] font-mono uppercase tracking-wider text-emerald-700 bg-emerald-50 px-1 rounded">
+                                live
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                        {isCurrent && <I.check size={13} className="text-slate-900" />}
+                      </button>
+                      {v.status !== 'live' && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!window.confirm(`Delete "${v.name}"? This can't be undone.`)) return;
+                            setOpen(false);
+                            onDelete?.(v.id);
+                          }}
+                          title="Delete working version"
+                          className="w-6 h-6 rounded text-slate-400 hover:bg-rose-50 hover:text-rose-600 inline-flex items-center justify-center opacity-0 group-hover:opacity-100"
+                        >
+                          <I.trash size={11} />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+            </div>
+            <div className="p-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onCreate();
+                }}
+                className="w-full inline-flex items-center justify-center gap-1.5 h-8 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+              >
+                <I.plus size={12} /> New working version
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function NewVersionModal({ open, pageTitle, saving, onClose, onCreate }) {
+  const [name, setName] = useState('');
+  useEffect(() => {
+    if (open) setName('');
+  }, [open]);
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="New working version"
+      description={`Create a hidden copy of ${pageTitle || 'this page'} to redesign without affecting the live site.`}
+      icon={<I.layers size={16} />}
+      tone="blue"
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button onClick={() => name.trim() && onCreate(name.trim())} disabled={!name.trim() || saving}>
+            Create &amp; edit
+          </Button>
+        </>
+      }
+    >
+      <Label className="mb-1.5 block">Version name</Label>
+      <Input
+        autoFocus
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="e.g. Winter campaign, 2026 redesign"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && name.trim() && !saving) onCreate(name.trim());
+        }}
+      />
+      <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">
+        It starts as a copy of the live version. Publish it later to make it the live site.
+      </p>
+    </Modal>
   );
 }
 
