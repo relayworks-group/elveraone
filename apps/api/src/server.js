@@ -10,8 +10,15 @@ import { config } from './lib/config.js';
 import { logger } from './lib/logger.js';
 import { sequelize } from './db/connection.js';
 import { redis } from './lib/redis.js';
+import { closeBrowser } from './modules/invoice/pdf/chrome.js';
 
 initSentry();
+
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.once(sig, () => {
+    closeBrowser().finally(() => process.exit(0));
+  });
+}
 
 const start = async () => {
   // Verify database connection

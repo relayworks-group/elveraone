@@ -11,4 +11,6 @@ export default async function globalSetup() {
   process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'test-refresh-secret';
   process.env.COOKIE_SECRET = process.env.COOKIE_SECRET || 'test-cookie-secret';
   process.env.MASTER_ENCRYPTION_KEY = process.env.MASTER_ENCRYPTION_KEY || 'test-master-key';
+  // Lets the Twilio inbound-webhook signature tests run with a known token.
+  process.env.TWILIO_AUTH_TOKEN = process.env.TWILIO_AUTH_TOKEN || 'test-twilio-token';
 }

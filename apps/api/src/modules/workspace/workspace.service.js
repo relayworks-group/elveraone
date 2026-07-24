@@ -2,12 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { db } from '../../db/models/index.js';
 import { generateId } from '../../lib/ids.js';
 import { config } from '../../lib/config.js';
+import { logger } from '../../lib/logger.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../lib/errors.js';
 import { slugify } from '@elvera/shared/helpers';
 import { workspaceRepository } from './workspace.repository.js';
 import { sendEmail } from '../../integrations/email/index.js';
 import { buildWorkspaceInviteEmail } from '../../emails/workspace-invite.js';
 import { buildWorkspaceReadyEmail } from '../../emails/workspace-ready.js';
+import { enqueueOnboardingDrip, cancelOnboardingDrip } from '../../queues/onboarding.queue.js';
 
 const TRIAL_DAYS = 30;
 const INVITE_EXPIRY_DAYS = 7;
@@ -65,6 +67,16 @@ export const workspaceService = {
         loginUrl,
       });
       sendEmail({ to: user.email, ...content, trackClicks: false }).catch(() => {}); // fire and forget
+
+      // Schedule the onboarding drip (day 1/3/7). Non-blocking; the worker
+      // stops the series if the user upgrades before a step fires.
+      enqueueOnboardingDrip({
+        workspace_id: workspaceId,
+        user_id: userId,
+        email: user.email,
+        name: user.name,
+        business_name,
+      }).catch((err) => logger.warn({ err: err.message }, 'Failed to enqueue onboarding drip'));
     }
 
     return workspaceRepository.findById(result.id);
@@ -73,6 +85,10 @@ export const workspaceService = {
   async updateWorkspace(workspaceId, fields) {
     const updated = await workspaceRepository.updateWorkspace(workspaceId, fields);
     if (!updated) throw new ValidationError('No valid fields to update');
+    // Leaving the trial (upgrade) ends the onboarding drip early.
+    if (fields.plan && fields.plan !== 'trial') {
+      cancelOnboardingDrip(workspaceId).catch(() => {});
+    }
     return workspaceRepository.findById(workspaceId);
   },
 
@@ -124,7 +140,7 @@ export const workspaceService = {
       id: m.id,
       user_id: m.user_id,
       role: m.role,
-      joined_at: m.created_at,
+      joined_at: m.created_at ?? m.createdAt,
       user: m.User ? { id: m.User.id, email: m.User.email, name: m.User.name } : null,
     }));
   },
@@ -274,7 +290,7 @@ export const workspaceService = {
       status: i.status,
       expires_at: i.expires_at,
       invited_by: i.inviter ? { id: i.inviter.id, name: i.inviter.name } : null,
-      created_at: i.created_at,
+      created_at: i.created_at ?? i.createdAt,
     }));
   },
 };

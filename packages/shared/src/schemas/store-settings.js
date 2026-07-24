@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ThemeSchema, AnnouncementSchema, HeaderSchema, FooterSchema } from './store-document.js';
 
 // Hex colour like '#000', '#000000', or '#000000ff'.
 const HexColor = z
@@ -107,6 +108,13 @@ export const UpdateStoreSettingsSchema = z
     shipping_zones: ShippingZonesSchema,
     free_shipping_threshold: z.coerce.number().nonnegative().multipleOf(0.01).nullable(),
     guest_checkout_enabled: z.boolean(),
+
+    // Storefront document chrome — theme tokens + announcement bar +
+    // header + footer, edited in the page editor / theme tab.
+    theme: ThemeSchema.nullable(),
+    announcement: AnnouncementSchema.nullable(),
+    storefront_header: HeaderSchema.nullable(),
+    storefront_footer: FooterSchema.nullable(),
   })
   .partial()
   .strict();

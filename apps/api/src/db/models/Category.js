@@ -9,6 +9,7 @@ const Category = sequelize.define(
     workspace_id: { type: DataTypes.CHAR(26), allowNull: false },
     name: { type: DataTypes.STRING(120), allowNull: false },
     slug: { type: DataTypes.STRING(140), allowNull: false },
+    image_url: { type: DataTypes.STRING(1024), allowNull: true },
   },
   {
     tableName: 'categories',

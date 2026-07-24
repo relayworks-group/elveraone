@@ -31,11 +31,11 @@ export function useCreateCategory(workspaceId) {
 export function useUpdateCategory(workspaceId) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, name }) =>
+    mutationFn: ({ id, name, image_url }) =>
       api(`/categories/${id}`, {
         method: 'PATCH',
         headers: wsHeaders(workspaceId),
-        body: { name },
+        body: { name, ...(image_url !== undefined ? { image_url } : {}) },
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: cKey(workspaceId) });

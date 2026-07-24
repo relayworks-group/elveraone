@@ -38,6 +38,12 @@ const Product = sequelize.define(
       type: DataTypes.DECIMAL(5, 2),
       allowNull: true,
     },
+    // Weighted-average cost, maintained by PO receipts (Jira 8.5). Null until
+    // the first receipt. GST-exclusive.
+    average_cost: {
+      type: DataTypes.DECIMAL(12, 2),
+      allowNull: true,
+    },
     category_id: {
       type: DataTypes.CHAR(26),
       allowNull: true,
@@ -70,7 +76,6 @@ const Product = sequelize.define(
       defaultValue: false,
     },
     variation_type: {
-      // 'size' | 'color' | 'size_color'
       type: DataTypes.STRING(20),
       allowNull: true,
     },
@@ -99,7 +104,7 @@ const Product = sequelize.define(
     tableName: 'products',
     underscored: true,
     timestamps: true,
-    paranoid: true, // soft-delete via deleted_at
+    paranoid: true,
     hooks: {
       beforeCreate(product) {
         if (!product.id) product.id = generateId();

@@ -1,12 +1,14 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { I } from '@/components/ui/icon';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+
 import { cn } from '@/lib/cn';
 import { useAuth } from '@/lib/auth';
 import { useProducts, flattenProducts } from '@/lib/queries/product';
 import { useCategories } from '@/lib/queries/category';
+import { usePageVersions } from '@/lib/queries/storefront';
+import { ScaledDocument } from '../document/ScaledDocument';
 import { viewStoreUrl, storeHost } from '../lib/view-store-url';
 
 // Overview tab — every metric reads from a real query. No fake analytics.
@@ -25,7 +27,7 @@ export function OverviewTab({ settings, pages, workspace, onEditHome }) {
   const stats = useMemo(() => {
     const totalBlocks = pages.reduce((sum, p) => sum + (p.blocks?.length || 0), 0);
     const livePages = pages.filter((p) => p.is_published).length;
-    const activeProducts = products.filter((p) => p.is_active !== false).length;
+    const activeProducts = products.filter((p) => p.visible_website !== false).length;
     const homePage = pages.find((p) => p.page_type === 'home' && p.slug === '');
     return {
       livePages,
@@ -45,14 +47,25 @@ export function OverviewTab({ settings, pages, workspace, onEditHome }) {
   const completed = checklist.filter((c) => c.done).length;
   const percent = Math.round((completed / checklist.length) * 100);
 
+  const homePage = pages.find((p) => p.page_type === 'home' && p.slug === '');
+  // Same fallbacks the live store applies, so the mini-preview matches.
+  const previewSettings = {
+    ...settings,
+    store_logo: settings?.store_logo || workspace?.logo_url || currentWorkspace?.logo_url || null,
+    store_name: settings?.store_name || workspace?.name || currentWorkspace?.name || '',
+  };
+
   return (
     <>
       <StoreHeader
         settings={settings}
+        previewSettings={previewSettings}
+        homeSections={homePage?.blocks || []}
+        products={products}
+        categories={categories}
         domain={domain}
         stats={stats}
         storeUrl={storeUrl}
-        onEditHome={onEditHome}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-3">
@@ -118,7 +131,7 @@ export function OverviewTab({ settings, pages, workspace, onEditHome }) {
           <p className="text-sm font-semibold text-slate-900 mb-3">Content snapshot</p>
           <div className="grid grid-cols-2 gap-3">
             <SnapshotCell icon={I.file} label="Pages" value={pages.length} sub={`${stats.livePages} live`} />
-            <SnapshotCell icon={I.layers} label="Blocks" value={stats.totalBlocks} sub="across all pages" />
+            <SnapshotCell icon={I.layers} label="Sections" value={stats.totalBlocks} sub="on live pages" />
             <SnapshotCell
               icon={I.pkg}
               label="Products"
@@ -144,7 +157,7 @@ export function OverviewTab({ settings, pages, workspace, onEditHome }) {
                 label="Edit homepage"
                 hint={
                   stats.homeExists
-                    ? `${stats.homeBlocks} block${stats.homeBlocks === 1 ? '' : 's'}`
+                    ? `${stats.homeBlocks} section${stats.homeBlocks === 1 ? '' : 's'}`
                     : 'Create the home page'
                 }
               />
@@ -152,6 +165,8 @@ export function OverviewTab({ settings, pages, workspace, onEditHome }) {
           </div>
         </Card>
       </div>
+
+      <VersionHistory workspaceId={workspaceId} pages={pages} homePage={homePage} onEditHome={onEditHome} />
 
       <Card className="p-5">
         <div className="flex items-start gap-3 p-4 -m-1 mb-4 rounded-lg bg-slate-50 border border-slate-100">
@@ -200,11 +215,16 @@ export function OverviewTab({ settings, pages, workspace, onEditHome }) {
   );
 }
 
-function StoreHeader({ settings, domain, stats, storeUrl, onEditHome }) {
-  const heroBg = settings?.global_heading_color
-    ? `linear-gradient(135deg, ${settings.global_heading_color}, ${settings.global_heading_color}dd)`
-    : 'linear-gradient(135deg, #2d1a0a 0%, #4a2615 100%)';
-
+function StoreHeader({
+  settings,
+  previewSettings,
+  homeSections,
+  products,
+  categories,
+  domain,
+  stats,
+  storeUrl,
+}) {
   return (
     <Card className="p-5 overflow-hidden">
       <div className="flex items-start gap-5 flex-wrap">
@@ -215,20 +235,22 @@ function StoreHeader({ settings, domain, stats, storeUrl, onEditHome }) {
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" />
             <span className="text-[9px] font-mono text-slate-500 ml-1.5 truncate">{domain}</span>
           </div>
-          <div className="aspect-[5/4] relative overflow-hidden" style={{ background: heroBg }}>
-            <div className="absolute inset-0 stripe-bg opacity-20" />
-            <div className="absolute inset-x-0 bottom-3 text-center text-white">
-              <p className="text-[7px] font-mono uppercase tracking-[0.18em] opacity-70">
-                {settings?.store_tagline || 'Your storefront'}
-              </p>
-              <p
-                className="text-[12px] font-bold tracking-tight mt-0.5 truncate px-2"
-                style={{ letterSpacing: '-0.02em' }}
-              >
-                {settings?.store_name || 'Untitled store'}
-              </p>
-            </div>
-          </div>
+          {/* The REAL live home page, scaled down — theme, chrome and all. */}
+          {homeSections.length > 0 ? (
+            <ScaledDocument
+              settings={previewSettings}
+              sections={homeSections}
+              ctx={{ products, categories }}
+              heightRatio={0.8}
+            />
+          ) : (
+            <ScaledDocument
+              settings={previewSettings}
+              sections={[]}
+              ctx={{ products, categories }}
+              heightRatio={0.8}
+            />
+          )}
         </div>
 
         <div className="flex-1 min-w-0">
@@ -269,27 +291,10 @@ function StoreHeader({ settings, domain, stats, storeUrl, onEditHome }) {
               value={stats.livePages + stats.draftPages}
               sub={`${stats.livePages} live`}
             />
-            <StoreKpi label="Blocks" value={stats.totalBlocks} sub="placed across pages" />
+            <StoreKpi label="Sections" value={stats.totalBlocks} sub="on live pages" />
             <StoreKpi label="Products" value={stats.activeProducts} sub="active in catalogue" />
             <StoreKpi label="Categories" value={stats.categories} sub="defined" />
           </div>
-        </div>
-
-        <div className="flex flex-col gap-2 shrink-0 self-stretch">
-          <Button onClick={onEditHome}>
-            <I.edit size={13} /> Open editor
-          </Button>
-          <a
-            href={storeUrl || undefined}
-            target="_blank"
-            rel="noreferrer noopener"
-            className={cn(
-              'inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg text-sm font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300',
-              !storeUrl && 'opacity-50 cursor-not-allowed pointer-events-none',
-            )}
-          >
-            <I.external size={13} /> View store
-          </a>
         </div>
       </div>
     </Card>
@@ -305,6 +310,79 @@ function StoreKpi({ label, value, sub }) {
       </p>
       <p className="text-[10px] mt-0.5 text-slate-500">{sub}</p>
     </div>
+  );
+}
+
+// SF-107 — page version history: pick any page; its live version shows on
+// top, then the working/old versions beneath (what's published vs WIP).
+function VersionHistory({ workspaceId, pages, homePage, onEditHome }) {
+  const pageList = (pages || []).filter((p) => p?.id);
+  const [pageId, setPageId] = useState(homePage?.id || pageList[0]?.id || null);
+  const versionsQ = usePageVersions(workspaceId, pageId);
+  if (pageList.length === 0) return null;
+  const versions = versionsQ.data || [];
+  // The API already orders live → draft → archived; keep that.
+  const fmtDate = (d) =>
+    d ? new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const pageLabel = (p) =>
+    p.title?.trim() || (p.page_type === 'home' ? 'Home' : p.page_type.replace('_', ' '));
+
+  return (
+    <Card className="p-5">
+      <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
+        <div className="flex items-center gap-2.5">
+          <p className="text-sm font-semibold text-slate-900">Page versions</p>
+          <select
+            value={pageId || ''}
+            onChange={(e) => setPageId(e.target.value)}
+            className="h-8 rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-700 capitalize"
+          >
+            {pageList.map((p) => (
+              <option key={p.id} value={p.id}>
+                {pageLabel(p)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button
+          type="button"
+          onClick={onEditHome}
+          className="text-xs font-medium text-slate-500 hover:text-slate-900 inline-flex items-center gap-1"
+        >
+          Open editor <I.arrowRight size={12} />
+        </button>
+      </div>
+      {versionsQ.isLoading ? (
+        <div className="py-6 flex justify-center text-slate-300">
+          <I.loader size={18} className="animate-spin" />
+        </div>
+      ) : versions.length === 0 ? (
+        <p className="text-xs text-slate-500">No versions yet — the live page is your only version.</p>
+      ) : (
+        <ul className="divide-y divide-slate-100 border border-slate-100 rounded-lg overflow-hidden">
+          {versions.map((v) => {
+            const live = v.status === 'live';
+            return (
+              <li key={v.id} className="flex items-center gap-3 px-4 py-2.5">
+                <span
+                  className={cn(
+                    'w-1.5 h-1.5 rounded-full shrink-0',
+                    live ? 'bg-emerald-500' : v.status === 'archived' ? 'bg-slate-300' : 'bg-amber-500',
+                  )}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-slate-900 truncate">{v.name || 'Untitled'}</p>
+                  <p className="text-[11px] text-slate-400">{fmtDate(v.updated_at || v.created_at)}</p>
+                </div>
+                <Badge tone={live ? 'green' : v.status === 'archived' ? 'slate' : 'amber'} size="sm">
+                  {live ? 'Live' : v.status === 'archived' ? 'Old' : 'Working'}
+                </Badge>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
   );
 }
 

@@ -15,7 +15,7 @@ export const categoryService = {
     return categoryRepository.list(workspaceId, query);
   },
 
-  async create(workspaceId, { name }) {
+  async create(workspaceId, { name, image_url }) {
     const slug = slugify(name);
     if (!slug) {
       throw new ConflictError('Category name must contain at least one letter or digit');
@@ -25,13 +25,18 @@ export const categoryService = {
       throw new ConflictError(`A category named "${name}" already exists in this workspace`);
     }
     try {
-      return await categoryRepository.create({ workspace_id: workspaceId, name, slug });
+      return await categoryRepository.create({
+        workspace_id: workspaceId,
+        name,
+        slug,
+        ...(image_url !== undefined ? { image_url } : {}),
+      });
     } catch (err) {
       rethrowSlugConflict(err, name);
     }
   },
 
-  async update(workspaceId, id, { name }) {
+  async update(workspaceId, id, { name, image_url }) {
     const category = await categoryRepository.findById(id, workspaceId);
     if (!category) throw new NotFoundError('Category');
     const slug = slugify(name);
@@ -45,7 +50,11 @@ export const categoryService = {
       }
     }
     try {
-      await categoryRepository.update(id, workspaceId, { name, slug });
+      await categoryRepository.update(id, workspaceId, {
+        name,
+        slug,
+        ...(image_url !== undefined ? { image_url } : {}),
+      });
     } catch (err) {
       rethrowSlugConflict(err, name);
     }

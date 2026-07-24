@@ -1,103 +1,63 @@
-import nodemailer from 'nodemailer';
-import sgMail from '@sendgrid/mail';
 import { config } from '../../lib/config.js';
 import { logger } from '../../lib/logger.js';
+import { createSendgridAdapter } from './adapters/sendgrid.js';
+import { createPostmarkAdapter } from './adapters/postmark.js';
+import { createSesAdapter } from './adapters/ses.js';
+import { createSmtpAdapter } from './adapters/smtp.js';
+import { createNoopAdapter } from './adapters/noop.js';
 
-// ── Provider selection at module load ──
-// sendgrid → @sendgrid/mail (HTTP API, used in staging/prod)
-// smtp     → nodemailer (used for local dev with Mailhog)
-// noop     → log only, never send (test runs; no SMTP/SendGrid available)
-function selectProvider() {
+// Provider abstraction. Switching providers is a config change
+// (EMAIL_PROVIDER): each adapter exposes the same `send(options) →
+// { messageId }` contract. Adapters are created lazily and memoised so we
+// pay init (SDK client, API-key check) once, on first send.
+const factories = {
+  sendgrid: createSendgridAdapter,
+  postmark: createPostmarkAdapter,
+  ses: createSesAdapter,
+  smtp: createSmtpAdapter,
+  noop: createNoopAdapter,
+};
+
+const cache = new Map();
+
+/** Resolve the active provider name from config. Test env always no-ops. */
+export function resolveProvider() {
   if (config.env === 'test') return 'noop';
-  if (config.email.provider === 'sendgrid') return 'sendgrid';
+  const p = config.email.provider;
+  if (factories[p]) return p;
+  logger.warn({ provider: p }, `Unknown EMAIL_PROVIDER "${p}" — falling back to smtp`);
   return 'smtp';
 }
-const provider = selectProvider();
 
-if (provider === 'sendgrid') {
-  if (!config.email.apiKey) {
-    throw new Error(
-      'EMAIL_PROVIDER=sendgrid but EMAIL_API_KEY is not set. ' +
-        'Set it in /etc/elvera/<env>.env on the host, or switch EMAIL_PROVIDER=smtp for local dev.',
-    );
+function getAdapter(name) {
+  if (!cache.has(name)) {
+    cache.set(name, factories[name]());
+    logger.info({ provider: name, from: config.email.fromAddress }, 'Email adapter initialized');
   }
-  sgMail.setApiKey(config.email.apiKey);
-}
-
-const smtpTransporter =
-  provider === 'smtp'
-    ? nodemailer.createTransport({
-        host: config.email.smtp.host,
-        port: config.email.smtp.port,
-        secure: config.email.smtp.secure,
-        ...(config.email.smtp.user && {
-          auth: { user: config.email.smtp.user, pass: config.email.smtp.pass },
-        }),
-      })
-    : null;
-
-logger.info({ provider, from: config.email.fromAddress }, 'Email transport initialized');
-
-/**
- * @param {{ to: string, subject: string, html: string, text?: string, trackClicks?: boolean, trackOpens?: boolean }} options
- */
-async function sendViaSendGrid({ to, subject, html, text, trackClicks, trackOpens }) {
-  // Auth / transactional emails carry one-time tokens. Routing them through
-  // SendGrid's click-tracking redirector adds an attack surface and breaks
-  // when the branded-link cert is misprovisioned — callers opt out with
-  // `trackClicks: false`. We default to SendGrid's account-level behaviour
-  // (undefined → unchanged) so marketing senders aren't surprised later.
-  const tracking_settings = {};
-  if (trackClicks === false) {
-    tracking_settings.click_tracking = { enable: false, enable_text: false };
-  }
-  if (trackOpens === false) {
-    tracking_settings.open_tracking = { enable: false };
-  }
-
-  const msg = {
-    to,
-    from: { email: config.email.fromAddress, name: config.email.fromName },
-    subject,
-    html,
-    text,
-    ...(Object.keys(tracking_settings).length && { tracking_settings }),
-    ...(config.email.sandbox && { mail_settings: { sandbox_mode: { enable: true } } }),
-  };
-  const [res] = await sgMail.send(msg);
-  return { messageId: res.headers?.['x-message-id'] || null };
-}
-
-/** @param {{ to: string, subject: string, html: string, text?: string }} options */
-async function sendViaSmtp({ to, subject, html, text }) {
-  const from = `${config.email.fromName} <${config.email.fromAddress}>`;
-  const info = await smtpTransporter.sendMail({ from, to, subject, html, text });
-  return { messageId: info.messageId };
-}
-
-/** No-op transport for the test environment. Returns a fake messageId. */
-async function sendViaNoop() {
-  return { messageId: `noop:${Date.now()}` };
+  return cache.get(name);
 }
 
 /**
- * Send an email. Errors are logged loudly and re-thrown — callers that don't
- * want to block on email failure (e.g. registration) should wrap the call in
- * their own try/catch or fire-and-forget with `.catch()`.
+ * Send an email through the configured provider. Errors are logged and
+ * re-thrown — callers that don't want to block on email failure should
+ * wrap in their own try/catch.
  *
- * `trackClicks` / `trackOpens` are honoured by the SendGrid adapter only:
- * pass `trackClicks: false` for any email whose links are one-time tokens
- * (verification, password-reset, workspace-invite) so SendGrid doesn't
- * wrap them in a tracking redirector.
+ * `trackClicks: false` / `trackOpens: false` are honoured by the SendGrid
+ * and Postmark adapters (transactional mail with one-time-token links).
  *
- * @param {{ to: string, subject: string, html: string, text?: string, trackClicks?: boolean, trackOpens?: boolean }} options
+ * @param {{ to: string, subject: string, html: string, text?: string,
+ *           attachments?: Array<{ content: Buffer|string, filename: string, contentType?: string }>,
+ *           trackClicks?: boolean, trackOpens?: boolean }} options
+ * @returns {Promise<{ messageId: string|null }>}
  */
 export async function sendEmail(options) {
   const { to, subject } = options;
+  const provider = resolveProvider();
   try {
-    const send = provider === 'sendgrid' ? sendViaSendGrid : provider === 'noop' ? sendViaNoop : sendViaSmtp;
-    const { messageId } = await send(options);
+    const adapter = getAdapter(provider);
+    const { messageId } = await adapter.send(options);
     logger.info({ to, subject, provider, messageId }, 'Email sent');
+    return { messageId: messageId || null };
   } catch (err) {
     // SendGrid surfaces the actual error body on response.body for 4xx/5xx.
     const sgBody = err.response?.body;
@@ -105,3 +65,5 @@ export async function sendEmail(options) {
     throw err;
   }
 }
+
+export const __test = { factories, resolveProvider, getAdapter };

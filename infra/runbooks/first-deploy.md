@@ -113,18 +113,50 @@ Use `apps/api/.env.example` as the template. Required keys per env:
 ## 7. systemd units
 
 ```bash
-sudo cp /home/elvera/elvera-api-prod.service    /etc/systemd/system/
-sudo cp /home/elvera/elvera-api-staging.service /etc/systemd/system/
+sudo cp /home/elvera/elvera-api-prod.service       /etc/systemd/system/
+sudo cp /home/elvera/elvera-api-staging.service    /etc/systemd/system/
+# Background worker (BullMQ: campaign email/SMS sends, etc.). One process
+# per env, sharing the API code + /etc/elvera/<env>.env. Required for
+# campaign sends to actually go out — without it, sends queue forever.
+sudo cp /home/elvera/elvera-worker-prod.service    /etc/systemd/system/
+sudo cp /home/elvera/elvera-worker-staging.service /etc/systemd/system/
 sudo systemctl daemon-reload
+sudo systemctl enable --now elvera-worker-staging elvera-worker-prod
 ```
 
-Allow the `elvera` user to restart its own services without a password:
+Allow the `elvera` user to restart its own services without a password. The
+deploy workflow runs over a non-interactive SSH session (no TTY), so a `sudo`
+that prompts for a password fails the deploy — this drop-in is what makes the
+restart step work.
+
+The deploy calls `sudo -n systemctl restart …` (bare `systemctl`, so it resolves
+to the same path an interactive `sudo systemctl` would). The rule's path must be
+the one sudo actually resolves to on this host — run `command -v systemctl` to
+check (usually `/bin/systemctl`; on some hosts `/usr/bin/systemctl`).
+**Include every unit, API and worker** — a rule that omits the worker units is
+exactly why a deploy that adds a worker restart starts prompting for a password.
 
 ```bash
 sudo visudo -f /etc/sudoers.d/elvera-restart
-# Add:
-elvera ALL=(root) NOPASSWD: /bin/systemctl restart elvera-api-prod, /bin/systemctl restart elvera-api-staging
+# Add (use the path from `command -v systemctl`; /bin/systemctl shown here):
+elvera ALL=(root) NOPASSWD: /bin/systemctl restart elvera-api-prod, /bin/systemctl restart elvera-api-staging, /bin/systemctl restart elvera-worker-prod, /bin/systemctl restart elvera-worker-staging
 ```
+
+Verify (must exit 0 without prompting):
+
+```bash
+sudo -l -U elvera | grep systemctl                 # shows the NOPASSWD entry
+sudo -u elvera sudo -n systemctl restart elvera-api-staging
+```
+
+> If a deploy dies with `sudo: a password is required` at the restart step, this
+> drop-in is missing, omits a unit, or its path doesn't match what
+> `command -v systemctl` returns.
+
+> The deploy workflow restarts the worker unit only once it's installed
+> (it guards on `systemctl list-unit-files`), so you can ship the worker
+> code first and install these units afterwards without breaking a deploy.
+> Tail worker logs with `journalctl -u elvera-worker-staging -f`.
 
 ## 8. Nginx vhosts
 

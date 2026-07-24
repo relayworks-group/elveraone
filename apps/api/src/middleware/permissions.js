@@ -75,12 +75,93 @@ export const PERMISSIONS = {
   'GET /storefront/settings': { workspace_role: 'viewer' },
   'PATCH /storefront/settings': { workspace_role: 'admin' },
 
+  // ─── Media library ───
+  'GET /media': { workspace_role: 'viewer' },
+  'POST /media': { workspace_role: 'member' },
+  'PATCH /media/:id': { workspace_role: 'member' },
+  'DELETE /media/:id': { workspace_role: 'member' },
+
   // ─── Public storefront reads (unauthenticated, briefly cached) ───
   'GET /public/stores/:slug': { workspace_role: null, platform_role: null, public: true },
   'GET /public/pages/:type': { workspace_role: null, platform_role: null, public: true },
   'GET /public/products': { workspace_role: null, platform_role: null, public: true },
   'GET /public/products/:slug': { workspace_role: null, platform_role: null, public: true },
   'GET /public/categories': { workspace_role: null, platform_role: null, public: true },
+  // Validate is unauthenticated + rate-limited; never increments usage.
+  'POST /public/stores/:slug/discount-codes/validate': {
+    workspace_role: null,
+    platform_role: null,
+    public: true,
+  },
+  'POST /public/stores/:slug/auto-discount': {
+    workspace_role: null,
+    platform_role: null,
+    public: true,
+  },
+  // Checkout-session creation — unauthenticated, rate-limited,
+  // idempotent (Idempotency-Key header required by the middleware).
+  'POST /public/stores/:slug/checkout-sessions': {
+    workspace_role: null,
+    platform_role: null,
+    public: true,
+  },
+  // Read-only order projection for the Payment Success page. Gated
+  // by the Stripe session_id query param at the service layer; the
+  // route itself is public + unauthenticated.
+  'GET /public/stores/:slug/orders/:order_id': {
+    workspace_role: null,
+    platform_role: null,
+    public: true,
+  },
+  // Fallback verify — POST so the session_id stays out of access
+  // logs / referrers. Tenant-agnostic (no :slug in the path).
+  'POST /public/checkout/verify': {
+    workspace_role: null,
+    platform_role: null,
+    public: true,
+  },
+  // Public "Pay now" flow for invoice emails — keyed on the unguessable
+  // pay_token, no auth.
+  'GET /public/invoices/:token': {
+    workspace_role: null,
+    platform_role: null,
+    public: true,
+  },
+  'POST /public/invoices/:token/pay': {
+    workspace_role: null,
+    platform_role: null,
+    public: true,
+  },
+  // Marketing unsubscribe — signed token identifies the customer; no auth.
+  'GET /public/unsubscribe': { workspace_role: null, platform_role: null, public: true },
+
+  // Storefront engagement — newsletter + contact form. Unauthenticated,
+  // rate-limited, upsert-by-email at the service layer.
+  'POST /public/stores/:slug/newsletter': {
+    workspace_role: null,
+    platform_role: null,
+    public: true,
+  },
+  'POST /public/stores/:slug/contact': {
+    workspace_role: null,
+    platform_role: null,
+    public: true,
+  },
+
+  // ─── Storefront customer accounts ───
+  // The route itself is public; the customer session is a signed cookie
+  // verified inside the controller (tenant-scoped), not by this middleware.
+  'POST /public/stores/:slug/auth/register': { workspace_role: null, platform_role: null, public: true },
+  'POST /public/stores/:slug/auth/login': { workspace_role: null, platform_role: null, public: true },
+  'POST /public/stores/:slug/auth/logout': { workspace_role: null, platform_role: null, public: true },
+  'GET /public/stores/:slug/auth/me': { workspace_role: null, platform_role: null, public: true },
+  'GET /public/stores/:slug/auth/orders': { workspace_role: null, platform_role: null, public: true },
+
+  // ─── Webhooks (signature-verified, unauthenticated) ───
+  // Mounted at app.js step 4 BEFORE the authorize middleware — this
+  // entry is belt-and-braces: if the mount point ever moves, the
+  // route still bypasses auth instead of silently 401'ing Stripe.
+  'POST /webhooks/stripe': { workspace_role: null, platform_role: null, public: true },
 
   // ─── Storefront pages (CRUD on pages + on individual blocks) ───
   'GET /storefront/pages': { workspace_role: 'viewer' },
@@ -122,15 +203,28 @@ export const PERMISSIONS = {
   'GET /invoices/:id': { workspace_role: 'viewer' },
   'PATCH /invoices/:id': { workspace_role: 'member' },
   'DELETE /invoices/:id': { workspace_role: 'admin' },
+  // Sending = same authority as editing. Anyone who can PATCH can send.
+  'POST /invoices/:id/approve': { workspace_role: 'member' },
+  'POST /invoices/:id/send': { workspace_role: 'member' },
+  // Mark-paid records a payment + posts a journal — member matches
+  // invoice editing authority.
+  'POST /invoices/:id/mark-paid': { workspace_role: 'member' },
+  // PDF download — viewer-level. Same audience as GET /:id.
+  'GET /invoices/:id/pdf': { workspace_role: 'viewer' },
 
   // ─── Accounts (Chart of Accounts) ───
   'GET /accounts': { workspace_role: 'viewer' },
   'POST /accounts': { workspace_role: 'admin' },
+  'GET /accounts/:id': { workspace_role: 'viewer' },
   'PATCH /accounts/:id': { workspace_role: 'admin' },
+  // DELETE soft-deletes only — the service refuses if entries exist
+  // or the row is a system account, so this can stay admin-tier.
+  'DELETE /accounts/:id': { workspace_role: 'admin' },
 
   // ─── Journals ───
   'GET /journals': { workspace_role: 'viewer' },
   'POST /journals': { workspace_role: 'member' },
+  'GET /journals/:id': { workspace_role: 'viewer' },
 
   // ─── Banking ───
   'GET /banking': { workspace_role: 'viewer' },
@@ -141,36 +235,78 @@ export const PERMISSIONS = {
   // ─── CRM ───
   'GET /customers': { workspace_role: 'viewer' },
   'POST /customers': { workspace_role: 'member' },
+  'GET /customers/:id': { workspace_role: 'viewer' },
   'PATCH /customers/:id': { workspace_role: 'member' },
   'DELETE /customers/:id': { workspace_role: 'admin' },
+  // Interactions — viewer can read the timeline; member can log a
+  // new touchpoint. Append-only, no PATCH/DELETE.
+  'GET /customers/:id/interactions': { workspace_role: 'viewer' },
+  'POST /customers/:id/interactions': { workspace_role: 'member' },
+
+  // ─── Customer segments ───
+  'GET /customer-segments': { workspace_role: 'viewer' },
+  'POST /customer-segments': { workspace_role: 'member' },
+  'GET /customer-segments/:id': { workspace_role: 'viewer' },
+  'PATCH /customer-segments/:id': { workspace_role: 'member' },
+  'DELETE /customer-segments/:id': { workspace_role: 'admin' },
+  // Preview is unauthenticated by RBAC but still gated by workspace
+  // role — viewer is enough since it's read-only against customer data.
+  'POST /customer-segments/preview': { workspace_role: 'viewer' },
+  'GET /customer-segments/:id/members': { workspace_role: 'viewer' },
+  'POST /customer-segments/:id/members': { workspace_role: 'member' },
+  'DELETE /customer-segments/:id/members': { workspace_role: 'member' },
 
   // ─── Campaigns ───
   'GET /campaigns': { workspace_role: 'viewer' },
   'POST /campaigns': { workspace_role: 'member' },
+  'GET /campaigns/:id': { workspace_role: 'viewer' },
   'PATCH /campaigns/:id': { workspace_role: 'member' },
+  'DELETE /campaigns/:id': { workspace_role: 'admin' },
+  'POST /campaigns/:id/send': { workspace_role: 'member' },
 
   // ─── POS ───
   'POST /pos/sales': { workspace_role: 'member' },
+  'GET /pos/sales': { workspace_role: 'viewer' },
+  'GET /pos/sales/:id': { workspace_role: 'viewer' },
 
   // ─── Expenses ───
   'GET /expenses': { workspace_role: 'viewer' },
+  'GET /expenses/:id': { workspace_role: 'viewer' },
   'POST /expenses': { workspace_role: 'member' },
+  'PATCH /expenses/:id': { workspace_role: 'member' },
+  'DELETE /expenses/:id': { workspace_role: 'admin' },
 
   // ─── Purchase Orders ───
   'GET /purchase-orders': { workspace_role: 'viewer' },
+  'GET /purchase-orders/:id': { workspace_role: 'viewer' },
   'POST /purchase-orders': { workspace_role: 'member' },
+  'PATCH /purchase-orders/:id': { workspace_role: 'member' },
+  'DELETE /purchase-orders/:id': { workspace_role: 'admin' },
+  'POST /purchase-orders/:id/receive': { workspace_role: 'member' },
 
-  // ─── Payroll ───
-  'GET /payroll/staff': { workspace_role: 'admin' },
-  'POST /payroll/staff': { workspace_role: 'admin' },
-  'GET /payroll/payruns': { workspace_role: 'admin' },
-  'POST /payroll/payruns': { workspace_role: 'admin' },
+  // ─── Payroll (sensitive — admin only) ───
+  'GET /staff': { workspace_role: 'admin' },
+  'GET /staff/:id': { workspace_role: 'admin' },
+  'POST /staff': { workspace_role: 'admin' },
+  'PATCH /staff/:id': { workspace_role: 'admin' },
+  'DELETE /staff/:id': { workspace_role: 'admin' },
+  'GET /payruns': { workspace_role: 'admin' },
+  'GET /payruns/:id': { workspace_role: 'admin' },
+  'POST /payruns': { workspace_role: 'admin' },
+  'PATCH /payruns/:id': { workspace_role: 'admin' },
+  'POST /payruns/:id/process': { workspace_role: 'admin' },
+  'POST /payruns/:id/mark-paid': { workspace_role: 'admin' },
+  'POST /payruns/:id/lodge-stp': { workspace_role: 'admin' },
+  'GET /super-contributions': { workspace_role: 'admin' },
+  'POST /super-contributions': { workspace_role: 'admin' },
+  'POST /super-contributions/:id/mark-paid': { workspace_role: 'admin' },
 
   // ─── Billing ───
   'GET /billing': { workspace_role: 'owner' },
   'POST /billing/subscribe': { workspace_role: 'owner' },
 
   // ─── AI ───
+  'GET /ai/usage': { workspace_role: 'viewer' },
   'POST /ai/storefront-edit': { workspace_role: 'member' },
   'POST /ai/product-copy': { workspace_role: 'member' },
 
@@ -180,6 +316,10 @@ export const PERMISSIONS = {
   'GET /reports/balance-sheet': { workspace_role: 'viewer' },
   'GET /reports/cash-flow': { workspace_role: 'viewer' },
   'GET /reports/bas': { workspace_role: 'admin' },
+
+  // ─── Storefront payments (Stripe Connect, ADR 0001) ───
+  'GET /payments/connect/status': { workspace_role: 'admin' },
+  'POST /payments/connect/onboard': { workspace_role: 'admin' },
 
   // ─── Platform admin ───
   'GET /admin/users': { workspace_role: null, platform_role: 'platform_admin' },

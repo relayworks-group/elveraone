@@ -1,6 +1,7 @@
 import { db } from '../../db/models/index.js';
 import { NotFoundError } from '../../lib/errors.js';
 import { storeSettingsRepository } from './store-settings.repository.js';
+import { invalidateStorefront } from '../../lib/cache.js';
 
 const { Workspace } = db;
 
@@ -88,6 +89,8 @@ export const storeSettingsService = {
     const patch = normalisePatch(data);
     if (Object.keys(patch).length === 0) return existing;
     await storeSettingsRepository.update(workspaceId, patch);
+    const workspace = await Workspace.findByPk(workspaceId);
+    await invalidateStorefront({ workspaceId, slug: workspace?.slug });
     return storeSettingsRepository.findByWorkspace(workspaceId);
   },
 };

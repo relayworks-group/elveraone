@@ -5,6 +5,8 @@ import { cn } from '@/lib/cn';
 import { ProfileTab } from './ProfileTab';
 import { GeneralTab } from './GeneralTab';
 import { BillingTab } from './BillingTab';
+import { PaymentsTab } from './PaymentsTab';
+import { InvoiceTemplatesTab } from './InvoiceTemplatesTab';
 import { MembersTab } from './MembersTab';
 import { SecurityTab } from './SecurityTab';
 import { IntegrationsTab } from './IntegrationsTab';
@@ -14,6 +16,8 @@ const TABS = [
   { id: 'profile', label: 'My profile', icon: I.users, component: ProfileTab },
   { id: 'general', label: 'General', icon: I.settings, component: GeneralTab },
   { id: 'billing', label: 'Billing', icon: I.card, component: BillingTab },
+  { id: 'payments', label: 'Payments', icon: I.card, component: PaymentsTab },
+  { id: 'invoice-templates', label: 'Invoice templates', icon: I.file, component: InvoiceTemplatesTab },
   { id: 'members', label: 'Members', icon: I.users, component: MembersTab },
   { id: 'security', label: 'Security', icon: I.shieldCheck, component: SecurityTab },
   { id: 'integrations', label: 'Integrations', icon: I.external, component: IntegrationsTab },

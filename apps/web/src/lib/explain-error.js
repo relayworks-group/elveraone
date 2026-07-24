@@ -34,6 +34,21 @@ const FRIENDLY_FIELD_NAMES = {
   value: 'Value',
   expiry_date: 'Expiry date',
   applies_to: 'Scope',
+  // Invoices
+  customer_name: 'Customer',
+  customer_email: 'Customer email',
+  customer_address: 'Customer address',
+  issue_date: 'Issue date',
+  due_date: 'Due date',
+  terms: 'Terms',
+  notes: 'Notes',
+  items: 'Line items',
+  quantity: 'Quantity',
+  rate: 'Rate',
+  description: 'Description',
+  product_id: 'Product',
+  gst_status: 'GST status',
+  invoice_template: 'Invoice template',
 };
 
 function humanise(name) {

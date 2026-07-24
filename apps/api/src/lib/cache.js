@@ -39,3 +39,19 @@ export async function invalidatePrefix(prefix) {
     logger.debug({ err, prefix }, 'cache invalidation failed');
   }
 }
+
+// Bust every public read cached for one storefront after a mutation that
+// changes what visitors see (settings/theme, a page publish, catalogue
+// edits). Store identity is slug-keyed; pages/products/categories are
+// workspace-keyed — both families are listed in public.service.js, keep the
+// prefixes here in sync with the withCache() keys there.
+export async function invalidateStorefront({ workspaceId, slug } = {}) {
+  if (slug) {
+    try {
+      await redis.del(`public:store:slug:${slug}`);
+    } catch (err) {
+      logger.debug({ err, slug }, 'store cache invalidation failed');
+    }
+  }
+  if (workspaceId) await invalidatePrefix(`public:ws:${workspaceId}:`);
+}

@@ -1,15 +1,21 @@
-import { useParams } from 'react-router-dom';
+import { useParams, Navigate } from 'react-router-dom';
 import { I } from '@/components/ui/icon';
-import { BlockRenderer } from '@/features/storefront/blocks/BlockRenderer';
-import { usePublicPage, usePublicProducts, usePublicCategories } from '@/lib/queries/public-store';
+import { StoreDocument } from '@/features/storefront/document/StoreDocument';
+import {
+  usePublicPage,
+  usePublicProducts,
+  usePublicCategories,
+  subscribeNewsletter,
+  submitContact,
+} from '@/lib/queries/public-store';
 import { useStore } from './StoreContext';
 
-// Renders a block-driven page (home or custom) through the shared
-// BlockRenderer, with nav + footer chrome and store-relative links.
+// Renders a section-document page (home or custom) through the shared
+// StoreDocument renderer — announcement bar, header, sections, footer.
 function RenderedPage({ pageType, pageSlug = '' }) {
-  const { slug, settings, storeBase } = useStore();
+  const { slug, settings, storeBase, cart, openDrawer, openSearch, addItem, customer } = useStore();
   const pageQ = usePublicPage(slug, pageType, pageSlug);
-  // Blocks may reference products/categories (grids, featured, etc.).
+  // Sections may reference products/categories (grids, featured, etc.).
   const productsQ = usePublicProducts(slug, { limit: 60 });
   const categoriesQ = usePublicCategories(slug);
 
@@ -22,14 +28,22 @@ function RenderedPage({ pageType, pageSlug = '' }) {
   }
 
   return (
-    <BlockRenderer
-      blocks={pageQ.data.blocks || []}
-      navigation
-      footer
+    <StoreDocument
       settings={settings}
-      products={productsQ.data?.data || []}
-      categories={categoriesQ.data || []}
-      storeBase={storeBase}
+      sections={pageQ.data.blocks || []}
+      chrome
+      ctx={{
+        storeBase,
+        products: productsQ.data?.data || [],
+        categories: categoriesQ.data || [],
+        onSearch: openSearch,
+        onCart: openDrawer,
+        cartCount: cart.count,
+        onNewsletter: (email) => subscribeNewsletter(slug, email),
+        onContact: (fields) => submitContact(slug, fields),
+        onAddToCart: (product) => addItem(product, 1),
+        customer,
+      }}
     />
   );
 }
@@ -41,6 +55,20 @@ export function StorefrontHome() {
 export function CustomPage() {
   const { pageSlug } = useParams();
   return <RenderedPage pageType="custom" pageSlug={pageSlug} />;
+}
+
+/**
+ * The bare /product route is the product *template* page — it has no
+ * standalone URL, so send the visitor to the first real product (where the
+ * template's blocks actually render). Falls back to the store home only when
+ * the catalogue is genuinely empty.
+ */
+export function ProductIndexRedirect() {
+  const { slug, storeBase } = useStore();
+  const productsQ = usePublicProducts(slug, { limit: 1 });
+  if (productsQ.isLoading) return <PageLoading />;
+  const first = productsQ.data?.data?.[0];
+  return <Navigate to={first ? `${storeBase}/product/${first.slug || first.id}` : storeBase} replace />;
 }
 
 function PageLoading() {

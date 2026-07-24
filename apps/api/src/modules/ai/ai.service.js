@@ -1,5 +1,23 @@
 import { ValidationError } from '../../lib/errors.js';
 import { generateJson } from '../../integrations/llm/index.js';
+import { db } from '../../db/models/index.js';
+import { storePageService } from '../storefront/store-page.service.js';
+import { assertWithinBudget, recordUsage, getBudgetStatus } from './ai-budget.js';
+import {
+  buildStorefrontSystemPrompt,
+  buildStorefrontUserPrompt,
+  computeStorefrontSections,
+} from './ai-storefront.js';
+
+const { BusinessSettings, Workspace } = db;
+
+// Best-effort store name so the assistant writes on-brand copy in a redesign.
+async function storeName(workspaceId) {
+  const settings = await BusinessSettings.findOne({ where: { workspace_id: workspaceId } });
+  if (settings?.business_name) return settings.business_name;
+  const ws = await Workspace.findByPk(workspaceId);
+  return ws?.name || 'the store';
+}
 
 const TONES = ['professional', 'casual', 'enthusiastic'];
 
@@ -12,13 +30,17 @@ descriptions, each in a different tone. Each description must:
 - be safe for an Australian small business storefront (no medical claims,
   no false guarantees)
 
+Also produce one short SEO tagline (max ~60 characters) suitable for a page
+title / meta description — punchy, keyword-relevant, no hype words.
+
 Return ONLY a JSON object with this exact shape:
 {
   "options": [
     { "tone": "professional", "text": "..." },
     { "tone": "casual",       "text": "..." },
     { "tone": "enthusiastic", "text": "..." }
-  ]
+  ],
+  "seo_tagline": "..."
 }`;
 
 function buildUserPrompt({ name, category, sku, current_description }) {
@@ -45,13 +67,53 @@ function normaliseOptions(parsed) {
   return valid;
 }
 
+// SEO tagline is best-effort — trim to a sensible length; null if the model
+// omitted it (the descriptions are the primary output).
+function normaliseTagline(parsed) {
+  const t = typeof parsed?.seo_tagline === 'string' ? parsed.seo_tagline.trim() : '';
+  return t ? t.slice(0, 120) : null;
+}
+
 export const aiService = {
-  async generateProductCopy({ name, category, sku, current_description }) {
-    const parsed = await generateJson({
+  async generateProductCopy(workspaceId, { name, category, sku, current_description }) {
+    await assertWithinBudget(workspaceId);
+    const { json, tokens } = await generateJson({
       system: SYSTEM_PROMPT,
       user: buildUserPrompt({ name, category, sku, current_description }),
       temperature: 0.7,
     });
-    return { options: normaliseOptions(parsed) };
+    await recordUsage(workspaceId, tokens);
+    return { options: normaliseOptions(json), seo_tagline: normaliseTagline(json) };
+  },
+
+  /**
+   * AI-assisted storefront edit (Jira 10.2). Ask the LLM for one structured
+   * action, validate it against the store-page block schemas, and return the
+   * resulting block list. The transform does NOT persist — the editor injects
+   * the returned blocks into its working draft so the change is visible
+   * immediately, and the merchant saves/publishes through the normal flow.
+   * `blocks` is the editor's current working document; if omitted we fall back
+   * to the page's stored blocks.
+   */
+  async storefrontEdit(workspaceId, { page_id, instruction, blocks }) {
+    await assertWithinBudget(workspaceId);
+    const page = await storePageService.getById(workspaceId, page_id); // 404s if not ours
+    const current = Array.isArray(blocks) ? blocks : page.blocks || [];
+    const name = await storeName(workspaceId);
+
+    const { json, tokens } = await generateJson({
+      system: buildStorefrontSystemPrompt(name),
+      user: buildStorefrontUserPrompt(current, instruction, { pageType: page.page_type }),
+      temperature: 0.4,
+    });
+    await recordUsage(workspaceId, tokens); // the call cost tokens even if the action is rejected
+
+    const result = computeStorefrontSections(current, json);
+    const summary = typeof json.summary === 'string' ? json.summary.slice(0, 300) : null;
+    return { blocks: result.sections, applied: result.applied, summary };
+  },
+
+  usage(workspaceId) {
+    return getBudgetStatus(workspaceId);
   },
 };

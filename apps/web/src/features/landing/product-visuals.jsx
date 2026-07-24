@@ -1,8 +1,11 @@
 import { cn } from '@/lib/cn';
-import { Card, Badge, Sparkline } from './atoms';
 import { I } from './icons';
+import { Sparkline, Badge } from './atoms';
 
-/** Dashboard surface mock — left panel of the hero. */
+// Product surface mocks — used in the hero + feature deep-dives. These look
+// like real Elvera screens but are lighter-weight (not interactive).
+
+// === Dashboard mock — left panel of hero ===
 export function DashboardMock({ scale = 1, dark = false }) {
   const tone = dark
     ? {
@@ -29,6 +32,7 @@ export function DashboardMock({ scale = 1, dark = false }) {
       className={cn('rounded-2xl border overflow-hidden', tone.panel)}
       style={{ transform: `scale(${scale})`, transformOrigin: 'top left' }}
     >
+      {/* Window chrome */}
       <div className={cn('h-9 px-3 flex items-center gap-2 border-b', tone.divider)}>
         <div className="flex gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-red-400/80" />
@@ -41,6 +45,7 @@ export function DashboardMock({ scale = 1, dark = false }) {
       </div>
 
       <div className="flex" style={{ minHeight: 380 }}>
+        {/* Sidebar */}
         <div
           className={cn(
             'w-[170px] border-r p-3 flex flex-col gap-3 shrink-0',
@@ -101,7 +106,9 @@ export function DashboardMock({ scale = 1, dark = false }) {
           </div>
         </div>
 
+        {/* Main */}
         <div className="flex-1 p-4 flex flex-col gap-3 min-w-0">
+          {/* Header */}
           <div className="flex items-center justify-between">
             <div>
               <p className={cn('text-[10px]', tone.mute)}>Good afternoon, Jordan</p>
@@ -117,6 +124,7 @@ export function DashboardMock({ scale = 1, dark = false }) {
             </div>
           </div>
 
+          {/* Stat strip */}
           <div className="grid grid-cols-4 gap-2">
             {[
               {
@@ -147,8 +155,8 @@ export function DashboardMock({ scale = 1, dark = false }) {
                 c: '#8b5cf6',
                 s: [8, 7, 8, 7, 6, 7, 6, 5, 6, 5, 5, 4],
               },
-            ].map((s) => (
-              <div key={s.l} className={cn('p-2.5 rounded-lg border', tone.card)}>
+            ].map((s, i) => (
+              <div key={i} className={cn('p-2.5 rounded-lg border', tone.card)}>
                 <p className={cn('text-[8px] font-bold uppercase tracking-wider', tone.mute)}>{s.l}</p>
                 <p className={cn('text-[14px] font-bold tracking-tight mt-0.5', tone.text)}>{s.v}</p>
                 <div className="flex items-center justify-between mt-1">
@@ -159,6 +167,7 @@ export function DashboardMock({ scale = 1, dark = false }) {
             ))}
           </div>
 
+          {/* Chart card */}
           <div className={cn('p-3 rounded-lg border flex-1', tone.card)}>
             <div className="flex items-center justify-between mb-2">
               <div>
@@ -217,7 +226,7 @@ export function DashboardMock({ scale = 1, dark = false }) {
   );
 }
 
-/** Storefront preview — right panel of the hero. */
+// === Storefront preview — phone-ish surface ===
 export function StorefrontMock({ dark = false }) {
   return (
     <div
@@ -344,11 +353,11 @@ export function StorefrontMock({ dark = false }) {
         </div>
         <div className="grid grid-cols-3 gap-2.5">
           {[
-            { n: 'House blend', p: '$18', c: 'linear-gradient(135deg,#3d2415,#6b3a1a)', tag: '★ 4.9' },
-            { n: 'Cold brew', p: '$8', c: 'linear-gradient(135deg,#1a3d2c,#0f1f17)', tag: 'NEW' },
-            { n: 'Latte cup', p: '$22', c: 'linear-gradient(135deg,#f5e6d3,#d4a574)', tag: '−10%' },
-          ].map((p) => (
-            <div key={p.n}>
+            { n: 'House blend', p: '$18', c: 'linear-gradient(135deg,#3d2415,#6b3a1a)' },
+            { n: 'Cold brew', p: '$8', c: 'linear-gradient(135deg,#1a3d2c,#0f1f17)' },
+            { n: 'Latte cup', p: '$22', c: 'linear-gradient(135deg,#f5e6d3,#d4a574)' },
+          ].map((p, i) => (
+            <div key={i}>
               <div className="aspect-square rounded-lg relative overflow-hidden" style={{ background: p.c }}>
                 <div className="absolute inset-0 noise opacity-40" />
                 <span
@@ -357,7 +366,7 @@ export function StorefrontMock({ dark = false }) {
                     dark ? 'bg-white/20 text-white' : 'bg-white/90 text-slate-700',
                   )}
                 >
-                  {p.tag}
+                  {i === 0 ? '★ 4.9' : i === 1 ? 'NEW' : '−10%'}
                 </span>
               </div>
               <p
@@ -377,7 +386,7 @@ export function StorefrontMock({ dark = false }) {
   );
 }
 
-/** Floating compact cards that overlay the hero composition. */
+// === Compact invoice card — floats over hero composition ===
 export function InvoiceCard({ className = '' }) {
   return (
     <div
@@ -402,6 +411,7 @@ export function InvoiceCard({ className = '' }) {
   );
 }
 
+// === POS terminal card ===
 export function POSCard({ className = '' }) {
   return (
     <div className={cn('rounded-xl bg-slate-900 text-white p-3.5 w-[240px] card-shadow-lg', className)}>
@@ -435,6 +445,7 @@ export function POSCard({ className = '' }) {
   );
 }
 
+// === Reconcile feed card ===
 export function ReconcileCard({ className = '' }) {
   return (
     <div
@@ -449,8 +460,8 @@ export function ReconcileCard({ className = '' }) {
           ['Stripe payout', '+$4,210.00', 'matched'],
           ['Officeworks', '−$128.40', 'unmatched'],
           ['Adobe CC', '−$98.99', 'matched'],
-        ].map(([n, a, s]) => (
-          <div key={n} className="flex items-center gap-2 text-[11px]">
+        ].map(([n, a, s], i) => (
+          <div key={i} className="flex items-center gap-2 text-[11px]">
             <span
               className={cn('w-1.5 h-1.5 rounded-full', s === 'matched' ? 'bg-emerald-500' : 'bg-amber-500')}
             />

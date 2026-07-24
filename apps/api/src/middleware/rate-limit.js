@@ -40,3 +40,29 @@ export const aiRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+/**
+ * Limiter for the public discount-code validate endpoint. Tighter than the
+ * global cap because an unauthenticated caller could otherwise probe for
+ * valid codes at scale. Cap is per-IP per-minute; a legitimate customer
+ * typing a code at checkout will never come close.
+ */
+export const publicValidateRateLimiter = rateLimit({
+  windowMs: 60_000,
+  max: isDev ? 200 : 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+/**
+ * Limiter for the public checkout-session creation endpoint. Creates
+ * Stripe sessions + Order rows; rate-limit prevents both inventory
+ * exhaustion attacks and Stripe API spend abuse. A legitimate buyer
+ * triggers one of these per checkout button click.
+ */
+export const publicCheckoutRateLimiter = rateLimit({
+  windowMs: 60_000,
+  max: isDev ? 60 : 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+});

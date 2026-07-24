@@ -1,0 +1,176 @@
+/*
+ * Storefront document — container-query responsive layout.
+ *
+ * The document root (.sf-doc) is a CSS container, so these breakpoints
+ * respond to the RENDERED width, not the browser viewport. That makes the
+ * same rules correct in three places at once:
+ *   - real phones/tablets (container = viewport)
+ *   - the editor's Desktop/Tablet/Mobile preview (container = canvas width)
+ *   - the Theme tab's scaled mini-previews
+ */
+.sf-doc {
+  container-type: inline-size;
+  /* No section may leak a horizontal scrollbar onto the page — marquees,
+     translated slide-overs and wide grids clip at the document edge.
+     `clip` (not `hidden`) so the document doesn't become a scroll
+     container, which would break sticky headers. */
+  overflow-x: clip;
+}
+
+/* ── Grids ───────────────────────────────────────────────────────── */
+.sf-grid {
+  display: grid;
+  gap: 1.25rem;
+}
+
+/* Mobile-first: content columns stack, product-style grids show 2-up. */
+.sf-cols-2 {
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+}
+.sf-cols-3,
+.sf-cols-4,
+.sf-cols-5,
+.sf-cols-6 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container (min-width: 40rem) {
+  .sf-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sf-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sf-cols-4 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sf-cols-5,
+  .sf-cols-6 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 60rem) {
+  .sf-cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .sf-cols-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .sf-cols-6 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+/* Bento collection grid — the lead card spans 2×2 once the container is
+   wide enough; on narrow widths it's a normal cell so the layout still
+   stacks cleanly. */
+.sf-bento {
+  grid-auto-flow: dense;
+}
+@container (min-width: 48rem) {
+  .sf-bento .sf-bento-lead {
+    grid-column: span 2;
+    grid-row: span 2;
+    aspect-ratio: auto;
+  }
+}
+
+/* Two-pane sections (image + text, featured product). */
+.sf-split {
+  display: grid;
+  gap: 2.5rem;
+  align-items: center;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+}
+
+/* Top-aligned two-column (product detail: gallery + buy box). Stacks below
+   48rem of CONTAINER width, so it's correct on real phones AND inside the
+   editor's mobile/tablet device frames. */
+.sf-2col {
+  display: grid;
+  gap: 2.5rem;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width: 48rem) {
+  .sf-2col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Content + sticky aside (cart, checkout). Single column until the
+   container is wide enough for the summary rail. */
+.sf-aside {
+  display: grid;
+  gap: 2rem;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width: 60rem) {
+  .sf-aside {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  }
+}
+
+/* Two-up form fields that collapse to one column on narrow containers. */
+.sf-fields-2 {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width: 30rem) {
+  .sf-fields-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 48rem) {
+  .sf-split {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sf-split-rev > :first-child {
+    order: 2;
+  }
+}
+
+/* ── Chrome ──────────────────────────────────────────────────────── */
+.sf-nav {
+  display: none;
+}
+@container (min-width: 47.5rem) {
+  .sf-nav {
+    display: flex;
+  }
+}
+
+.sf-footer-grid {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@container (min-width: 47.5rem) {
+  .sf-footer-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Mobile menu toggle — the inverse of .sf-nav: visible only while the
+   inline nav is hidden. */
+.sf-nav-toggle {
+  display: inline-flex;
+}
+@container (min-width: 47.5rem) {
+  .sf-nav-toggle {
+    display: none;
+  }
+}
+
+/* Minimal header layout: no inline nav at any width — the menu is always
+   behind the toggle, for a stripped-back, gallery-style header. */
+.sf-header-minimal .sf-nav {
+  display: none;
+}
+.sf-header-minimal .sf-nav-toggle {
+  display: inline-flex;
+}

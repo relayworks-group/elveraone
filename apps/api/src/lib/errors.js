@@ -44,3 +44,9 @@ export class LockedError extends AppError {
     super(message, 423, 'account_locked');
   }
 }
+
+export class RateLimitError extends AppError {
+  constructor(message = 'Rate limit exceeded') {
+    super(message, 429, 'rate_limited');
+  }
+}

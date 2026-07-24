@@ -15,6 +15,7 @@ apps/web/.env.local
 apps/web/.env.*.local
 
 # General env safety net
+.env
 .env.local
 .env.*.local
 

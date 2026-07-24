@@ -15,6 +15,8 @@ export default [
       'apps/web/dist/**',
       'apps/api/src/db/migrations/**',
       'apps/api/src/db/seeds/**',
+      'apps/api/src/modules/invoice/pdf/.generated/**',
+      'apps/api/src/modules/invoice/pdf/invoice-templates.bundle.mjs',
     ],
   },
 

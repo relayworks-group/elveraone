@@ -51,6 +51,7 @@ export const inventoryService = {
         name: p.name,
         sku: p.sku,
         image_url: p.image_url,
+        category: p.category ? { id: p.category.id, name: p.category.name, slug: p.category.slug } : null,
         stock_quantity: stock,
         has_variations: !!p.has_variations,
         variation_count: variationRow?.count ?? 0,

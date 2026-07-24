@@ -32,7 +32,22 @@ const config = {
     secretKey: process.env.STRIPE_SECRET_KEY || '',
     webhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
     publishableKey: process.env.STRIPE_PUBLISHABLE_KEY || '',
+    prices: {
+      beginner: process.env.STRIPE_PRICE_BEGINNER || '',
+      advanced: process.env.STRIPE_PRICE_ADVANCED || '',
+      expert: process.env.STRIPE_PRICE_EXPERT || '',
+    },
+    platformFeeBps: Number(process.env.PLATFORM_FEE_BPS || 0),
+    connectCountry: process.env.STRIPE_CONNECT_COUNTRY || 'AU',
   },
+
+  storefrontBaseUrl: (process.env.STOREFRONT_BASE_URL || 'http://localhost:5173').replace(/\/$/, ''),
+
+  appBaseUrl: (
+    process.env.APP_BASE_URL ||
+    process.env.CORS_ALLOWLIST?.split(',')[0] ||
+    'http://localhost:5173'
+  ).replace(/\/$/, ''),
 
   s3: {
     endpoint: process.env.S3_ENDPOINT || '',
@@ -48,8 +63,9 @@ const config = {
   },
 
   email: {
+    // Provider is switchable by config alone: sendgrid | postmark | ses | smtp | noop.
     provider: process.env.EMAIL_PROVIDER || 'smtp',
-    apiKey: process.env.EMAIL_API_KEY || '',
+    apiKey: process.env.EMAIL_API_KEY || '', // SendGrid API key
     fromAddress: process.env.EMAIL_FROM || 'noreply@elvera.com',
     fromName: process.env.EMAIL_FROM_NAME || 'Elvera',
     sandbox: process.env.SENDGRID_SANDBOX === 'true',
@@ -60,21 +76,41 @@ const config = {
       user: process.env.SMTP_USER || '',
       pass: process.env.SMTP_PASS || '',
     },
+    postmark: {
+      token: process.env.POSTMARK_SERVER_TOKEN || '',
+      messageStream: process.env.POSTMARK_MESSAGE_STREAM || 'outbound',
+    },
+    ses: {
+      region: process.env.SES_REGION || process.env.AWS_REGION || 'ap-southeast-2',
+      // Empty → fall back to the AWS default credential chain (instance role etc.).
+      accessKeyId: process.env.SES_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID || '',
+      secretAccessKey: process.env.SES_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY || '',
+    },
   },
 
   twilio: {
     accountSid: process.env.TWILIO_ACCOUNT_SID || '',
     authToken: process.env.TWILIO_AUTH_TOKEN || '',
-    senderId: process.env.TWILIO_SENDER_ID || '',
+    senderId: process.env.TWILIO_SENDER_ID || '', // AU alphanumeric sender id or +61 number
+    webhookUrl: process.env.TWILIO_WEBHOOK_URL || '',
   },
 
   llm: {
     provider: process.env.LLM_PROVIDER || 'anthropic',
     apiKey: process.env.LLM_API_KEY || '',
+    model: process.env.LLM_MODEL || '',
+    // Per-workspace daily cap on total (prompt + completion) tokens. Keeps a
+    // single workspace from running up the shared LLM bill. 0 disables it.
+    dailyTokenBudget: parseInt(process.env.AI_DAILY_TOKEN_BUDGET || '100000', 10),
   },
 
   sentry: {
     dsn: process.env.SENTRY_DSN || '',
+  },
+
+  pdf: {
+    chromePath: process.env.PUPPETEER_EXECUTABLE_PATH || process.env.CHROME_PATH || '',
+    engine: process.env.INVOICE_PDF_ENGINE || 'chrome',
   },
 };
 

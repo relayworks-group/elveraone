@@ -44,5 +44,18 @@ export const UpdateBusinessSettingsSchema = z
     has_staff: z.boolean().optional(),
     financial_year_start_month: z.number().int().min(1).max(12).optional(),
     default_invoice_due_days: z.number().int().min(0).max(365).optional(),
+    // Invoice branding / payment details (INV-106). Empty strings are
+    // allowed (clears the field) and normalised to null at the service.
+    business_address: z.string().max(512).optional().nullable().or(z.literal('')),
+    business_phone: z.string().max(64).optional().nullable().or(z.literal('')),
+    business_email: z.string().max(255).optional().nullable().or(z.literal('')),
+    bank_account_name: z.string().max(255).optional().nullable().or(z.literal('')),
+    bank_bsb: z.string().max(16).optional().nullable().or(z.literal('')),
+    bank_account_number: z.string().max(32).optional().nullable().or(z.literal('')),
+    bpay_biller_code: z.string().max(16).optional().nullable().or(z.literal('')),
+    invoice_footer: z.string().max(1000).optional().nullable().or(z.literal('')),
+    invoice_template: z.enum(['editorial', 'corporate', 'minimal', 'bold', 'sidebar', 'premium']).optional(),
+    // Per-workspace SMS sender (Twilio alphanumeric id or +61 number).
+    sms_sender_id: z.string().max(32).optional().nullable().or(z.literal('')),
   })
   .refine((data) => Object.keys(data).length > 0, { message: 'At least one field is required' });

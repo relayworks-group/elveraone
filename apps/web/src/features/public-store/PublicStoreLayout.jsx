@@ -1,7 +1,11 @@
+import { useEffect } from 'react';
 import { Outlet, useParams } from 'react-router-dom';
 import { I } from '@/components/ui/icon';
 import { usePublicStore } from '@/lib/queries/public-store';
+import { fontStackFor, ensureGoogleFont } from '@/lib/fonts';
 import { StoreProvider } from './StoreContext';
+import { CartDrawer } from './CartDrawer';
+import { SearchOverlay } from './SearchOverlay';
 
 // Resolves the store from the :slug route param, applies the store's theme
 // (font + body colour) site-wide, and renders the matched page via <Outlet>.
@@ -9,6 +13,12 @@ import { StoreProvider } from './StoreContext';
 export function PublicStoreLayout() {
   const { slug } = useParams();
   const storeQ = usePublicStore(slug);
+
+  // Load the merchant's chosen web font once the settings arrive.
+  const globalFont = storeQ.data?.settings?.global_font;
+  useEffect(() => {
+    ensureGoogleFont(globalFont);
+  }, [globalFont]);
 
   if (storeQ.isLoading) {
     return (
@@ -22,7 +32,15 @@ export function PublicStoreLayout() {
     return <StoreNotFound slug={slug} />;
   }
 
-  const { workspace, settings } = storeQ.data;
+  const { workspace, settings: rawSettings } = storeQ.data;
+  // The storefront-specific logo wins; the workspace logo (set during
+  // onboarding / workspace settings) is the natural fallback so stores
+  // aren't logo-less just because Storefront → Settings was never touched.
+  const settings = {
+    ...rawSettings,
+    store_logo: rawSettings?.store_logo || workspace?.logo_url || null,
+    store_name: rawSettings?.store_name || workspace?.name || '',
+  };
   const fontFamily = fontStackFor(settings?.global_font);
 
   return (
@@ -32,6 +50,9 @@ export function PublicStoreLayout() {
         style={{ fontFamily, color: settings?.global_body_color || undefined }}
       >
         <Outlet />
+        {/* Site-wide overlays — available on block-rendered and system pages alike */}
+        <CartDrawer />
+        <SearchOverlay />
       </div>
     </StoreProvider>
   );
@@ -47,11 +68,4 @@ function StoreNotFound({ slug }) {
       </p>
     </div>
   );
-}
-
-export function fontStackFor(name) {
-  if (!name) return undefined;
-  if (/Playfair|Georgia|serif/i.test(name)) return `'${name}', Georgia, serif`;
-  if (/Mono/i.test(name)) return `'${name}', ui-monospace, monospace`;
-  return `'${name}', system-ui, sans-serif`;
 }

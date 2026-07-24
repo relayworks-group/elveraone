@@ -5,8 +5,30 @@ import { generateId } from '../../lib/ids.js';
 import { sequelize } from '../../db/connection.js';
 import { db } from '../../db/models/index.js';
 import { storePageRepository } from './store-page.repository.js';
+import { storeSettingsService } from './store-settings.service.js';
+import { invalidateStorefront } from '../../lib/cache.js';
 
-const { StorePageVersion, StorePage } = db;
+const { StorePageVersion, StorePage, StoreSettings } = db;
+
+// Map a version's staged chrome onto a store_settings patch. Keeping the
+// legacy global_* fields in sync with scheme s1 so non-document surfaces
+// (system-page chrome, emails) follow the published theme.
+function chromeToSettingsPatch(chrome) {
+  if (!chrome) return null;
+  const patch = {};
+  if (chrome.theme !== undefined) {
+    patch.theme = chrome.theme;
+    if (chrome.theme) {
+      patch.global_font = chrome.theme.bodyFont;
+      patch.global_heading_color = chrome.theme.schemes?.[0]?.text;
+      patch.global_body_color = chrome.theme.schemes?.[0]?.text;
+    }
+  }
+  if (chrome.announcement !== undefined) patch.announcement = chrome.announcement;
+  if (chrome.storefront_header !== undefined) patch.storefront_header = chrome.storefront_header;
+  if (chrome.storefront_footer !== undefined) patch.storefront_footer = chrome.storefront_footer;
+  return Object.keys(patch).length ? patch : null;
+}
 
 const SINGLETON_TYPES = new Set(['home', 'cart', 'checkout']);
 
@@ -18,12 +40,19 @@ function rethrowSlugConflict(err, { page_type, slug }) {
   throw err;
 }
 
-function withBlockIds(blocks) {
-  return (blocks || []).map((b) => ({
-    id: generateId(),
-    type: b.type,
-    data: b.data,
-    ...(b.style ? { style: b.style } : {}),
+// Shape-preserving id pass over a page document. Nodes are either section
+// nodes ({settings, blocks: [...inner]}) or legacy flat blocks ({data}); we
+// keep every field as-validated and only mint ULIDs where the editor sent a
+// temp id (tmp-*) or none at all — so selection state survives saves.
+function nodeId(id) {
+  return typeof id === 'string' && id && !id.startsWith('tmp-') ? id : generateId();
+}
+
+function withDocumentIds(nodes) {
+  return (nodes || []).map((node) => ({
+    ...node,
+    id: nodeId(node.id),
+    ...(Array.isArray(node.blocks) ? { blocks: node.blocks.map((b) => ({ ...b, id: nodeId(b.id) })) } : {}),
   }));
 }
 
@@ -32,6 +61,14 @@ function findBlockIndex(blocks, blockId) {
 }
 
 export const storePageService = {
+  // Drop the brief public read cache for this storefront after any mutation
+  // that changes what visitors see, so published edits surface immediately
+  // instead of waiting out the TTL.
+  async bustPublicCache(workspaceId) {
+    const workspace = await db.Workspace.findByPk(workspaceId);
+    await invalidateStorefront({ workspaceId, slug: workspace?.slug });
+  },
+
   async list(workspaceId, query) {
     const rows = await storePageRepository.list(workspaceId, query);
     return { data: rows };
@@ -53,7 +90,7 @@ export const storePageService = {
         throw new ConflictError(`The ${data.page_type} page already exists; use PATCH to edit it`);
       }
     }
-    const seedBlocks = withBlockIds(data.blocks);
+    const seedBlocks = withDocumentIds(data.blocks);
     // Atomic: create the page row + its initial Live version + link them.
     // Without the transaction a failure between steps would leave the page
     // with no live version (and visitors would 404).
@@ -85,6 +122,8 @@ export const storePageService = {
       });
     } catch (err) {
       rethrowSlugConflict(err, { page_type: data.page_type, slug });
+    } finally {
+      await this.bustPublicCache(workspaceId);
     }
   },
 
@@ -101,15 +140,7 @@ export const storePageService = {
       next.slug = data.slug;
     }
     if (data.blocks !== undefined) {
-      // Preserve existing block ids where possible so the editor doesn't
-      // lose selection state on save. If the editor included an `id`, trust
-      // it; otherwise mint a new one.
-      next.blocks = (data.blocks || []).map((b) => ({
-        id: b.id && typeof b.id === 'string' ? b.id : generateId(),
-        type: b.type,
-        data: b.data,
-        ...(b.style ? { style: b.style } : {}),
-      }));
+      next.blocks = withDocumentIds(data.blocks);
     }
 
     try {
@@ -126,6 +157,7 @@ export const storePageService = {
     } catch (err) {
       rethrowSlugConflict(err, { page_type: page.page_type, slug: next.slug ?? page.slug });
     }
+    await this.bustPublicCache(workspaceId);
     return storePageRepository.findById(id, workspaceId);
   },
 
@@ -135,6 +167,7 @@ export const storePageService = {
       throw new ValidationError(`Cannot delete the default ${page.page_type} page`);
     }
     await storePageRepository.softDelete(id, workspaceId);
+    await this.bustPublicCache(workspaceId);
     return { id, deleted: true };
   },
 
@@ -145,6 +178,7 @@ export const storePageService = {
     const newBlock = { id: generateId(), type: input.type, data: input.data };
     const blocks = [...(page.blocks || []), newBlock];
     await storePageRepository.update(pageId, workspaceId, { blocks });
+    await this.bustPublicCache(workspaceId);
     return { page: await storePageRepository.findById(pageId, workspaceId), block: newBlock };
   },
 
@@ -164,6 +198,7 @@ export const storePageService = {
     blocks[idx] = { ...existing, data: parsed.data };
 
     await storePageRepository.update(pageId, workspaceId, { blocks });
+    await this.bustPublicCache(workspaceId);
     return { page: await storePageRepository.findById(pageId, workspaceId), block: blocks[idx] };
   },
 
@@ -172,6 +207,7 @@ export const storePageService = {
     const blocks = (page.blocks || []).filter((b) => b.id !== blockId);
     if (blocks.length === (page.blocks || []).length) throw new NotFoundError('Block');
     await storePageRepository.update(pageId, workspaceId, { blocks });
+    await this.bustPublicCache(workspaceId);
     return { id: blockId, deleted: true };
   },
 
@@ -192,6 +228,7 @@ export const storePageService = {
     const byId = new Map(current.map((b) => [b.id, b]));
     const next = blockIds.map((id) => byId.get(id));
     await storePageRepository.update(pageId, workspaceId, { blocks: next });
+    await this.bustPublicCache(workspaceId);
     return storePageRepository.findById(pageId, workspaceId);
   },
 
@@ -211,7 +248,7 @@ export const storePageService = {
     return { data: rows };
   },
 
-  async createVersion(workspaceId, pageId, { name, from_version_id } = {}) {
+  async createVersion(workspaceId, pageId, { name, from_version_id, chrome } = {}) {
     const page = await this.getById(workspaceId, pageId);
     const sourceVersionId = from_version_id || page.live_version_id;
     if (!sourceVersionId) {
@@ -229,6 +266,9 @@ export const storePageService = {
       status: 'draft',
       // Deep-clone blocks so subsequent edits don't mutate the source row.
       blocks: JSON.parse(JSON.stringify(source.blocks || [])),
+      // Explicit chrome stages a theme redesign on this version; otherwise
+      // inherit whatever the source carried (usually null → live chrome).
+      chrome: chrome !== undefined ? chrome : (source.chrome ?? null),
     });
     return created;
   },
@@ -241,14 +281,10 @@ export const storePageService = {
 
     const next = {};
     if (data.name !== undefined) next.name = data.name;
+    if (data.chrome !== undefined) next.chrome = data.chrome;
     if (data.blocks !== undefined) {
-      // Same block-id preservation pattern as the page update.
-      next.blocks = (data.blocks || []).map((b) => ({
-        id: b.id && typeof b.id === 'string' ? b.id : generateId(),
-        type: b.type,
-        data: b.data,
-        ...(b.style ? { style: b.style } : {}),
-      }));
+      // Same id-preservation pass as the page update.
+      next.blocks = withDocumentIds(data.blocks);
     }
     await version.update(next);
 
@@ -270,6 +306,11 @@ export const storePageService = {
       return { page, version: target };
     }
 
+    const settingsPatch = chromeToSettingsPatch(target.chrome);
+    // A store that never customised its theme has no settings row yet; ensure
+    // one exists so the publish below has something to update.
+    if (settingsPatch) await storeSettingsService.get(workspaceId);
+
     await sequelize.transaction(async (t) => {
       if (page.live_version_id) {
         await StorePageVersion.update(
@@ -282,11 +323,25 @@ export const storePageService = {
       }
       await target.update({ status: 'live' }, { transaction: t });
       await page.update({ live_version_id: target.id, blocks: target.blocks || [] }, { transaction: t });
+      // Publishing a version that staged a theme redesign takes that chrome
+      // live (theme is site-wide, so one publish updates the whole store).
+      if (settingsPatch) {
+        await StoreSettings.update(settingsPatch, {
+          where: { workspace_id: workspaceId },
+          transaction: t,
+        });
+      }
     });
+
+    // Publishing changes the page's live blocks (and maybe its theme), so the
+    // brief public read cache for this storefront must be dropped now or the
+    // change won't surface until the TTL lapses.
+    await this.bustPublicCache(workspaceId);
 
     return {
       page: await storePageRepository.findById(pageId, workspaceId),
       version: await target.reload(),
+      chromePublished: !!settingsPatch,
     };
   },
 

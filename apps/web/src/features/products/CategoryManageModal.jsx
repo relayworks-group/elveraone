@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
+import { uploadImage } from '@/lib/upload';
 import {
   useCategories,
   useCreateCategory,
@@ -39,6 +40,11 @@ export function CategoryManageModal({ open, onClose, onPickAfterCreate }) {
   const [editingId, setEditingId] = useState(null);
   const [editDraft, setEditDraft] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  // Storefront card image upload — one shared <input type=file>, routed to
+  // the row whose camera button opened it.
+  const [uploadingId, setUploadingId] = useState(null);
+  const imageTargetRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   // Reset transient state when the modal closes
   useEffect(() => {
@@ -47,6 +53,8 @@ export function CategoryManageModal({ open, onClose, onPickAfterCreate }) {
       setEditingId(null);
       setEditDraft('');
       setConfirmDeleteId(null);
+      setUploadingId(null);
+      imageTargetRef.current = null;
     }
   }, [open]);
 
@@ -102,6 +110,41 @@ export function CategoryManageModal({ open, onClose, onPickAfterCreate }) {
       setConfirmDeleteId(null);
     } catch (err) {
       toast.error(err.message || 'Failed to delete category');
+    }
+  };
+
+  const pickImageFor = (cat) => {
+    imageTargetRef.current = cat;
+    fileInputRef.current?.click();
+  };
+
+  const onImageFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    const cat = imageTargetRef.current;
+    if (!file || !cat) return;
+    setUploadingId(cat.id);
+    try {
+      const url = await uploadImage(file, 'category_image', workspaceId);
+      await updateCategory.mutateAsync({ id: cat.id, name: cat.name, image_url: url });
+      toast.success(`Image set for "${cat.name}"`);
+    } catch (err) {
+      toast.error(err.message || 'Failed to upload image');
+    } finally {
+      setUploadingId(null);
+      imageTargetRef.current = null;
+    }
+  };
+
+  const removeImageFor = async (cat) => {
+    setUploadingId(cat.id);
+    try {
+      await updateCategory.mutateAsync({ id: cat.id, name: cat.name, image_url: null });
+      toast.success('Image removed');
+    } catch (err) {
+      toast.error(err.message || 'Failed to remove image');
+    } finally {
+      setUploadingId(null);
     }
   };
 
@@ -183,9 +226,41 @@ export function CategoryManageModal({ open, onClose, onPickAfterCreate }) {
                       />
                     ) : (
                       <>
-                        <I.tag size={13} className="text-slate-400 shrink-0" />
+                        {/* Storefront card image — shown on category tiles in
+                            the page editor and the public store. */}
+                        <span className="w-9 h-7 rounded-md overflow-hidden bg-slate-100 shrink-0 inline-flex items-center justify-center">
+                          {uploadingId === c.id ? (
+                            <I.refresh size={12} className="animate-spin text-slate-400" />
+                          ) : c.image_url ? (
+                            <img src={c.image_url} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <I.image size={12} className="text-slate-300" />
+                          )}
+                        </span>
                         <span className="flex-1 text-sm text-slate-900 truncate">{c.name}</span>
                         <span className="text-[10px] font-mono text-slate-400">{c.slug}</span>
+                        <button
+                          type="button"
+                          onClick={() => pickImageFor(c)}
+                          disabled={uploadingId === c.id}
+                          className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                          aria-label="Set image"
+                          title={c.image_url ? 'Replace image' : 'Set image'}
+                        >
+                          <I.camera size={13} />
+                        </button>
+                        {c.image_url ? (
+                          <button
+                            type="button"
+                            onClick={() => removeImageFor(c)}
+                            disabled={uploadingId === c.id}
+                            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                            aria-label="Remove image"
+                            title="Remove image"
+                          >
+                            <I.imageOff size={13} />
+                          </button>
+                        ) : null}
                         <button
                           type="button"
                           onClick={() => startEdit(c)}
@@ -219,6 +294,14 @@ export function CategoryManageModal({ open, onClose, onPickAfterCreate }) {
           )}
         </div>
       </Modal>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={onImageFile}
+      />
 
       <ConfirmModal
         open={!!confirmDeleteId}
