@@ -19,6 +19,7 @@ import { invoiceRoutes } from './modules/invoice/invoice.routes.js';
 import { expenseRoutes } from './modules/expense/expense.routes.js';
 import { purchaseOrderRoutes } from './modules/purchase-order/purchase-order.routes.js';
 import { posRoutes } from './modules/pos/pos.routes.js';
+import { payrollRoutes } from './modules/payroll/payroll.routes.js';
 
 const router = Router();
 
@@ -50,8 +51,9 @@ router.use('/invoices', invoiceRoutes);
 router.use('/expenses', expenseRoutes);
 router.use('/purchase-orders', purchaseOrderRoutes);
 router.use('/pos', posRoutes);
+// Payroll (EPIC 9)
+router.use('/payroll', payrollRoutes);
 // router.use('/banking', bankRoutes);
-// router.use('/payroll', payrollRoutes);
 // router.use('/billing', billingRoutes);
 
 // Temporary root route to verify the API is running

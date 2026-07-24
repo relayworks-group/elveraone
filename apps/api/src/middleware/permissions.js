@@ -192,11 +192,22 @@ export const PERMISSIONS = {
   'PATCH /purchase-orders/:id': { workspace_role: 'member' },
   'POST /purchase-orders/:id/receive': { workspace_role: 'member' },
 
-  // ─── Payroll ───
+  // ─── Payroll (EPIC 9) — all admin-only (sensitive staff PII + financial postings) ───
   'GET /payroll/staff': { workspace_role: 'admin' },
   'POST /payroll/staff': { workspace_role: 'admin' },
+  'GET /payroll/staff/:id': { workspace_role: 'admin' },
+  'PATCH /payroll/staff/:id': { workspace_role: 'admin' },
+  'DELETE /payroll/staff/:id': { workspace_role: 'admin' },
   'GET /payroll/payruns': { workspace_role: 'admin' },
   'POST /payroll/payruns': { workspace_role: 'admin' },
+  'GET /payroll/payruns/:id': { workspace_role: 'admin' },
+  'PATCH /payroll/payruns/:id': { workspace_role: 'admin' },
+  'POST /payroll/payruns/:id/process': { workspace_role: 'admin' },
+  'POST /payroll/payruns/:id/mark-paid': { workspace_role: 'admin' },
+  'DELETE /payroll/payruns/:id': { workspace_role: 'admin' },
+  'GET /payroll/super-contributions': { workspace_role: 'admin' },
+  'POST /payroll/super-contributions': { workspace_role: 'admin' },
+  'POST /payroll/super-contributions/:id/mark-paid': { workspace_role: 'admin' },
 
   // ─── Billing ───
   'GET /billing': { workspace_role: 'owner' },
