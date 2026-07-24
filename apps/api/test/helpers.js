@@ -17,6 +17,12 @@ import { redis } from '../src/lib/redis.js';
 export async function resetDb() {
   // FK-aware truncation order: children first.
   const tables = [
+    'campaign_sends',
+    'campaigns',
+    'customer_segment_members',
+    'customer_interactions',
+    'customer_segments',
+    'customers',
     'products',
     'workspace_invites',
     'workspace_members',
