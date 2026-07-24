@@ -178,11 +178,11 @@ export function CustomerDetail({ workspaceId, customer, onBack, onEdit, onDelete
             ) : (
               <ul className="space-y-3">
                 {interactions.map((it) => {
-                  const icon = I[TYPE_ICONS[it.type] || 'edit'];
+                  const Icon = I[TYPE_ICONS[it.type]] || I.edit;
                   return (
                     <li key={it.id} className="flex gap-3">
                       <div className="mt-0.5 w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 shrink-0">
-                        {icon ? icon({ size: 13 }) : null}
+                        <Icon size={13} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
