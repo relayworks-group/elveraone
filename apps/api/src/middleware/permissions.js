@@ -130,11 +130,15 @@ export const PERMISSIONS = {
   // ─── Accounts (Chart of Accounts) ───
   'GET /accounts': { workspace_role: 'viewer' },
   'POST /accounts': { workspace_role: 'admin' },
+  'POST /accounts/seed-defaults': { workspace_role: 'admin' },
+  'GET /accounts/:id': { workspace_role: 'viewer' },
   'PATCH /accounts/:id': { workspace_role: 'admin' },
+  'DELETE /accounts/:id': { workspace_role: 'admin' },
 
   // ─── Journals ───
   'GET /journals': { workspace_role: 'viewer' },
   'POST /journals': { workspace_role: 'member' },
+  'GET /journals/:id': { workspace_role: 'viewer' },
 
   // ─── Banking ───
   'GET /banking': { workspace_role: 'viewer' },
@@ -177,10 +181,16 @@ export const PERMISSIONS = {
   // ─── Expenses ───
   'GET /expenses': { workspace_role: 'viewer' },
   'POST /expenses': { workspace_role: 'member' },
+  'GET /expenses/:id': { workspace_role: 'viewer' },
+  'PATCH /expenses/:id': { workspace_role: 'member' },
+  'DELETE /expenses/:id': { workspace_role: 'admin' },
 
   // ─── Purchase Orders ───
   'GET /purchase-orders': { workspace_role: 'viewer' },
   'POST /purchase-orders': { workspace_role: 'member' },
+  'GET /purchase-orders/:id': { workspace_role: 'viewer' },
+  'PATCH /purchase-orders/:id': { workspace_role: 'member' },
+  'POST /purchase-orders/:id/receive': { workspace_role: 'member' },
 
   // ─── Payroll ───
   'GET /payroll/staff': { workspace_role: 'admin' },
