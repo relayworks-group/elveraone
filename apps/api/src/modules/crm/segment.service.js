@@ -72,6 +72,12 @@ export const segmentService = {
     return { count: members.length };
   },
 
+  /** Full member customer rows — used by the static-segment member manager. */
+  async listMembers(workspaceId, id) {
+    const segment = await this.getById(workspaceId, id);
+    return this.resolveMembers(workspaceId, segment);
+  },
+
   async addMembers(workspaceId, id, customerIds) {
     const segment = await this.getById(workspaceId, id);
     if (segment.kind !== 'static') {
