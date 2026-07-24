@@ -3,6 +3,7 @@ import { AppError, NotFoundError, ValidationError } from '../../lib/errors.js';
 import { db } from '../../db/models/index.js';
 import { nextNumber } from '../../lib/numbering.js';
 import { postingService, getBusinessContext } from '../journal/posting.service.js';
+import { weightedAverageCost } from '../purchase-order/costing.js';
 import { round2, gstFromInclusive } from '../journal/gst.js';
 
 const { sequelize, Product, Order, OrderItem, Invoice, InvoiceItem } = db;
@@ -25,17 +26,20 @@ export const posService = {
       });
       const productById = new Map(products.map((p) => [p.id, p]));
 
-      // Resolve each line against the server's product data.
-      const lines = data.items.map((item) => {
-        const product = productById.get(item.product_id);
-        if (!product) throw new ValidationError(`Product ${item.product_id} not found`);
-        const basePrice =
-          product.sale_price != null ? Number(product.sale_price) : Number(product.price);
-        const unitPrice = item.unit_price != null ? round2(item.unit_price) : round2(basePrice);
-        const lineTotal = round2(unitPrice * item.quantity);
-        const unitCost = product.cost_price != null ? Number(product.cost_price) : 0;
-        return { item, product, unitPrice, lineTotal, unitCost };
-      });
+      // Resolve each line against the server's product data. Cost of goods is
+      // the product's weighted-average purchase cost, sourced per-PO.
+      const lines = await Promise.all(
+        data.items.map(async (item) => {
+          const product = productById.get(item.product_id);
+          if (!product) throw new ValidationError(`Product ${item.product_id} not found`);
+          const basePrice =
+            product.sale_price != null ? Number(product.sale_price) : Number(product.price);
+          const unitPrice = item.unit_price != null ? round2(item.unit_price) : round2(basePrice);
+          const lineTotal = round2(unitPrice * item.quantity);
+          const unitCost = await weightedAverageCost(workspaceId, product.id, t);
+          return { item, product, unitPrice, lineTotal, unitCost };
+        }),
+      );
 
       const gross = round2(lines.reduce((s, l) => s + l.lineTotal, 0));
       const discount = round2(Math.min(Number(data.discount_amount || 0), gross));

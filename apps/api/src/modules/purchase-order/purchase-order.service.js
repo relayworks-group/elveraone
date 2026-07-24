@@ -220,16 +220,20 @@ export const purchaseOrderService = {
           });
           if (!product) throw new ValidationError('Linked product no longer exists');
         } else {
+          // A brand-new product enters the catalogue hidden on every channel
+          // (products have no is_active flag — visibility is per-channel) until
+          // the merchant sets a retail price. Cost is sourced per-PO, not stored.
           product = await Product.create(
             {
               workspace_id: workspaceId,
               name: item.name,
               sku: item.sku || null,
               price: 0,
-              cost_price: item.unit_cost,
-              is_active: false,
               track_inventory: true,
               stock_quantity: 0,
+              visible_website: false,
+              visible_pos: false,
+              visible_wholesale: false,
             },
             { transaction: t },
           );
@@ -237,14 +241,8 @@ export const purchaseOrderService = {
         }
 
         const oldStock = product.stock_quantity == null ? 0 : product.stock_quantity;
-        const oldCost = product.cost_price == null ? Number(item.unit_cost) : Number(product.cost_price);
-        const newStock = oldStock + qty;
-        const newCost =
-          newStock > 0
-            ? round2((oldStock * oldCost + qty * Number(item.unit_cost)) / newStock)
-            : oldCost;
         await product.update(
-          { stock_quantity: newStock, cost_price: newCost, track_inventory: true },
+          { stock_quantity: oldStock + qty, track_inventory: true },
           { transaction: t },
         );
 
