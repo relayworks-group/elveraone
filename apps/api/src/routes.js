@@ -9,6 +9,9 @@ import { uploadRoutes } from './modules/upload/upload.routes.js';
 import { aiRoutes } from './modules/ai/ai.routes.js';
 import { storefrontRoutes } from './modules/storefront/storefront.routes.js';
 import { publicRoutes } from './modules/public/public.routes.js';
+import { customerRoutes } from './modules/crm/customer.routes.js';
+import { segmentRoutes } from './modules/crm/segment.routes.js';
+import { campaignRoutes } from './modules/campaign/campaign.routes.js';
 
 const router = Router();
 
@@ -28,14 +31,16 @@ router.use('/uploads', uploadRoutes);
 router.use('/files', uploadRoutes);
 router.use('/ai', aiRoutes);
 router.use('/storefront', storefrontRoutes);
+// CRM & Marketing (EPIC 7)
+router.use('/customers', customerRoutes);
+router.use('/customer-segments', segmentRoutes);
+router.use('/campaigns', campaignRoutes);
 // router.use('/products', productRoutes);
 // router.use('/orders', orderRoutes);
 // router.use('/invoices', invoiceRoutes);
 // router.use('/accounts', accountRoutes);
 // router.use('/journals', journalRoutes);
 // router.use('/banking', bankRoutes);
-// router.use('/customers', crmRoutes);
-// router.use('/campaigns', campaignRoutes);
 // router.use('/pos', posRoutes);
 // router.use('/expenses', expenseRoutes);
 // router.use('/purchase-orders', purchaseOrderRoutes);
