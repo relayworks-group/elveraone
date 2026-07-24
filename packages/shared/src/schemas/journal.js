@@ -11,7 +11,7 @@ const JournalLineSchema = z
     credit: Money.optional().default(0),
     description: z.string().trim().max(500).optional().nullable(),
   })
-  .refine((l) => (l.debit > 0) !== (l.credit > 0), {
+  .refine((l) => l.debit > 0 !== l.credit > 0, {
     message: 'Each line must have exactly one of debit or credit greater than zero',
     path: ['debit'],
   });

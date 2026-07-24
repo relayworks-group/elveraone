@@ -13,16 +13,8 @@ const purchaseOrderRoutes = Router();
 
 // Auth + workspace context + RBAC handled globally by authorize middleware.
 
-purchaseOrderRoutes.get(
-  '/',
-  validate({ query: PurchaseOrderQuerySchema }),
-  purchaseOrderController.list,
-);
-purchaseOrderRoutes.post(
-  '/',
-  validate({ body: PurchaseOrderCreateSchema }),
-  purchaseOrderController.create,
-);
+purchaseOrderRoutes.get('/', validate({ query: PurchaseOrderQuerySchema }), purchaseOrderController.list);
+purchaseOrderRoutes.post('/', validate({ body: PurchaseOrderCreateSchema }), purchaseOrderController.create);
 purchaseOrderRoutes.get('/:id', purchaseOrderController.getById);
 purchaseOrderRoutes.patch(
   '/:id',
