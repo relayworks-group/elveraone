@@ -67,8 +67,11 @@ export const campaignService = {
     const campaign = await this.getById(workspaceId, id);
     if (opts.test_to) return this.testSend(workspaceId, campaign, opts.test_to);
 
-    if (campaign.status === 'sending') throw new ConflictError('Campaign is already sending');
     if (campaign.status === 'sent') throw new ConflictError('Campaign has already been sent');
+    if (campaign.status === 'cancelled') throw new ConflictError('Campaign was cancelled');
+    // draft | scheduled | failed | sending → (re)dispatch. runSend is
+    // idempotent and the fixed jobId dedupes, so re-sending a campaign that
+    // got stuck in 'sending' (e.g. no worker was running) recovers it safely.
 
     await campaignRepository.update(id, workspaceId, { status: 'sending' });
     try {
