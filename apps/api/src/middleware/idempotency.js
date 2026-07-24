@@ -66,27 +66,28 @@ export const idempotency = () => async (req, res, next) => {
   }
 
   // First time through — capture the response body so replays can return it.
+  // The cache write is flushed BEFORE the response is sent, so a subsequent
+  // (even immediate) replay always observes the completed entry rather than a
+  // stale 'pending' marker.
   const originalJson = res.json.bind(res);
   res.json = (body) => {
-    if (res.statusCode >= 200 && res.statusCode < 300) {
-      redis
-        .set(
-          redisKey,
-          JSON.stringify({
-            status: 'completed',
-            request_hash: requestHash,
-            response_status: res.statusCode,
-            response_body: body,
-          }),
-          'EX',
-          TTL_SECONDS,
-        )
-        .catch(() => {});
-    } else {
-      // Don't cache failures — let the client retry.
-      redis.del(redisKey).catch(() => {});
-    }
-    return originalJson(body);
+    const persist =
+      res.statusCode >= 200 && res.statusCode < 300
+        ? redis.set(
+            redisKey,
+            JSON.stringify({
+              status: 'completed',
+              request_hash: requestHash,
+              response_status: res.statusCode,
+              response_body: body,
+            }),
+            'EX',
+            TTL_SECONDS,
+          )
+        : // Don't cache failures — let the client retry.
+          redis.del(redisKey);
+    persist.catch(() => {}).then(() => originalJson(body));
+    return res;
   };
 
   next();
