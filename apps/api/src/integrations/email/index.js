@@ -98,6 +98,10 @@ export async function sendEmail(options) {
     const send = provider === 'sendgrid' ? sendViaSendGrid : provider === 'noop' ? sendViaNoop : sendViaSmtp;
     const { messageId } = await send(options);
     logger.info({ to, subject, provider, messageId }, 'Email sent');
+    // Returned so marketing/campaign senders can persist the provider
+    // message id on their per-recipient send rows. Transactional callers
+    // simply ignore it.
+    return { messageId };
   } catch (err) {
     // SendGrid surfaces the actual error body on response.body for 4xx/5xx.
     const sgBody = err.response?.body;
