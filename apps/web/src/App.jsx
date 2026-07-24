@@ -388,9 +388,30 @@ function AppRoutes() {
               </Suspense>
             }
           />
-          <Route path="/payroll" element={<Payroll />} />
-          <Route path="/payroll/payruns" element={<Payroll />} />
-          <Route path="/payroll/employees" element={<Payroll />} />
+          <Route
+            path="/payroll"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Payroll />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/payroll/payruns"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Payroll />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/payroll/employees"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Payroll />
+              </Suspense>
+            }
+          />
           <Route
             path="/settings"
             element={
