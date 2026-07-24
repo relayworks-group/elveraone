@@ -124,3 +124,28 @@ export {
 export { OrderQuerySchema, OrderUpdateSchema, OrderStatusEnum, OrderChannelEnum } from './order.js';
 export { InvoiceQuerySchema, InvoiceStatusEnum } from './invoice.js';
 export { PosSaleSchema, PosPaymentMethodEnum } from './pos.js';
+
+// ─── EPIC 9 · Payroll ───
+export {
+  StaffCreateSchema,
+  StaffUpdateSchema,
+  StaffQuerySchema,
+  PayrunCreateSchema,
+  PayrunUpdateSchema,
+  PayrunProcessSchema,
+  PayrunMarkPaidSchema,
+  PayrunQuerySchema,
+  SuperContributionCreateSchema,
+  SuperContributionQuerySchema,
+  SuperMarkPaidSchema,
+  EmploymentTypeSchema,
+  EmploymentTypeEnum,
+  PayBasisSchema,
+  PayBasisEnum,
+  TaxScaleSchema,
+  TaxScaleEnum,
+  PayFrequencySchema,
+  PayFrequencyEnum,
+  PayrunStatusEnum,
+  SuperStatusEnum,
+} from './payroll.js';
