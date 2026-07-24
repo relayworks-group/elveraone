@@ -20,10 +20,11 @@ function fmtWhen(d) {
     : new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'short' }).format(dt);
 }
 
-export function CampaignSendResults({ workspaceId, campaign, onBack, onDelete }) {
+export function CampaignSendResults({ workspaceId, campaign, onBack, onDelete, onResend, resending }) {
   const query = useCampaignSends(workspaceId, campaign.id);
   const sends = flattenSends(query);
   const status = CAMPAIGN_STATUS_TONES[campaign.status] || CAMPAIGN_STATUS_TONES.draft;
+  const canRetry = campaign.status === 'sending' || campaign.status === 'failed';
 
   const stats = [
     { l: 'Recipients', v: campaign.recipients_count || 0, tone: 'text-slate-900' },
@@ -41,9 +42,16 @@ export function CampaignSendResults({ workspaceId, campaign, onBack, onDelete })
         >
           <I.arrowLeft size={15} /> Back
         </button>
-        <Button size="md" variant="outline" onClick={() => onDelete(campaign)}>
-          <I.trash size={14} /> Delete
-        </Button>
+        <div className="flex items-center gap-2">
+          {canRetry && (
+            <Button size="md" variant="primary" onClick={() => onResend(campaign)} disabled={resending}>
+              <I.refresh size={14} /> {resending ? 'Re-queuing…' : 'Retry send'}
+            </Button>
+          )}
+          <Button size="md" variant="outline" onClick={() => onDelete(campaign)}>
+            <I.trash size={14} /> Delete
+          </Button>
+        </div>
       </div>
 
       <Card className="p-5">
