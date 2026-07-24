@@ -16,4 +16,8 @@ module.exports = {
   globalSetup: '<rootDir>/test/global-setup.js',
   globalTeardown: '<rootDir>/test/global-teardown.js',
   testTimeout: 30000,
+  // Integration suites share one MySQL/Redis instance and truncate tables in
+  // beforeEach (resetDb). Run test files serially so one file's reset cannot
+  // wipe rows another file is mid-test on.
+  maxWorkers: 1,
 };
