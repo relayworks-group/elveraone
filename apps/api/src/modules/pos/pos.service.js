@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import { AppError, NotFoundError, ValidationError } from '../../lib/errors.js';
+import { AppError, ValidationError } from '../../lib/errors.js';
 import { db } from '../../db/models/index.js';
 import { nextNumber } from '../../lib/numbering.js';
 import { postingService, getBusinessContext } from '../journal/posting.service.js';
@@ -27,19 +27,18 @@ export const posService = {
       const productById = new Map(products.map((p) => [p.id, p]));
 
       // Resolve each line against the server's product data. Cost of goods is
-      // the product's weighted-average purchase cost, sourced per-PO.
-      const lines = await Promise.all(
-        data.items.map(async (item) => {
-          const product = productById.get(item.product_id);
-          if (!product) throw new ValidationError(`Product ${item.product_id} not found`);
-          const basePrice =
-            product.sale_price != null ? Number(product.sale_price) : Number(product.price);
-          const unitPrice = item.unit_price != null ? round2(item.unit_price) : round2(basePrice);
-          const lineTotal = round2(unitPrice * item.quantity);
-          const unitCost = await weightedAverageCost(workspaceId, product.id, t);
-          return { item, product, unitPrice, lineTotal, unitCost };
-        }),
-      );
+      // the product's weighted-average purchase cost, sourced per-PO. Queries run
+      // sequentially — concurrent queries on one Sequelize transaction are unsafe.
+      const lines = [];
+      for (const item of data.items) {
+        const product = productById.get(item.product_id);
+        if (!product) throw new ValidationError(`Product ${item.product_id} not found`);
+        const basePrice = product.sale_price != null ? Number(product.sale_price) : Number(product.price);
+        const unitPrice = item.unit_price != null ? round2(item.unit_price) : round2(basePrice);
+        const lineTotal = round2(unitPrice * item.quantity);
+        const unitCost = await weightedAverageCost(workspaceId, product.id, t);
+        lines.push({ item, product, unitPrice, lineTotal, unitCost });
+      }
 
       const gross = round2(lines.reduce((s, l) => s + l.lineTotal, 0));
       const discount = round2(Math.min(Number(data.discount_amount || 0), gross));
@@ -145,19 +144,21 @@ export const posService = {
         t,
       );
 
-      return { orderId: order.id, invoiceId: invoice.id };
+      // Read the full order + invoice inside the transaction so the response
+      // reflects its own writes without a racy read-after-commit.
+      const fullOrder = await Order.findOne({
+        where: { id: order.id, workspace_id: workspaceId },
+        include: [{ model: OrderItem, as: 'items' }],
+        transaction: t,
+      });
+      const fullInvoice = await Invoice.findOne({
+        where: { id: invoice.id, workspace_id: workspaceId },
+        include: [{ model: InvoiceItem, as: 'items' }],
+        transaction: t,
+      });
+      return { order: fullOrder, invoice: fullInvoice };
     });
 
-    const order = await Order.findOne({
-      where: { id: result.orderId, workspace_id: workspaceId },
-      include: [{ model: OrderItem, as: 'items' }],
-    });
-    if (!order) throw new NotFoundError('Order');
-    const invoice = await Invoice.findOne({
-      where: { id: result.invoiceId, workspace_id: workspaceId },
-      include: [{ model: InvoiceItem, as: 'items' }],
-    });
-
-    return { order, invoice };
+    return result;
   },
 };

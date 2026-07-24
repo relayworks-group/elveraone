@@ -37,10 +37,11 @@ export const journalRepository = {
     });
   },
 
-  async findById(id, workspaceId) {
+  async findById(id, workspaceId, options = {}) {
     return JournalEntry.findOne({
       where: { id, workspace_id: workspaceId },
       include: [{ model: Transaction, as: 'lines' }],
+      ...options,
     });
   },
 

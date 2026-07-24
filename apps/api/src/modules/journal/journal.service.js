@@ -24,14 +24,14 @@ export const journalService = {
   /** Manual journal entry (story 5.5). Validated for balance in the schema; here
    * we verify every account belongs to the workspace, then post it. */
   async createManual(workspaceId, userId, data) {
-    const entry = await sequelize.transaction(async (t) => {
+    return sequelize.transaction(async (t) => {
       const ids = [...new Set(data.lines.map((l) => l.account_id))];
       const accounts = await journalRepository.findAccountsByIds(workspaceId, ids, t);
       if (accounts.length !== ids.length) {
         throw new ValidationError('One or more accounts do not belong to this workspace');
       }
       const ctx = await getBusinessContext(workspaceId, t);
-      return postingService.postJournal(
+      const entry = await postingService.postJournal(
         workspaceId,
         {
           source_type: 'manual',
@@ -44,7 +44,9 @@ export const journalService = {
         },
         t,
       );
+      // Read within the transaction so the lines are present without a
+      // read-after-commit race.
+      return journalRepository.findById(entry.id, workspaceId, { transaction: t });
     });
-    return this.getById(workspaceId, entry.id);
   },
 };
