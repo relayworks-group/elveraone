@@ -62,10 +62,18 @@ export function PayrunsList({ workspaceId, onCreate, onOpen }) {
                       {p.period_start} → {p.period_end}
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-600">{p.payment_date}</td>
-                    <td className="px-4 py-3 tabular-nums text-slate-700">{fmt.moneyFull(Number(p.total_gross))}</td>
-                    <td className="px-4 py-3 tabular-nums text-slate-700">{fmt.moneyFull(Number(p.total_tax))}</td>
-                    <td className="px-4 py-3 tabular-nums text-slate-700">{fmt.moneyFull(Number(p.total_super))}</td>
-                    <td className="px-4 py-3 tabular-nums font-medium text-slate-900">{fmt.moneyFull(Number(p.total_net))}</td>
+                    <td className="px-4 py-3 tabular-nums text-slate-700">
+                      {fmt.moneyFull(Number(p.total_gross))}
+                    </td>
+                    <td className="px-4 py-3 tabular-nums text-slate-700">
+                      {fmt.moneyFull(Number(p.total_tax))}
+                    </td>
+                    <td className="px-4 py-3 tabular-nums text-slate-700">
+                      {fmt.moneyFull(Number(p.total_super))}
+                    </td>
+                    <td className="px-4 py-3 tabular-nums font-medium text-slate-900">
+                      {fmt.moneyFull(Number(p.total_net))}
+                    </td>
                     <td className="px-4 py-3">
                       <Badge tone={STATUS_TONE[p.status] || 'slate'} size="sm" className="capitalize">
                         {p.status}

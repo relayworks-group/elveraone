@@ -121,8 +121,12 @@ export function PayrunDetail({ workspaceId, payrunId, onBack }) {
                   <td className="px-4 py-3 tabular-nums text-slate-600">{Number(it.hours)}</td>
                   <td className="px-4 py-3 tabular-nums text-slate-700">{fmt.moneyFull(Number(it.gross))}</td>
                   <td className="px-4 py-3 tabular-nums text-slate-700">{fmt.moneyFull(Number(it.tax))}</td>
-                  <td className="px-4 py-3 tabular-nums text-slate-700">{fmt.moneyFull(Number(it.super_amount))}</td>
-                  <td className="px-4 py-3 tabular-nums font-medium text-slate-900">{fmt.moneyFull(Number(it.net))}</td>
+                  <td className="px-4 py-3 tabular-nums text-slate-700">
+                    {fmt.moneyFull(Number(it.super_amount))}
+                  </td>
+                  <td className="px-4 py-3 tabular-nums font-medium text-slate-900">
+                    {fmt.moneyFull(Number(it.net))}
+                  </td>
                 </tr>
               ))}
               {items.length === 0 && (
@@ -144,7 +148,11 @@ function Total({ label, value, strong }) {
   return (
     <div>
       <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{label}</div>
-      <div className={strong ? 'text-sm font-bold text-slate-900 tabular-nums' : 'text-sm text-slate-700 tabular-nums'}>
+      <div
+        className={
+          strong ? 'text-sm font-bold text-slate-900 tabular-nums' : 'text-sm text-slate-700 tabular-nums'
+        }
+      >
         {fmt.moneyFull(Number(value))}
       </div>
     </div>

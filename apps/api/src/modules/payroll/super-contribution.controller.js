@@ -12,12 +12,7 @@ export const superContributionController = {
   },
 
   async markPaid(req, res) {
-    const row = await superContributionService.markPaid(
-      req.workspaceId,
-      req.userId,
-      req.params.id,
-      req.body,
-    );
+    const row = await superContributionService.markPaid(req.workspaceId, req.userId, req.params.id, req.body);
     res.json({ data: row });
   },
 };

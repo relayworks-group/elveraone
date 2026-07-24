@@ -11,9 +11,7 @@ export function SuperDashboard({ workspaceId }) {
   const markPaid = useMarkSuperPaid(workspaceId);
   const rows = flattenSuper(query);
 
-  const accrued = rows
-    .filter((r) => r.status === 'accrued')
-    .reduce((s, r) => s + Number(r.amount), 0);
+  const accrued = rows.filter((r) => r.status === 'accrued').reduce((s, r) => s + Number(r.amount), 0);
   const paid = rows.filter((r) => r.status === 'paid').reduce((s, r) => s + Number(r.amount), 0);
 
   const handlePay = async (row) => {
@@ -90,7 +88,12 @@ export function SuperDashboard({ workspaceId }) {
                     </td>
                     <td className="px-4 py-3 text-right">
                       {r.status === 'accrued' && (
-                        <Button size="sm" variant="outline" onClick={() => handlePay(r)} disabled={markPaid.isPending}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handlePay(r)}
+                          disabled={markPaid.isPending}
+                        >
                           Mark paid
                         </Button>
                       )}

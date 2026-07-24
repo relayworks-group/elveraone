@@ -64,8 +64,7 @@ export function useUpdateStaff(workspaceId) {
 export function useDeleteStaff(workspaceId) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id) =>
-      api(`/payroll/staff/${id}`, { method: 'DELETE', headers: wsHeaders(workspaceId) }),
+    mutationFn: (id) => api(`/payroll/staff/${id}`, { method: 'DELETE', headers: wsHeaders(workspaceId) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: staffKey(workspaceId) }),
   });
 }
@@ -89,8 +88,7 @@ export function usePayrun(workspaceId, id) {
   return useQuery({
     queryKey: [...payrunKey(workspaceId), 'detail', id],
     enabled: !!workspaceId && !!id,
-    queryFn: () =>
-      api(`/payroll/payruns/${id}`, { headers: wsHeaders(workspaceId) }).then((r) => r.data),
+    queryFn: () => api(`/payroll/payruns/${id}`, { headers: wsHeaders(workspaceId) }).then((r) => r.data),
   });
 }
 

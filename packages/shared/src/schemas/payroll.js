@@ -8,11 +8,17 @@ const Money = z.coerce.number().nonnegative();
 // Optional numeric identifier (TFN/BSB/account) — strips spaces, dashes and
 // other separators, then requires the given digit count. Blank → omitted.
 const optionalDigits = (min, max) =>
-  z.preprocess((v) => {
-    if (v == null) return undefined;
-    const digits = String(v).replace(/\D/g, '');
-    return digits === '' ? undefined : digits;
-  }, z.string().regex(new RegExp(`^\\d{${min},${max}}$`), `Must be ${min === max ? min : `${min}–${max}`} digits`).optional());
+  z.preprocess(
+    (v) => {
+      if (v == null) return undefined;
+      const digits = String(v).replace(/\D/g, '');
+      return digits === '' ? undefined : digits;
+    },
+    z
+      .string()
+      .regex(new RegExp(`^\\d{${min},${max}}$`), `Must be ${min === max ? min : `${min}–${max}`} digits`)
+      .optional(),
+  );
 
 // Optional email that treats blank as "not provided".
 const OptionalEmail = z.preprocess(
