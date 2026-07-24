@@ -22,6 +22,18 @@ export async function resetDb() {
     'customer_segment_members',
     'customer_interactions',
     'customer_segments',
+    // EPIC 8 + accounting (children before parents; transactions reference
+    // journal_entries + accounts, so they go first).
+    'transactions',
+    'journal_entries',
+    'invoice_items',
+    'invoices',
+    'order_items',
+    'orders',
+    'purchase_order_items',
+    'purchase_orders',
+    'expenses',
+    'accounts',
     'customers',
     'products',
     'workspace_invites',
