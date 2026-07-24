@@ -272,10 +272,125 @@ export async function postPurchaseReceipt(
   );
 }
 
+/**
+ * payrun.processed — wages accrued for a pay run (Epic 9.3).
+ * Dr Wages Expense (gross); Cr PAYG Withholding Payable (tax);
+ * Cr Superannuation Payable (super); Cr Wages Payable (net take-home).
+ */
+export async function postPayrun(workspaceId, { payrun, entry_date, created_by }, t) {
+  const ctx = await getBusinessContext(workspaceId, t);
+  const gross = round2(payrun.total_gross);
+  const tax = round2(payrun.total_tax);
+  const superAmt = round2(payrun.total_super);
+  const net = round2(payrun.total_net);
+
+  const wagesExpense = await resolveSystemAccount(workspaceId, SYSTEM_CODES.WAGES_EXPENSE, t);
+  const wagesPayable = await resolveSystemAccount(workspaceId, SYSTEM_CODES.WAGES_PAYABLE, t);
+
+  const lines = [
+    {
+      account_id: wagesExpense.id,
+      debit: gross,
+      credit: 0,
+      description: `Gross wages ${payrun.payrun_number}`,
+    },
+    { account_id: wagesPayable.id, debit: 0, credit: net, description: 'Net wages payable' },
+  ];
+
+  if (tax > 0) {
+    const paygPayable = await resolveSystemAccount(workspaceId, SYSTEM_CODES.PAYG_PAYABLE, t);
+    lines.push({ account_id: paygPayable.id, debit: 0, credit: tax, description: 'PAYG withholding' });
+  }
+  if (superAmt > 0) {
+    const superPayable = await resolveSystemAccount(workspaceId, SYSTEM_CODES.SUPER_PAYABLE, t);
+    lines.push({
+      account_id: superPayable.id,
+      debit: 0,
+      credit: superAmt,
+      description: 'Superannuation payable',
+    });
+  }
+
+  return postJournal(
+    workspaceId,
+    {
+      source_type: 'payrun',
+      source_id: payrun.id,
+      entry_date,
+      memo: `Pay run ${payrun.payrun_number}`,
+      basis: ctx.basis,
+      created_by,
+      lines,
+    },
+    t,
+  );
+}
+
+/**
+ * payrun.paid — net wages remitted to staff (Epic 9.4).
+ * Dr Wages Payable (net); Cr Bank (net).
+ */
+export async function postPayrunPayment(workspaceId, { payrun, entry_date, created_by }, t) {
+  const ctx = await getBusinessContext(workspaceId, t);
+  const net = round2(payrun.total_net);
+
+  const wagesPayable = await resolveSystemAccount(workspaceId, SYSTEM_CODES.WAGES_PAYABLE, t);
+  const bank = await resolveSystemAccount(workspaceId, SYSTEM_CODES.BANK, t);
+
+  return postJournal(
+    workspaceId,
+    {
+      source_type: 'payrun_payment',
+      source_id: payrun.id,
+      entry_date,
+      memo: `Pay run ${payrun.payrun_number} paid`,
+      basis: ctx.basis,
+      created_by,
+      lines: [
+        { account_id: wagesPayable.id, debit: net, credit: 0, description: 'Net wages settled' },
+        { account_id: bank.id, debit: 0, credit: net, description: 'Bank payment' },
+      ],
+    },
+    t,
+  );
+}
+
+/**
+ * super.paid — a super contribution remitted to the fund (Epic 9.5).
+ * Dr Superannuation Payable; Cr Bank.
+ */
+export async function postSuperPayment(workspaceId, { contribution, entry_date, created_by }, t) {
+  const ctx = await getBusinessContext(workspaceId, t);
+  const amount = round2(contribution.amount);
+
+  const superPayable = await resolveSystemAccount(workspaceId, SYSTEM_CODES.SUPER_PAYABLE, t);
+  const bank = await resolveSystemAccount(workspaceId, SYSTEM_CODES.BANK, t);
+
+  return postJournal(
+    workspaceId,
+    {
+      source_type: 'super_payment',
+      source_id: contribution.id,
+      entry_date,
+      memo: 'Superannuation contribution paid',
+      basis: ctx.basis,
+      created_by,
+      lines: [
+        { account_id: superPayable.id, debit: amount, credit: 0, description: 'Super settled' },
+        { account_id: bank.id, debit: 0, credit: amount, description: 'Bank payment' },
+      ],
+    },
+    t,
+  );
+}
+
 export const postingService = {
   getBusinessContext,
   postJournal,
   postSale,
   postExpense,
   postPurchaseReceipt,
+  postPayrun,
+  postPayrunPayment,
+  postSuperPayment,
 };

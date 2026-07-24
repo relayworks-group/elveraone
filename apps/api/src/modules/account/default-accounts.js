@@ -11,10 +11,14 @@ export const SYSTEM_CODES = {
   INVENTORY: '1200',
   GST_PAID: '1300',
   ACCOUNTS_PAYABLE: '2000',
+  PAYG_PAYABLE: '2100',
   GST_COLLECTED: '2200',
+  SUPER_PAYABLE: '2300',
+  WAGES_PAYABLE: '2400',
   SALES_REVENUE: '4000',
   COGS: '5000',
   GENERAL_EXPENSE: '6000',
+  WAGES_EXPENSE: '6200',
 };
 
 export const DEFAULT_ACCOUNTS = [
@@ -26,9 +30,10 @@ export const DEFAULT_ACCOUNTS = [
 
   // ─── Liabilities ───
   { code: '2000', name: 'Accounts Payable', type: 'liability', is_system: true },
-  { code: '2100', name: 'PAYG Withholding Payable', type: 'liability', is_system: false },
+  { code: '2100', name: 'PAYG Withholding Payable', type: 'liability', is_system: true },
   { code: '2200', name: 'GST Collected', type: 'liability', is_system: true },
-  { code: '2300', name: 'Superannuation Payable', type: 'liability', is_system: false },
+  { code: '2300', name: 'Superannuation Payable', type: 'liability', is_system: true },
+  { code: '2400', name: 'Wages Payable', type: 'liability', is_system: true },
 
   // ─── Equity ───
   { code: '3000', name: "Owner's Equity", type: 'equity', is_system: false },
@@ -44,7 +49,7 @@ export const DEFAULT_ACCOUNTS = [
   // ─── Operating expenses ───
   { code: '6000', name: 'General Expenses', type: 'expense', is_system: true },
   { code: '6100', name: 'Rent', type: 'expense', is_system: false },
-  { code: '6200', name: 'Wages & Salaries', type: 'expense', is_system: false },
+  { code: '6200', name: 'Wages & Salaries', type: 'expense', is_system: true },
   { code: '6300', name: 'Bank Fees', type: 'expense', is_system: false },
   { code: '6400', name: 'Marketing & Advertising', type: 'expense', is_system: false },
   { code: '6500', name: 'Office Supplies', type: 'expense', is_system: false },
