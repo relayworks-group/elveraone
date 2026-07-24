@@ -97,3 +97,30 @@ export {
   CreateStorePageVersionSchema,
   UpdateStorePageVersionSchema,
 } from './store-page.js';
+
+// ─── Accounting & EPIC 8 (POS, Expenses, Purchase Orders) ───
+export {
+  AccountCreateSchema,
+  AccountUpdateSchema,
+  AccountQuerySchema,
+  AccountTypeSchema,
+  AccountTypeEnum,
+  SeedDefaultAccountsSchema,
+} from './account.js';
+export { ManualJournalCreateSchema, JournalQuerySchema } from './journal.js';
+export {
+  ExpenseCreateSchema,
+  ExpenseUpdateSchema,
+  ExpenseQuerySchema,
+  GstStatusSchema,
+  GstStatusEnum,
+} from './expense.js';
+export {
+  PurchaseOrderCreateSchema,
+  PurchaseOrderUpdateSchema,
+  ReceivePurchaseOrderSchema,
+  PurchaseOrderQuerySchema,
+} from './purchase-order.js';
+export { OrderQuerySchema, OrderUpdateSchema, OrderStatusEnum, OrderChannelEnum } from './order.js';
+export { InvoiceQuerySchema, InvoiceStatusEnum } from './invoice.js';
+export { PosSaleSchema, PosPaymentMethodEnum } from './pos.js';
