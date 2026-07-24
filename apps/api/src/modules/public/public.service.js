@@ -131,7 +131,9 @@ export const publicService = {
       JSON.stringify({ q: q || '', category_id: category_id || '', cursor: cursor || '', limit }),
     )}`;
     return withCache(cacheKey, TTL_SECONDS, async () => {
-      const where = { workspace_id: workspaceId, is_active: true };
+      // Storefront visibility is the per-channel `visible_website` flag; the old
+      // `is_active` column was dropped in the products redesign.
+      const where = { workspace_id: workspaceId, visible_website: true };
       const and = [];
 
       if (category_id) where.category_id = category_id;
@@ -175,7 +177,7 @@ export const publicService = {
   async getProduct(workspaceId, slugOrId) {
     return withCache(`public:ws:${workspaceId}:product:${slugOrId}`, TTL_SECONDS, async () => {
       const row = await Product.findOne({
-        where: { workspace_id: workspaceId, is_active: true, id: slugOrId },
+        where: { workspace_id: workspaceId, visible_website: true, id: slugOrId },
       });
       if (!row) throw new NotFoundError('Product');
       return publicProduct(row);
