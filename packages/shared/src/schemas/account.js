@@ -14,7 +14,7 @@ export const AccountCreateSchema = z.object({
     .trim()
     .min(1)
     .max(10)
-    .regex(/^[A-Za-z0-9.\-]+$/, 'Account code may contain letters, digits, dots and dashes'),
+    .regex(/^[A-Za-z0-9.-]+$/, 'Account code may contain letters, digits, dots and dashes'),
   name: z.string().trim().min(1).max(255),
   type: AccountTypeSchema,
   description: z.string().trim().max(500).optional().nullable(),
