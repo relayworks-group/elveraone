@@ -115,7 +115,10 @@ export const campaignService = {
         sent_count: sent,
         failed_count: failed,
       });
-      logger.info({ campaignId, recipients: audience.length, sent, failed, skipped }, 'Campaign send complete');
+      logger.info(
+        { campaignId, recipients: audience.length, sent, failed, skipped },
+        'Campaign send complete',
+      );
       return { recipients: audience.length, sent, failed, skipped };
     } catch (err) {
       await campaignRepository.update(campaignId, workspaceId, { status: 'failed' });

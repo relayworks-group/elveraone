@@ -1,11 +1,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/cn';
-import {
-  useCreateCampaign,
-  useUpdateCampaign,
-  useSendCampaign,
-} from '@/lib/queries/campaign';
+import { useCreateCampaign, useUpdateCampaign, useSendCampaign } from '@/lib/queries/campaign';
 import { useSegments, flattenSegments } from '@/lib/queries/customer-segment';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -130,7 +126,12 @@ export function CampaignComposer({ workspaceId, campaign, onDone }) {
       <Card className="p-5 space-y-4">
         <div className="space-y-1.5">
           <Label className="text-xs font-medium text-slate-700">Campaign name</Label>
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Spring sale announcement" disabled={readOnly} />
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Spring sale announcement"
+            disabled={readOnly}
+          />
         </div>
 
         <div className="space-y-1.5">
@@ -174,7 +175,12 @@ export function CampaignComposer({ workspaceId, campaign, onDone }) {
         {channel === 'email' && (
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-slate-700">Subject</Label>
-            <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Don't miss our spring sale" disabled={readOnly} />
+            <Input
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder="Don't miss our spring sale"
+              disabled={readOnly}
+            />
           </div>
         )}
 

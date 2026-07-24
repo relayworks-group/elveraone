@@ -68,8 +68,12 @@ export function CampaignsList({ workspaceId, onCreate, onOpen }) {
                       {s.label}
                     </Badge>
                   </td>
-                  <td className="px-4 py-3 align-middle tabular-nums text-slate-700">{c.recipients_count || 0}</td>
-                  <td className="px-4 py-3 align-middle tabular-nums text-emerald-700">{c.sent_count || 0}</td>
+                  <td className="px-4 py-3 align-middle tabular-nums text-slate-700">
+                    {c.recipients_count || 0}
+                  </td>
+                  <td className="px-4 py-3 align-middle tabular-nums text-emerald-700">
+                    {c.sent_count || 0}
+                  </td>
                   <td className="px-4 py-3 align-middle tabular-nums text-red-600">{c.failed_count || 0}</td>
                 </tr>
               );

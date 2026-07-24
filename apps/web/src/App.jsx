@@ -38,9 +38,7 @@ const Crm = lazy(() => import('@/features/crm/Crm').then((m) => ({ default: m.Cr
 const Campaigns = lazy(() =>
   import('@/features/campaigns/Campaigns').then((m) => ({ default: m.Campaigns })),
 );
-const Unsubscribe = lazy(() =>
-  import('@/features/Unsubscribe').then((m) => ({ default: m.Unsubscribe })),
-);
+const Unsubscribe = lazy(() => import('@/features/Unsubscribe').then((m) => ({ default: m.Unsubscribe })));
 // Public, visitor-facing storefront site (no auth). Self-contained nested router.
 const PublicStore = lazy(() =>
   import('@/features/public-store/PublicStoreRoutes').then((m) => ({ default: m.PublicStoreRoutes })),

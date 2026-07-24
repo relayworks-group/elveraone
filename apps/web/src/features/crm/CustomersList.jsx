@@ -86,7 +86,9 @@ export function CustomersList({ workspaceId, onCreate, onOpen }) {
                       <div className="text-xs text-slate-700">{c.email || '—'}</div>
                       {c.phone && <div className="text-[11px] text-slate-500">{c.phone}</div>}
                     </td>
-                    <td className="px-4 py-3 align-middle tabular-nums text-slate-700">{c.orders_count || 0}</td>
+                    <td className="px-4 py-3 align-middle tabular-nums text-slate-700">
+                      {c.orders_count || 0}
+                    </td>
                     <td className="px-4 py-3 align-middle tabular-nums font-medium text-slate-900">
                       {money(c.total_spent)}
                     </td>
