@@ -77,7 +77,9 @@ export const expenseService = {
       await expense.update({ journal_entry_id: entry.id }, { transaction: t });
       return expense;
     });
-    return this.getById(workspaceId, created.id);
+    // Return the instance built inside the transaction — avoids a read-after-commit
+    // that can miss its own write on a pooled connection.
+    return created;
   },
 
   /**
@@ -111,7 +113,7 @@ export const expenseService = {
       await existing.update(next, { transaction: t });
     });
 
-    return this.getById(workspaceId, id);
+    return existing;
   },
 
   async remove(workspaceId, id) {

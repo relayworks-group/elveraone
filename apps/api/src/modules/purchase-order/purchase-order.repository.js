@@ -40,10 +40,11 @@ export const purchaseOrderRepository = {
     });
   },
 
-  async findById(id, workspaceId) {
+  async findById(id, workspaceId, options = {}) {
     return PurchaseOrder.findOne({
       where: { id, workspace_id: workspaceId },
       include: [{ model: PurchaseOrderItem, as: 'items' }],
+      ...options,
     });
   },
 };
