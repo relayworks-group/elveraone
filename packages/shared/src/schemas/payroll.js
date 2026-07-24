@@ -1,7 +1,24 @@
 import { z } from 'zod';
 
 const Ulid = z.string().length(26);
-const Money = z.coerce.number().nonnegative().multipleOf(0.01);
+// Money is rounded to cents server-side (DECIMAL(12,2)); accept any non-negative
+// number rather than rejecting >2dp input.
+const Money = z.coerce.number().nonnegative();
+
+// Optional numeric identifier (TFN/BSB/account) — strips spaces, dashes and
+// other separators, then requires the given digit count. Blank → omitted.
+const optionalDigits = (min, max) =>
+  z.preprocess((v) => {
+    if (v == null) return undefined;
+    const digits = String(v).replace(/\D/g, '');
+    return digits === '' ? undefined : digits;
+  }, z.string().regex(new RegExp(`^\\d{${min},${max}}$`), `Must be ${min === max ? min : `${min}–${max}`} digits`).optional());
+
+// Optional email that treats blank as "not provided".
+const OptionalEmail = z.preprocess(
+  (v) => (v == null || String(v).trim() === '' ? undefined : String(v).trim()),
+  z.string().email().max(255).optional(),
+);
 
 // ─── Enums ───
 export const EmploymentTypeEnum = ['full_time', 'part_time', 'casual'];
@@ -24,7 +41,7 @@ export const SuperStatusEnum = ['accrued', 'paid'];
 export const StaffCreateSchema = z.object({
   first_name: z.string().trim().min(1).max(100),
   last_name: z.string().trim().min(1).max(100),
-  email: z.string().trim().email().max(255).optional().nullable(),
+  email: OptionalEmail,
   phone: z.string().trim().max(40).optional().nullable(),
   employment_type: EmploymentTypeSchema.optional().default('full_time'),
   pay_basis: PayBasisSchema.optional().default('salary'),
@@ -36,10 +53,10 @@ export const StaffCreateSchema = z.object({
   super_rate: z.coerce.number().min(0).max(1).optional().default(0.12),
   super_fund_name: z.string().trim().max(255).optional().nullable(),
   super_member_number: z.string().trim().max(100).optional().nullable(),
-  // Sensitive — encrypted at rest. TFN 8–9 digits; BSB 6 digits.
-  tfn: z.string().trim().regex(/^\d{8,9}$/).optional().nullable(),
-  bank_bsb: z.string().trim().regex(/^\d{3}-?\d{3}$/).optional().nullable(),
-  bank_account: z.string().trim().regex(/^\d{4,10}$/).optional().nullable(),
+  // Sensitive — encrypted at rest. Separators (spaces/dashes) are stripped.
+  tfn: optionalDigits(8, 9),
+  bank_bsb: optionalDigits(6, 6),
+  bank_account: optionalDigits(4, 10),
   bank_account_name: z.string().trim().max(255).optional().nullable(),
   start_date: z.coerce.date().optional().nullable(),
   end_date: z.coerce.date().optional().nullable(),
