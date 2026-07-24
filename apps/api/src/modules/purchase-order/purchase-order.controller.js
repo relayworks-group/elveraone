@@ -22,12 +22,7 @@ export const purchaseOrderController = {
   },
 
   async receive(req, res) {
-    const row = await purchaseOrderService.receive(
-      req.workspaceId,
-      req.userId,
-      req.params.id,
-      req.body,
-    );
+    const row = await purchaseOrderService.receive(req.workspaceId, req.userId, req.params.id, req.body);
     res.json({ data: row });
   },
 };

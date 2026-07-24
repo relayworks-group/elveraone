@@ -76,10 +76,7 @@ describe('POS sale', () => {
     // The order and invoice show up in their listings.
     const orders = await alice.agent.get('/v1/orders').set('X-Workspace-Id', wsA.id).expect(200);
     expect(orders.body.data.map((o) => o.id)).toContain(order.id);
-    const invoices = await alice.agent
-      .get('/v1/invoices')
-      .set('X-Workspace-Id', wsA.id)
-      .expect(200);
+    const invoices = await alice.agent.get('/v1/invoices').set('X-Workspace-Id', wsA.id).expect(200);
     expect(invoices.body.data.map((i) => i.id)).toContain(invoice.id);
   });
 

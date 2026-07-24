@@ -107,9 +107,8 @@ describe('Expenses tenancy', () => {
     await createWorkspace(bob.agent);
     await seedAccounts(alice.agent, wsA.id);
 
-    const created = (
-      await addExpense(alice.agent, wsA.id, { expense_date: '2026-07-01', total: 10 })
-    ).body.data;
+    const created = (await addExpense(alice.agent, wsA.id, { expense_date: '2026-07-01', total: 10 })).body
+      .data;
 
     const res = await bob.agent.get(`/v1/expenses/${created.id}`).set('X-Workspace-Id', wsA.id);
     expect([403, 404]).toContain(res.status);

@@ -51,9 +51,7 @@ export const ReceivePurchaseOrderSchema = z
 
 export const PurchaseOrderQuerySchema = z.object({
   q: z.string().trim().min(1).max(255).optional(),
-  status: z
-    .enum(['draft', 'ordered', 'partially_received', 'received', 'cancelled'])
-    .optional(),
+  status: z.enum(['draft', 'ordered', 'partially_received', 'received', 'cancelled']).optional(),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().positive().max(200).optional().default(50),
 });

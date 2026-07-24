@@ -19,11 +19,7 @@ async function seedAccounts(agent, wsId) {
 }
 
 async function listAccounts(agent, wsId) {
-  const res = await agent
-    .get('/v1/accounts')
-    .set('X-Workspace-Id', wsId)
-    .query({ limit: 500 })
-    .expect(200);
+  const res = await agent.get('/v1/accounts').set('X-Workspace-Id', wsId).query({ limit: 500 }).expect(200);
   return res.body.data;
 }
 
@@ -77,9 +73,7 @@ describe('Chart of accounts + seeder', () => {
       })
       .expect(201);
 
-    const res = await alice.agent
-      .delete(`/v1/accounts/${bank.id}`)
-      .set('X-Workspace-Id', wsA.id);
+    const res = await alice.agent.delete(`/v1/accounts/${bank.id}`).set('X-Workspace-Id', wsA.id);
     expect(res.status).toBe(409);
   });
 });
