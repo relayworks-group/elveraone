@@ -20,6 +20,7 @@ const NAV_SECTIONS = [
     label: 'Purchasing',
     items: [
       { label: 'Expenses', icon: I.receipt, path: '/expenses' },
+      { label: 'Purchase orders', icon: I.truck, path: '/purchase-orders' },
       { label: 'Inventory', icon: I.boxes, path: '/inventory' },
     ],
   },

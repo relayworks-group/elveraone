@@ -15,6 +15,7 @@ const PAGE_TITLES = {
   '/': 'Dashboard',
   '/get-started': 'Get started',
   '/expenses': 'Expenses',
+  '/purchase-orders': 'Purchase orders',
   '/inventory': 'Inventory',
   '/products': 'Products',
   '/customers': 'Customers',
