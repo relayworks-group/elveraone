@@ -11,6 +11,12 @@ import { DiscountCode } from './DiscountCode.js';
 import { StoreSettings } from './StoreSettings.js';
 import { StorePage } from './StorePage.js';
 import { StorePageVersion } from './StorePageVersion.js';
+import { Customer } from './Customer.js';
+import { CustomerInteraction } from './CustomerInteraction.js';
+import { CustomerSegment } from './CustomerSegment.js';
+import { CustomerSegmentMember } from './CustomerSegmentMember.js';
+import { Campaign } from './Campaign.js';
+import { CampaignSend } from './CampaignSend.js';
 
 // User <-> Workspace (through WorkspaceMember)
 User.belongsToMany(Workspace, {
@@ -80,6 +86,35 @@ StorePage.belongsTo(StorePageVersion, { foreignKey: 'live_version_id', as: 'live
 Workspace.hasMany(StorePageVersion, { foreignKey: 'workspace_id' });
 StorePageVersion.belongsTo(Workspace, { foreignKey: 'workspace_id' });
 
+// ─── CRM & Marketing (EPIC 7) ───
+
+// Workspace <-> Customer
+Workspace.hasMany(Customer, { foreignKey: 'workspace_id', as: 'customers' });
+Customer.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+
+// Customer <-> CustomerInteraction (one-to-many activity log)
+Customer.hasMany(CustomerInteraction, { foreignKey: 'customer_id', as: 'interactions' });
+CustomerInteraction.belongsTo(Customer, { foreignKey: 'customer_id' });
+Workspace.hasMany(CustomerInteraction, { foreignKey: 'workspace_id' });
+CustomerInteraction.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+
+// Workspace <-> CustomerSegment, and static membership through the join table
+Workspace.hasMany(CustomerSegment, { foreignKey: 'workspace_id', as: 'customerSegments' });
+CustomerSegment.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+CustomerSegment.hasMany(CustomerSegmentMember, { foreignKey: 'segment_id', as: 'members' });
+CustomerSegmentMember.belongsTo(CustomerSegment, { foreignKey: 'segment_id' });
+CustomerSegmentMember.belongsTo(Customer, { foreignKey: 'customer_id' });
+Workspace.hasMany(CustomerSegmentMember, { foreignKey: 'workspace_id' });
+
+// Workspace <-> Campaign, Campaign <-> segment target + per-send fan-out rows
+Workspace.hasMany(Campaign, { foreignKey: 'workspace_id', as: 'campaigns' });
+Campaign.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+Campaign.belongsTo(CustomerSegment, { foreignKey: 'segment_id', as: 'segment' });
+Campaign.hasMany(CampaignSend, { foreignKey: 'campaign_id', as: 'sends' });
+CampaignSend.belongsTo(Campaign, { foreignKey: 'campaign_id' });
+CampaignSend.belongsTo(Customer, { foreignKey: 'customer_id' });
+Workspace.hasMany(CampaignSend, { foreignKey: 'workspace_id' });
+
 const db = {
   sequelize,
   User,
@@ -94,6 +129,12 @@ const db = {
   StoreSettings,
   StorePage,
   StorePageVersion,
+  Customer,
+  CustomerInteraction,
+  CustomerSegment,
+  CustomerSegmentMember,
+  Campaign,
+  CampaignSend,
 };
 
 export { db };
