@@ -22,17 +22,22 @@ const start = async () => {
   await redis.ping();
   logger.info('Redis connected');
 
-  // Single-process convenience: boot the BullMQ workers inside the API
-  // process when RUN_WORKERS=inline (local dev). In staging/prod the workers
-  // run as their own process (npm run start:worker:*).
-  if (process.env.RUN_WORKERS === 'inline') {
+  // Boot the BullMQ workers inside the API process for local dev, so a plain
+  // `npm run dev` processes campaign sends and the onboarding drip with no
+  // extra terminal. In staging/prod the workers run as their own process
+  // (npm run start:worker:*), so they are NOT booted here unless explicitly
+  // requested with RUN_WORKERS=inline. Set RUN_WORKERS=off to opt out in dev.
+  const runWorkersInline =
+    process.env.RUN_WORKERS === 'inline' ||
+    (config.env === 'development' && process.env.RUN_WORKERS !== 'off');
+  if (runWorkersInline) {
     const [{ startCampaignWorker }, { startDripWorker }] = await Promise.all([
       import('./queues/campaign.worker.js'),
       import('./queues/drip.worker.js'),
     ]);
     startCampaignWorker();
     startDripWorker();
-    logger.info('BullMQ workers started inline (RUN_WORKERS=inline)');
+    logger.info('BullMQ workers started inline');
   }
 
   app.listen(config.port, () => {

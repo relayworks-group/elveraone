@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
-import { useDeleteCampaign } from '@/lib/queries/campaign';
+import { useDeleteCampaign, useSendCampaign } from '@/lib/queries/campaign';
 import { PageShell } from '@/components/ui/page-shell';
 import { Button } from '@/components/ui/button';
 import { I } from '@/components/ui/icon';
@@ -17,6 +17,7 @@ export function Campaigns() {
   // null (list) | 'new' | { mode: 'edit'|'results', campaign }
   const [route, setRoute] = useState(null);
   const deleteCampaign = useDeleteCampaign(workspaceId);
+  const sendCampaign = useSendCampaign(workspaceId);
 
   const handleDelete = async (campaign) => {
     try {
@@ -25,6 +26,15 @@ export function Campaigns() {
       setRoute(null);
     } catch (err) {
       toast.error(err.message || 'Failed to delete campaign');
+    }
+  };
+
+  const handleResend = async (campaign) => {
+    try {
+      await sendCampaign.mutateAsync({ id: campaign.id });
+      toast.success('Campaign re-queued');
+    } catch (err) {
+      toast.error(err.message || 'Failed to re-send campaign');
     }
   };
 
@@ -50,6 +60,8 @@ export function Campaigns() {
         campaign={route.campaign}
         onBack={() => setRoute(null)}
         onDelete={handleDelete}
+        onResend={handleResend}
+        resending={sendCampaign.isPending}
       />
     );
   } else {
