@@ -52,10 +52,7 @@ export const purchaseOrderService = {
     const created = await sequelize.transaction(async (t) => {
       const ctx = await getBusinessContext(workspaceId, t);
       await assertProductsOwned(workspaceId, data.items, t);
-      const { withTotals, subtotal, gst_amount, total } = computeTotals(
-        data.items,
-        ctx.isGstRegistered,
-      );
+      const { withTotals, subtotal, gst_amount, total } = computeTotals(data.items, ctx.isGstRegistered);
       const po_number = data.po_number || (await nextNumber(PurchaseOrder, workspaceId, 'PO', t));
 
       let po;
@@ -98,9 +95,11 @@ export const purchaseOrderService = {
           { transaction: t },
         );
       }
-      return po;
+      // Read the full aggregate inside the transaction so it reflects its own
+      // writes regardless of the pooled connection's snapshot.
+      return purchaseOrderRepository.findById(po.id, workspaceId, { transaction: t });
     });
-    return this.getById(workspaceId, created.id);
+    return created;
   },
 
   async update(workspaceId, id, data) {
@@ -110,7 +109,7 @@ export const purchaseOrderService = {
       throw new ConflictError('Cannot change line items after stock has been received');
     }
 
-    await sequelize.transaction(async (t) => {
+    const updated = await sequelize.transaction(async (t) => {
       const patch = {
         vendor_name: data.vendor_name,
         status: data.status,
@@ -123,10 +122,7 @@ export const purchaseOrderService = {
       if (data.items) {
         const ctx = await getBusinessContext(workspaceId, t);
         await assertProductsOwned(workspaceId, data.items, t);
-        const { withTotals, subtotal, gst_amount, total } = computeTotals(
-          data.items,
-          ctx.isGstRegistered,
-        );
+        const { withTotals, subtotal, gst_amount, total } = computeTotals(data.items, ctx.isGstRegistered);
         patch.subtotal = subtotal;
         patch.gst_amount = gst_amount;
         patch.total = total;
@@ -157,8 +153,9 @@ export const purchaseOrderService = {
         where: { id, workspace_id: workspaceId },
         transaction: t,
       });
+      return purchaseOrderRepository.findById(id, workspaceId, { transaction: t });
     });
-    return this.getById(workspaceId, id);
+    return updated;
   },
 
   /**
@@ -168,7 +165,7 @@ export const purchaseOrderService = {
    * inactive Product on first receipt.
    */
   async receive(workspaceId, userId, id, body) {
-    const poId = await sequelize.transaction(async (t) => {
+    const received = await sequelize.transaction(async (t) => {
       const po = await PurchaseOrder.findOne({
         where: { id, workspace_id: workspaceId },
         transaction: t,
@@ -241,15 +238,9 @@ export const purchaseOrderService = {
         }
 
         const oldStock = product.stock_quantity == null ? 0 : product.stock_quantity;
-        await product.update(
-          { stock_quantity: oldStock + qty, track_inventory: true },
-          { transaction: t },
-        );
+        await product.update({ stock_quantity: oldStock + qty, track_inventory: true }, { transaction: t });
 
-        await item.update(
-          { quantity_received: item.quantity_received + qty },
-          { transaction: t },
-        );
+        await item.update({ quantity_received: item.quantity_received + qty }, { transaction: t });
         receiptSubtotal += qty * Number(item.unit_cost);
       }
 
@@ -275,8 +266,8 @@ export const purchaseOrderService = {
         t,
       );
 
-      return po.id;
+      return purchaseOrderRepository.findById(id, workspaceId, { transaction: t });
     });
-    return this.getById(workspaceId, poId);
+    return received;
   },
 };
