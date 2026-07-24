@@ -5,14 +5,7 @@ export const ChannelEnum = ChannelSchema;
 
 // Lifecycle states. Only 'draft' and 'scheduled' are user-settable via the
 // API; the rest are driven by the send worker.
-export const CampaignStatusSchema = z.enum([
-  'draft',
-  'scheduled',
-  'sending',
-  'sent',
-  'failed',
-  'cancelled',
-]);
+export const CampaignStatusSchema = z.enum(['draft', 'scheduled', 'sending', 'sent', 'failed', 'cancelled']);
 export const CampaignStatusEnum = CampaignStatusSchema;
 
 const campaignObject = z.object({

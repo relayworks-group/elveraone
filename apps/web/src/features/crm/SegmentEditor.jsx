@@ -42,7 +42,10 @@ function buildCriteria(f) {
   if (num(f.min_orders_count) != null) out.min_orders_count = num(f.min_orders_count);
   if (num(f.max_orders_count) != null) out.max_orders_count = num(f.max_orders_count);
   const tags = f.tagsText
-    ? f.tagsText.split(',').map((t) => t.trim()).filter(Boolean)
+    ? f.tagsText
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean)
     : [];
   if (tags.length) out.tags_any = tags;
   if (f.unsubscribed === 'yes') out.unsubscribed = true;
@@ -130,10 +133,26 @@ export function SegmentEditor({ workspaceId, segment, onCancel, onSave, saving }
             </NativeSelect>
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <RangeField label="Total spent ≥" value={crit.min_total_spent} onChange={(v) => setC('min_total_spent', v)} />
-            <RangeField label="Total spent ≤" value={crit.max_total_spent} onChange={(v) => setC('max_total_spent', v)} />
-            <RangeField label="Orders ≥" value={crit.min_orders_count} onChange={(v) => setC('min_orders_count', v)} />
-            <RangeField label="Orders ≤" value={crit.max_orders_count} onChange={(v) => setC('max_orders_count', v)} />
+            <RangeField
+              label="Total spent ≥"
+              value={crit.min_total_spent}
+              onChange={(v) => setC('min_total_spent', v)}
+            />
+            <RangeField
+              label="Total spent ≤"
+              value={crit.max_total_spent}
+              onChange={(v) => setC('max_total_spent', v)}
+            />
+            <RangeField
+              label="Orders ≥"
+              value={crit.min_orders_count}
+              onChange={(v) => setC('min_orders_count', v)}
+            />
+            <RangeField
+              label="Orders ≤"
+              value={crit.max_orders_count}
+              onChange={(v) => setC('max_orders_count', v)}
+            />
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs font-medium text-slate-700">Has any of these tags</Label>

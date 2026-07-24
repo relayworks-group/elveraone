@@ -107,7 +107,9 @@ export function CampaignSendResults({ workspaceId, campaign, onBack, onDelete })
                         {s.status}
                       </Badge>
                     </td>
-                    <td className="px-4 py-2.5 align-middle text-[11px] text-slate-500">{fmtWhen(s.sent_at)}</td>
+                    <td className="px-4 py-2.5 align-middle text-[11px] text-slate-500">
+                      {fmtWhen(s.sent_at)}
+                    </td>
                     <td className="px-4 py-2.5 align-middle text-[11px] text-slate-500 max-w-[240px] truncate">
                       {s.error || s.provider_message_id || '—'}
                     </td>
@@ -119,7 +121,12 @@ export function CampaignSendResults({ workspaceId, campaign, onBack, onDelete })
         )}
         {query.hasNextPage && (
           <div className="flex justify-center p-3">
-            <Button size="sm" variant="outline" onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => query.fetchNextPage()}
+              disabled={query.isFetchingNextPage}
+            >
               {query.isFetchingNextPage ? 'Loading…' : 'Load more'}
             </Button>
           </div>

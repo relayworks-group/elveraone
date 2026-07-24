@@ -23,13 +23,21 @@ describe('evaluateSegmentCriteria', () => {
   });
 
   test('AND (all) requires every rule to pass', () => {
-    expect(evaluateSegmentCriteria(base, { match: 'all', min_total_spent: 100, min_orders_count: 3 })).toBe(true);
-    expect(evaluateSegmentCriteria(base, { match: 'all', min_total_spent: 100, min_orders_count: 10 })).toBe(false);
+    expect(evaluateSegmentCriteria(base, { match: 'all', min_total_spent: 100, min_orders_count: 3 })).toBe(
+      true,
+    );
+    expect(evaluateSegmentCriteria(base, { match: 'all', min_total_spent: 100, min_orders_count: 10 })).toBe(
+      false,
+    );
   });
 
   test('OR (any) passes when at least one rule passes', () => {
-    expect(evaluateSegmentCriteria(base, { match: 'any', min_total_spent: 1000, min_orders_count: 3 })).toBe(true);
-    expect(evaluateSegmentCriteria(base, { match: 'any', min_total_spent: 1000, min_orders_count: 100 })).toBe(false);
+    expect(evaluateSegmentCriteria(base, { match: 'any', min_total_spent: 1000, min_orders_count: 3 })).toBe(
+      true,
+    );
+    expect(
+      evaluateSegmentCriteria(base, { match: 'any', min_total_spent: 1000, min_orders_count: 100 }),
+    ).toBe(false);
   });
 
   test('tags_any matches case-insensitively', () => {
