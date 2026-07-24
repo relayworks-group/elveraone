@@ -50,6 +50,37 @@ export {
 } from './discount-code.js';
 export { UpdateStoreSettingsSchema } from './store-settings.js';
 export {
+  CustomerCreateSchema,
+  CustomerUpdateSchema,
+  CustomerQuerySchema,
+  InteractionCreateSchema,
+  InteractionQuerySchema,
+  InteractionTypeSchema,
+  InteractionTypeEnum,
+} from './customer.js';
+export {
+  SegmentCreateSchema,
+  SegmentUpdateSchema,
+  SegmentQuerySchema,
+  SegmentMembersSchema,
+  SegmentCriteriaSchema,
+  SegmentKindSchema,
+  SegmentKindEnum,
+  evaluateSegmentCriteria,
+} from './customer-segment.js';
+export {
+  CampaignCreateSchema,
+  CampaignUpdateSchema,
+  CampaignQuerySchema,
+  CampaignSendSchema,
+  CampaignSendsQuerySchema,
+  ChannelSchema,
+  ChannelEnum,
+  CampaignStatusSchema,
+  CampaignStatusEnum,
+  renderTemplate,
+} from './campaign.js';
+export {
   BlockSchema,
   BlockInputSchema,
   BlockTypeEnum,
