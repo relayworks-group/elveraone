@@ -43,6 +43,7 @@ const PurchaseOrders = lazy(() =>
   import('@/features/purchase-orders/PurchaseOrders').then((m) => ({ default: m.PurchaseOrders })),
 );
 const Pos = lazy(() => import('@/features/pos/Pos').then((m) => ({ default: m.Pos })));
+const Payroll = lazy(() => import('@/features/payroll/Payroll').then((m) => ({ default: m.Payroll })));
 const Unsubscribe = lazy(() => import('@/features/Unsubscribe').then((m) => ({ default: m.Unsubscribe })));
 // Public, visitor-facing storefront site (no auth). Self-contained nested router.
 const PublicStore = lazy(() =>
@@ -199,9 +200,17 @@ function AppRoutes() {
           <Route path="/banking" element={<Placeholder title="Banking" />} />
           <Route path="/accounts" element={<Placeholder title="Chart of Accounts" />} />
           <Route path="/reports" element={<Placeholder title="Reports" />} />
-          <Route path="/payroll/staff" element={<Placeholder title="Staff Members" />} />
-          <Route path="/payroll/payruns" element={<Placeholder title="Payrun" />} />
-          <Route path="/payroll/super" element={<Placeholder title="Superannuation" />} />
+          {['/payroll/staff', '/payroll/payruns', '/payroll/super'].map((p) => (
+            <Route
+              key={p}
+              path={p}
+              element={
+                <Suspense fallback={<RouteFallback />}>
+                  <Payroll />
+                </Suspense>
+              }
+            />
+          ))}
           <Route
             path="/settings"
             element={

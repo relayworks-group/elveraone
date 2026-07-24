@@ -2,6 +2,7 @@ import { useRef, useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
+import { useBusinessSettings } from '@/lib/queries/workspace';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { Logo } from '@/components/ui/logo';
@@ -257,8 +258,14 @@ function SwitcherDropdown({ memberships, currentId, switching, onSwitch, onCreat
 export function Sidebar({ collapsed = false, onClose, onItemSelect }) {
   const { currentWorkspace } = useAuth();
 
-  // TODO: fetch businessSettings to check is_gst_registered and has_staff
-  const businessSettings = { is_gst_registered: true, has_staff: true };
+  // Drives module visibility: Payroll shows only when the workspace pays staff,
+  // GST-only items only when the workspace is GST registered. Defaults hide the
+  // gated sections until settings load.
+  const { data: settings } = useBusinessSettings(currentWorkspace?.id);
+  const businessSettings = {
+    is_gst_registered: settings?.is_gst_registered ?? false,
+    has_staff: settings?.has_staff ?? false,
+  };
 
   // TODO: replace with real counts from a /workspaces/nav-counts endpoint.
   // For now, mirror the design's static badges so the UI is wired end-to-end.
