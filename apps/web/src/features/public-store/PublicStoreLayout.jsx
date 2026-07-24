@@ -27,8 +27,11 @@ export function PublicStoreLayout() {
 
   return (
     <StoreProvider slug={slug} store={workspace} settings={settings}>
+      {/* The app shell locks `body { overflow: hidden }` and scrolls inside its
+          own container. The public storefront has no such container, so it must
+          establish its own full-height scroll context or the page can't scroll. */}
       <div
-        className="min-h-screen bg-white"
+        className="h-screen overflow-y-auto bg-white"
         style={{ fontFamily, color: settings?.global_body_color || undefined }}
       >
         <Outlet />
