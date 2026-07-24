@@ -17,6 +17,16 @@ import { CustomerSegment } from './CustomerSegment.js';
 import { CustomerSegmentMember } from './CustomerSegmentMember.js';
 import { Campaign } from './Campaign.js';
 import { CampaignSend } from './CampaignSend.js';
+import { Account } from './Account.js';
+import { JournalEntry } from './JournalEntry.js';
+import { Transaction } from './Transaction.js';
+import { Order } from './Order.js';
+import { OrderItem } from './OrderItem.js';
+import { Invoice } from './Invoice.js';
+import { InvoiceItem } from './InvoiceItem.js';
+import { Expense } from './Expense.js';
+import { PurchaseOrder } from './PurchaseOrder.js';
+import { PurchaseOrderItem } from './PurchaseOrderItem.js';
 
 // User <-> Workspace (through WorkspaceMember)
 User.belongsToMany(Workspace, {
@@ -115,6 +125,53 @@ CampaignSend.belongsTo(Campaign, { foreignKey: 'campaign_id' });
 CampaignSend.belongsTo(Customer, { foreignKey: 'customer_id' });
 Workspace.hasMany(CampaignSend, { foreignKey: 'workspace_id' });
 
+// ─── Accounting, Sales & Purchasing (EPIC 8 + accounting foundation) ───
+
+// Chart of accounts
+Workspace.hasMany(Account, { foreignKey: 'workspace_id', as: 'accounts' });
+Account.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+
+// Double-entry ledger: a journal entry (header) has many transactions (lines),
+// each posting a debit/credit against an account.
+Workspace.hasMany(JournalEntry, { foreignKey: 'workspace_id', as: 'journalEntries' });
+JournalEntry.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+JournalEntry.hasMany(Transaction, { foreignKey: 'journal_entry_id', as: 'lines' });
+Transaction.belongsTo(JournalEntry, { foreignKey: 'journal_entry_id' });
+Transaction.belongsTo(Account, { foreignKey: 'account_id', as: 'account' });
+Account.hasMany(Transaction, { foreignKey: 'account_id' });
+Workspace.hasMany(Transaction, { foreignKey: 'workspace_id' });
+Transaction.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+
+// Orders + line items
+Workspace.hasMany(Order, { foreignKey: 'workspace_id', as: 'orders' });
+Order.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+Order.hasMany(OrderItem, { foreignKey: 'order_id', as: 'items' });
+OrderItem.belongsTo(Order, { foreignKey: 'order_id' });
+Order.belongsTo(Customer, { foreignKey: 'customer_id', as: 'customer' });
+Workspace.hasMany(OrderItem, { foreignKey: 'workspace_id' });
+
+// Invoices + line items
+Workspace.hasMany(Invoice, { foreignKey: 'workspace_id', as: 'invoices' });
+Invoice.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+Invoice.hasMany(InvoiceItem, { foreignKey: 'invoice_id', as: 'items' });
+InvoiceItem.belongsTo(Invoice, { foreignKey: 'invoice_id' });
+Invoice.belongsTo(Customer, { foreignKey: 'customer_id', as: 'customer' });
+Invoice.belongsTo(Order, { foreignKey: 'order_id', as: 'order' });
+Workspace.hasMany(InvoiceItem, { foreignKey: 'workspace_id' });
+
+// Expenses
+Workspace.hasMany(Expense, { foreignKey: 'workspace_id', as: 'expenses' });
+Expense.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+Expense.belongsTo(Account, { foreignKey: 'category_account_id', as: 'categoryAccount' });
+
+// Purchase orders + line items
+Workspace.hasMany(PurchaseOrder, { foreignKey: 'workspace_id', as: 'purchaseOrders' });
+PurchaseOrder.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+PurchaseOrder.hasMany(PurchaseOrderItem, { foreignKey: 'purchase_order_id', as: 'items' });
+PurchaseOrderItem.belongsTo(PurchaseOrder, { foreignKey: 'purchase_order_id' });
+PurchaseOrderItem.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+Workspace.hasMany(PurchaseOrderItem, { foreignKey: 'workspace_id' });
+
 const db = {
   sequelize,
   User,
@@ -135,6 +192,16 @@ const db = {
   CustomerSegmentMember,
   Campaign,
   CampaignSend,
+  Account,
+  JournalEntry,
+  Transaction,
+  Order,
+  OrderItem,
+  Invoice,
+  InvoiceItem,
+  Expense,
+  PurchaseOrder,
+  PurchaseOrderItem,
 };
 
 export { db };
