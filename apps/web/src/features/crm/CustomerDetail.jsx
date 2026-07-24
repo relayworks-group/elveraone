@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { useInteractions, useCreateInteraction, flattenInteractions } from '@/lib/queries/customer-interaction';
+import {
+  useInteractions,
+  useCreateInteraction,
+  flattenInteractions,
+} from '@/lib/queries/customer-interaction';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,7 +43,11 @@ export function CustomerDetail({ workspaceId, customer, onBack, onEdit, onDelete
       return;
     }
     try {
-      await createInteraction.mutateAsync({ type, subject: subject.trim() || null, body: body.trim() || null });
+      await createInteraction.mutateAsync({
+        type,
+        subject: subject.trim() || null,
+        body: body.trim() || null,
+      });
       setSubject('');
       setBody('');
       toast.success('Interaction logged');
@@ -138,7 +146,11 @@ export function CustomerDetail({ workspaceId, customer, onBack, onEdit, onDelete
                   <option value="call">Call</option>
                 </NativeSelect>
                 <div className="sm:col-span-2">
-                  <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject (optional)" />
+                  <Input
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    placeholder="Subject (optional)"
+                  />
                 </div>
               </div>
               <Textarea
@@ -177,10 +189,16 @@ export function CustomerDetail({ workspaceId, customer, onBack, onEdit, onDelete
                           <Badge tone="slate" size="xs">
                             {it.type}
                           </Badge>
-                          {it.subject && <span className="text-sm font-medium text-slate-900">{it.subject}</span>}
-                          <span className="text-[11px] text-slate-400">{fmtWhen(it.occurred_at || it.created_at)}</span>
+                          {it.subject && (
+                            <span className="text-sm font-medium text-slate-900">{it.subject}</span>
+                          )}
+                          <span className="text-[11px] text-slate-400">
+                            {fmtWhen(it.occurred_at || it.created_at)}
+                          </span>
                         </div>
-                        {it.body && <p className="text-sm text-slate-600 mt-0.5 whitespace-pre-wrap">{it.body}</p>}
+                        {it.body && (
+                          <p className="text-sm text-slate-600 mt-0.5 whitespace-pre-wrap">{it.body}</p>
+                        )}
                       </div>
                     </li>
                   );
@@ -189,7 +207,12 @@ export function CustomerDetail({ workspaceId, customer, onBack, onEdit, onDelete
             )}
             {query.hasNextPage && (
               <div className="flex justify-center pt-3">
-                <Button size="sm" variant="outline" onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => query.fetchNextPage()}
+                  disabled={query.isFetchingNextPage}
+                >
                   {query.isFetchingNextPage ? 'Loading…' : 'Load more'}
                 </Button>
               </div>

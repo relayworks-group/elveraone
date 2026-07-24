@@ -38,7 +38,8 @@ export function useCustomer(workspaceId, id) {
 export function useCreateCustomer(workspaceId) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (values) => api('/customers', { method: 'POST', headers: wsHeaders(workspaceId), body: values }),
+    mutationFn: (values) =>
+      api('/customers', { method: 'POST', headers: wsHeaders(workspaceId), body: values }),
     onSuccess: () => qc.invalidateQueries({ queryKey: cKey(workspaceId) }),
   });
 }

@@ -57,7 +57,8 @@ export function useUpdateSegment(workspaceId) {
 export function useDeleteSegment(workspaceId) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id) => api(`/customer-segments/${id}`, { method: 'DELETE', headers: wsHeaders(workspaceId) }),
+    mutationFn: (id) =>
+      api(`/customer-segments/${id}`, { method: 'DELETE', headers: wsHeaders(workspaceId) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: sKey(workspaceId) }),
   });
 }
