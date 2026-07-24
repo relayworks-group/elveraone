@@ -22,7 +22,16 @@ const JournalEntry = sequelize.define(
       allowNull: true,
     },
     source_type: {
-      type: DataTypes.ENUM('sale', 'expense', 'purchase_receipt', 'invoice', 'manual'),
+      type: DataTypes.ENUM(
+        'sale',
+        'expense',
+        'purchase_receipt',
+        'invoice',
+        'manual',
+        'payrun',
+        'payrun_payment',
+        'super_payment',
+      ),
       allowNull: false,
       defaultValue: 'manual',
     },

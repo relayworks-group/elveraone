@@ -27,6 +27,10 @@ import { InvoiceItem } from './InvoiceItem.js';
 import { Expense } from './Expense.js';
 import { PurchaseOrder } from './PurchaseOrder.js';
 import { PurchaseOrderItem } from './PurchaseOrderItem.js';
+import { StaffMember } from './StaffMember.js';
+import { Payrun } from './Payrun.js';
+import { PayrunItem } from './PayrunItem.js';
+import { SuperContribution } from './SuperContribution.js';
 
 // User <-> Workspace (through WorkspaceMember)
 User.belongsToMany(Workspace, {
@@ -172,6 +176,26 @@ PurchaseOrderItem.belongsTo(PurchaseOrder, { foreignKey: 'purchase_order_id' });
 PurchaseOrderItem.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
 Workspace.hasMany(PurchaseOrderItem, { foreignKey: 'workspace_id' });
 
+// ─── Payroll (EPIC 9) ───
+
+// Staff members
+Workspace.hasMany(StaffMember, { foreignKey: 'workspace_id', as: 'staffMembers' });
+StaffMember.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+
+// Pay runs + line items (one line per staff member)
+Workspace.hasMany(Payrun, { foreignKey: 'workspace_id', as: 'payruns' });
+Payrun.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+Payrun.hasMany(PayrunItem, { foreignKey: 'payrun_id', as: 'items' });
+PayrunItem.belongsTo(Payrun, { foreignKey: 'payrun_id' });
+PayrunItem.belongsTo(StaffMember, { foreignKey: 'staff_member_id', as: 'staffMember' });
+Workspace.hasMany(PayrunItem, { foreignKey: 'workspace_id' });
+
+// Superannuation contributions
+Workspace.hasMany(SuperContribution, { foreignKey: 'workspace_id', as: 'superContributions' });
+SuperContribution.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+SuperContribution.belongsTo(StaffMember, { foreignKey: 'staff_member_id', as: 'staffMember' });
+SuperContribution.belongsTo(Payrun, { foreignKey: 'payrun_id', as: 'payrun' });
+
 const db = {
   sequelize,
   User,
@@ -202,6 +226,10 @@ const db = {
   Expense,
   PurchaseOrder,
   PurchaseOrderItem,
+  StaffMember,
+  Payrun,
+  PayrunItem,
+  SuperContribution,
 };
 
 export { db };
