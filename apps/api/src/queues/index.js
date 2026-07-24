@@ -24,13 +24,14 @@ export const QUEUE_NAMES = {
 export const campaignQueue = new Queue(QUEUE_NAMES.campaign, { connection: bullConnection });
 export const dripQueue = new Queue(QUEUE_NAMES.drip, { connection: bullConnection });
 
-/** Enqueue a campaign fan-out. jobId keyed by campaign so re-sends dedupe. */
+/** Enqueue a campaign fan-out. jobId keyed by campaign so re-sends dedupe.
+ * BullMQ forbids ':' in custom job ids, so ids use '-' separators. */
 export async function enqueueCampaignSend(workspaceId, campaignId) {
   return campaignQueue.add(
     'send',
     { workspaceId, campaignId },
     {
-      jobId: `campaign-send:${campaignId}`,
+      jobId: `campaign-send-${campaignId}`,
       attempts: 3,
       backoff: { type: 'exponential', delay: 5000 },
       removeOnComplete: true,
@@ -40,7 +41,8 @@ export async function enqueueCampaignSend(workspaceId, campaignId) {
 }
 
 export function dripJobId(userId, step) {
-  return `drip:${userId}:${step}`;
+  // BullMQ custom job ids cannot contain ':'.
+  return `drip-${userId}-${step}`;
 }
 
 /**
