@@ -67,7 +67,10 @@ async function resolveAudience(workspaceId, campaign) {
   const consented = (c) => c.marketing_consent && !c.unsubscribed_at;
 
   let customers;
-  if (!campaign.segment_id) {
+  // `all_customers` is an explicit broadcast to everyone consented — ignore any
+  // segment that may be stored on the row. A campaign with no segment behaves
+  // the same way.
+  if (campaign.trigger === 'all_customers' || !campaign.segment_id) {
     customers = await Customer.findAll({
       where: { workspace_id: workspaceId, marketing_consent: true, unsubscribed_at: null },
     });

@@ -10,11 +10,13 @@ export const CampaignChannelEnum = z.enum(['email', 'sms']);
 // land; for now only `manual` campaigns are dispatched by the worker.
 export const CampaignStatusEnum = z.enum(['draft', 'scheduled', 'sending', 'sent', 'paused', 'failed']);
 
-// What kicks a campaign off. Only `manual` (one-off broadcast) is wired
-// to the send worker today; the recurring triggers are stored for the
-// automations UI and a future event-driven dispatcher.
+// What kicks a campaign off. `manual` (one-off broadcast) and `all_customers`
+// (broadcast to every consented customer, ignoring any segment) are wired to
+// the send worker today; the recurring triggers are stored for the automations
+// UI and a future event-driven dispatcher.
 export const CampaignTriggerEnum = z.enum([
   'manual',
+  'all_customers',
   'new_customer',
   'first_order',
   'order_confirmation',

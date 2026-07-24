@@ -19,6 +19,9 @@ apps/web/.env.*.local
 .env.local
 .env.*.local
 
+# Claude Code local settings (per-developer)
+.claude/settings.local.json
+
 # Build output
 dist/
 build/

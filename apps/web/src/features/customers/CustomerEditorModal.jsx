@@ -18,6 +18,7 @@ export function CustomerEditorModal({ open, onClose, customer, onSubmit, busy })
   const [phone, setPhone] = useState('');
   const [location, setLocation] = useState('');
   const [segment, setSegment] = useState('retail');
+  const [marketingConsent, setMarketingConsent] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -29,6 +30,7 @@ export function CustomerEditorModal({ open, onClose, customer, onSubmit, busy })
     // modal too rather than splitting into city/state inputs.
     setLocation(customer?.city || '');
     setSegment(customer?.segment || 'retail');
+    setMarketingConsent(!!customer?.marketing_consent);
   }, [open, customer]);
 
   const valid = useMemo(
@@ -46,6 +48,7 @@ export function CustomerEditorModal({ open, onClose, customer, onSubmit, busy })
       phone: phone.trim() || undefined,
       city: location.trim() || undefined,
       segment,
+      marketing_consent: marketingConsent,
     });
   };
 
@@ -127,6 +130,21 @@ export function CustomerEditorModal({ open, onClose, customer, onSubmit, busy })
             />
           </div>
         </div>
+
+        <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 p-3 cursor-pointer hover:bg-slate-50">
+          <input
+            type="checkbox"
+            checked={marketingConsent}
+            onChange={(e) => setMarketingConsent(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-slate-300"
+          />
+          <span className="text-sm">
+            <span className="font-medium text-slate-800">Marketing consent</span>
+            <span className="block text-[12px] text-slate-500">
+              Customer agreed to receive marketing email/SMS. Required to include them in campaigns.
+            </span>
+          </span>
+        </label>
       </div>
     </Modal>
   );

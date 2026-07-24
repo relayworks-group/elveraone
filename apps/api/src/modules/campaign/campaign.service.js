@@ -106,8 +106,8 @@ export const campaignService = {
     if (campaign.status === 'sent') {
       throw new ConflictError('Campaign has already been sent');
     }
-    if (campaign.trigger !== 'manual') {
-      throw new ValidationError('Only one-off (manual) campaigns can be sent directly');
+    if (campaign.trigger !== 'manual' && campaign.trigger !== 'all_customers') {
+      throw new ValidationError('Only one-off campaigns can be sent directly');
     }
     if (campaign.channel === 'email' && !campaign.subject) {
       throw new ValidationError('Email campaigns need a subject before sending');

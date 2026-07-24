@@ -43,6 +43,8 @@ function project(row) {
     source: r.source,
     notes: r.notes,
     last_contact_date: r.last_contact_date,
+    marketing_consent: !!r.marketing_consent,
+    unsubscribed_at: r.unsubscribed_at,
     total_spent: Number(r.total_spent),
     orders_count: Number(r.orders_count),
     last_order_at: r.last_order_at,
@@ -89,6 +91,14 @@ export const customerService = {
         source: data.source || null,
         notes: blankToNull(data.notes),
         last_contact_date: data.last_contact_date || null,
+        // Record the consent decision (and its provenance) when opting in.
+        ...(data.marketing_consent
+          ? {
+              marketing_consent: true,
+              marketing_consent_at: new Date(),
+              marketing_consent_source: 'manual',
+            }
+          : {}),
       });
       // Backfill stats from any orders that already match this email
       // — common when the storefront has been running a while.
@@ -117,6 +127,14 @@ export const customerService = {
     if (data.notes !== undefined) next.notes = blankToNull(data.notes);
     if (data.last_contact_date !== undefined) {
       next.last_contact_date = data.last_contact_date || null;
+    }
+    if (data.marketing_consent !== undefined) {
+      next.marketing_consent = !!data.marketing_consent;
+      // Stamp when/how consent was granted; leave the historical record on opt-out.
+      if (data.marketing_consent) {
+        next.marketing_consent_at = new Date();
+        next.marketing_consent_source = 'manual';
+      }
     }
 
     try {
