@@ -38,6 +38,13 @@ const Crm = lazy(() => import('@/features/crm/Crm').then((m) => ({ default: m.Cr
 const Campaigns = lazy(() =>
   import('@/features/campaigns/Campaigns').then((m) => ({ default: m.Campaigns })),
 );
+const Expenses = lazy(() =>
+  import('@/features/expenses/Expenses').then((m) => ({ default: m.Expenses })),
+);
+const PurchaseOrders = lazy(() =>
+  import('@/features/purchase-orders/PurchaseOrders').then((m) => ({ default: m.PurchaseOrders })),
+);
+const Pos = lazy(() => import('@/features/pos/Pos').then((m) => ({ default: m.Pos })));
 const Unsubscribe = lazy(() => import('@/features/Unsubscribe').then((m) => ({ default: m.Unsubscribe })));
 // Public, visitor-facing storefront site (no auth). Self-contained nested router.
 const PublicStore = lazy(() =>
@@ -124,7 +131,22 @@ function AppRoutes() {
               </Suspense>
             }
           />
-          <Route path="/expenses" element={<Placeholder title="Expenses" />} />
+          <Route
+            path="/expenses"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Expenses />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/purchase-orders"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <PurchaseOrders />
+              </Suspense>
+            }
+          />
           <Route path="/inventory" element={<Placeholder title="Inventory" />} />
           <Route
             path="/products"
@@ -168,7 +190,14 @@ function AppRoutes() {
           />
           <Route path="/orders" element={<Placeholder title="Orders" />} />
           <Route path="/invoices" element={<Placeholder title="Invoices" />} />
-          <Route path="/pos" element={<Placeholder title="Point of Sale" />} />
+          <Route
+            path="/pos"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Pos />
+              </Suspense>
+            }
+          />
           <Route path="/banking" element={<Placeholder title="Banking" />} />
           <Route path="/accounts" element={<Placeholder title="Chart of Accounts" />} />
           <Route path="/reports" element={<Placeholder title="Reports" />} />
