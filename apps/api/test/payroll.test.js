@@ -55,10 +55,9 @@ describe('Staff PII encryption', () => {
     expect(res.body.data.bank_account_set).toBe(true);
 
     // The stored column is ciphertext (versioned v1: prefix), not the raw TFN.
-    const [rows] = await sequelize.query(
-      'SELECT tfn_encrypted FROM staff_members WHERE workspace_id = ?',
-      { replacements: [wsId] },
-    );
+    const [rows] = await sequelize.query('SELECT tfn_encrypted FROM staff_members WHERE workspace_id = ?', {
+      replacements: [wsId],
+    });
     expect(rows[0].tfn_encrypted).toMatch(/^v1:/);
     expect(rows[0].tfn_encrypted).not.toContain('123456782');
   });
@@ -99,19 +98,13 @@ describe('Pay run lifecycle + posting', () => {
     const payrunId = created.body.data.id;
     expect(created.body.data.items).toHaveLength(1);
 
-    const processed = await agent
-      .post(`/v1/payroll/payruns/${payrunId}/process`)
-      .set(H(wsId))
-      .expect(200);
+    const processed = await agent.post(`/v1/payroll/payruns/${payrunId}/process`).set(H(wsId)).expect(200);
     const pr = processed.body.data;
     expect(pr.status).toBe('processed');
     expect(Number(pr.total_gross)).toBeCloseTo(3000, 2); // 78000 / 26
     expect(Number(pr.total_super)).toBeCloseTo(360, 2); // 12%
     expect(Number(pr.total_tax)).toBeGreaterThan(0);
-    expect(Number(pr.total_net)).toBeCloseTo(
-      Number(pr.total_gross) - Number(pr.total_tax),
-      2,
-    );
+    expect(Number(pr.total_net)).toBeCloseTo(Number(pr.total_gross) - Number(pr.total_tax), 2);
 
     // Journal balances: Σdebits === Σcredits, and wages expense == gross.
     const [lines] = await sequelize.query(

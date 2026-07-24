@@ -48,15 +48,11 @@ describe('calculatePaygWithholding (per pay period)', () => {
   });
 
   test('no-TFN staff have a flat 47% withheld per period', () => {
-    expect(
-      calculatePaygWithholding({ gross: 1000, payFrequency: 'weekly', taxScale: '4' }),
-    ).toBe(470);
+    expect(calculatePaygWithholding({ gross: 1000, payFrequency: 'weekly', taxScale: '4' })).toBe(470);
   });
 
   test('low weekly earnings below the thresholds withhold nothing', () => {
-    expect(
-      calculatePaygWithholding({ gross: 300, payFrequency: 'weekly', taxScale: '2' }),
-    ).toBe(0);
+    expect(calculatePaygWithholding({ gross: 300, payFrequency: 'weekly', taxScale: '2' })).toBe(0);
   });
 
   test('zero / negative gross withholds nothing', () => {
@@ -64,14 +60,22 @@ describe('calculatePaygWithholding (per pay period)', () => {
   });
 
   test('unknown frequency throws', () => {
-    expect(() =>
-      calculatePaygWithholding({ gross: 100, payFrequency: 'daily', taxScale: '2' }),
-    ).toThrow();
+    expect(() => calculatePaygWithholding({ gross: 100, payFrequency: 'daily', taxScale: '2' })).toThrow();
   });
 
   test('unknown financial year falls back to the latest table', () => {
-    const a = calculatePaygWithholding({ gross: 2000, payFrequency: 'fortnightly', taxScale: '2', financialYear: '2099-00' });
-    const b = calculatePaygWithholding({ gross: 2000, payFrequency: 'fortnightly', taxScale: '2', financialYear: '2025-26' });
+    const a = calculatePaygWithholding({
+      gross: 2000,
+      payFrequency: 'fortnightly',
+      taxScale: '2',
+      financialYear: '2099-00',
+    });
+    const b = calculatePaygWithholding({
+      gross: 2000,
+      payFrequency: 'fortnightly',
+      taxScale: '2',
+      financialYear: '2025-26',
+    });
     expect(a).toBe(b);
   });
 });

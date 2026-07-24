@@ -38,9 +38,7 @@ function b64urlDecode(str) {
 function deriveWorkspaceKey(workspaceId) {
   const master = config.masterEncryptionKey;
   if (!master) {
-    throw new Error(
-      'MASTER_ENCRYPTION_KEY is not configured — cannot encrypt/decrypt sensitive fields',
-    );
+    throw new Error('MASTER_ENCRYPTION_KEY is not configured — cannot encrypt/decrypt sensitive fields');
   }
   if (!workspaceId) {
     throw new Error('workspaceId is required to derive an encryption key');

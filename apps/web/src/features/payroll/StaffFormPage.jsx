@@ -180,7 +180,10 @@ export function StaffFormPage({ staff, onCancel, onSave, saving }) {
           Stored encrypted and never shown again. Leave blank to keep the existing value.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Tax file number" hint={staff?.tfn_set ? 'Currently set — leave blank to keep' : undefined}>
+          <Field
+            label="Tax file number"
+            hint={staff?.tfn_set ? 'Currently set — leave blank to keep' : undefined}
+          >
             <Input {...register('tfn')} placeholder={staff?.tfn_set ? '•••• (set)' : '123456789'} />
           </Field>
           <Field label="Account name">
@@ -190,7 +193,10 @@ export function StaffFormPage({ staff, onCancel, onSave, saving }) {
             <Input {...register('bank_bsb')} placeholder={staff?.bank_bsb_set ? '••••••' : '123-456'} />
           </Field>
           <Field label="Account number" hint={staff?.bank_account_set ? 'Currently set' : undefined}>
-            <Input {...register('bank_account')} placeholder={staff?.bank_account_set ? '••••••' : '12345678'} />
+            <Input
+              {...register('bank_account')}
+              placeholder={staff?.bank_account_set ? '••••••' : '12345678'}
+            />
           </Field>
         </div>
       </Card>
