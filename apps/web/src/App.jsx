@@ -34,6 +34,13 @@ const Discounts = lazy(() =>
 const Storefront = lazy(() =>
   import('@/features/storefront/Storefront').then((m) => ({ default: m.Storefront })),
 );
+const Crm = lazy(() => import('@/features/crm/Crm').then((m) => ({ default: m.Crm })));
+const Campaigns = lazy(() =>
+  import('@/features/campaigns/Campaigns').then((m) => ({ default: m.Campaigns })),
+);
+const Unsubscribe = lazy(() =>
+  import('@/features/Unsubscribe').then((m) => ({ default: m.Unsubscribe })),
+);
 // Public, visitor-facing storefront site (no auth). Self-contained nested router.
 const PublicStore = lazy(() =>
   import('@/features/public-store/PublicStoreRoutes').then((m) => ({ default: m.PublicStoreRoutes })),
@@ -129,8 +136,22 @@ function AppRoutes() {
               </Suspense>
             }
           />
-          <Route path="/customers" element={<Placeholder title="Customers" />} />
-          <Route path="/campaigns" element={<Placeholder title="Email & SMS" />} />
+          <Route
+            path="/customers"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Crm />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/campaigns"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Campaigns />
+              </Suspense>
+            }
+          />
           <Route
             path="/storefront"
             element={
@@ -177,6 +198,15 @@ function AppRoutes() {
         element={
           <Suspense fallback={<RouteFallback />}>
             <Landing />
+          </Suspense>
+        }
+      />
+      {/* Public marketing unsubscribe confirmation (token in the URL). */}
+      <Route
+        path="/unsubscribe"
+        element={
+          <Suspense fallback={<RouteFallback />}>
+            <Unsubscribe />
           </Suspense>
         }
       />
