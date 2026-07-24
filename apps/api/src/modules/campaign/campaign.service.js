@@ -50,10 +50,9 @@ export const campaignService = {
   },
 
   async remove(workspaceId, id) {
-    const existing = await this.getById(workspaceId, id);
-    if (existing.status === 'sending') {
-      throw new ConflictError('A campaign that is currently sending cannot be deleted');
-    }
+    await this.getById(workspaceId, id); // ownership check
+    // Soft-delete is safe at any status: if a send is genuinely in flight,
+    // the worker simply finds no campaign and the job ends without effect.
     await campaignRepository.softDelete(id, workspaceId);
     return { id, deleted: true };
   },
@@ -72,7 +71,14 @@ export const campaignService = {
     if (campaign.status === 'sent') throw new ConflictError('Campaign has already been sent');
 
     await campaignRepository.update(id, workspaceId, { status: 'sending' });
-    await dispatchSend(workspaceId, id);
+    try {
+      await dispatchSend(workspaceId, id);
+    } catch (err) {
+      // Enqueue failed — revert so the campaign isn't stranded in 'sending'
+      // and can be edited/re-sent.
+      await campaignRepository.update(id, workspaceId, { status: 'draft' });
+      throw err;
+    }
     return this.getById(workspaceId, id);
   },
 
