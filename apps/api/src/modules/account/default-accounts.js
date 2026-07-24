@@ -19,6 +19,7 @@ export const SYSTEM_CODES = {
   COGS: '5000',
   GENERAL_EXPENSE: '6000',
   WAGES_EXPENSE: '6200',
+  SUPER_EXPENSE: '6250',
 };
 
 export const DEFAULT_ACCOUNTS = [
@@ -50,6 +51,7 @@ export const DEFAULT_ACCOUNTS = [
   { code: '6000', name: 'General Expenses', type: 'expense', is_system: true },
   { code: '6100', name: 'Rent', type: 'expense', is_system: false },
   { code: '6200', name: 'Wages & Salaries', type: 'expense', is_system: true },
+  { code: '6250', name: 'Superannuation Expense', type: 'expense', is_system: true },
   { code: '6300', name: 'Bank Fees', type: 'expense', is_system: false },
   { code: '6400', name: 'Marketing & Advertising', type: 'expense', is_system: false },
   { code: '6500', name: 'Office Supplies', type: 'expense', is_system: false },
