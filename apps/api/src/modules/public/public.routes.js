@@ -14,4 +14,8 @@ publicRoutes.get('/products', publicController.listProducts);
 publicRoutes.get('/products/:slug', publicController.getProduct);
 publicRoutes.get('/categories', publicController.listCategories);
 
+// CRM marketing (EPIC 7): unsubscribe + Twilio inbound STOP webhook.
+publicRoutes.get('/unsubscribe', publicController.unsubscribe);
+publicRoutes.post('/sms/inbound', publicController.smsInbound);
+
 export { publicRoutes };
