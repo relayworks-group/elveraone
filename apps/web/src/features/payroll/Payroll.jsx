@@ -25,6 +25,16 @@ const TABS = [
   { id: 'super', label: 'Superannuation', icon: I.piggy, path: '/payroll/super' },
 ];
 
+/** Turn an API error into a readable message, naming the offending field(s). */
+function errMessage(err, fallback) {
+  const fields = err?.details?.fieldErrors;
+  if (fields) {
+    const first = Object.entries(fields).find(([, msgs]) => msgs?.length);
+    if (first) return `${first[0].replace(/_/g, ' ')}: ${first[1][0]}`;
+  }
+  return err?.message || fallback;
+}
+
 function tabFromPath(pathname) {
   if (pathname.startsWith('/payroll/payruns')) return 'payruns';
   if (pathname.startsWith('/payroll/super')) return 'super';
@@ -90,7 +100,7 @@ function StaffSection({ workspaceId }) {
       }
       setRoute(null);
     } catch (err) {
-      toast.error(err.message || 'Failed to save staff member');
+      toast.error(errMessage(err, 'Failed to save staff member'));
     }
   };
 
@@ -154,7 +164,7 @@ function PayrunsSection({ workspaceId }) {
       toast.success('Draft pay run created');
       setRoute({ mode: 'detail', id: res?.data?.id });
     } catch (err) {
-      toast.error(err.message || 'Failed to create pay run');
+      toast.error(errMessage(err, 'Failed to create pay run'));
     }
   };
 
