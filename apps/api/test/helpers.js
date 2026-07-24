@@ -22,6 +22,11 @@ export async function resetDb() {
     'customer_segment_members',
     'customer_interactions',
     'customer_segments',
+    // Payroll (children before parents; contributions + items reference payruns/staff).
+    'super_contributions',
+    'payrun_items',
+    'payruns',
+    'staff_members',
     // EPIC 8 + accounting (children before parents; transactions reference
     // journal_entries + accounts, so they go first).
     'transactions',
