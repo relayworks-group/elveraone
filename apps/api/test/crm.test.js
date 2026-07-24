@@ -111,7 +111,11 @@ describe('Customer segments', () => {
     const alice = await createUser();
     const wsA = await createWorkspace(alice.agent);
     await addCustomer(alice.agent, wsA.id, { name: 'VIP', email: 'vip@example.com', tags: ['vip'] });
-    await addCustomer(alice.agent, wsA.id, { name: 'Regular', email: 'reg@example.com', tags: ['newsletter'] });
+    await addCustomer(alice.agent, wsA.id, {
+      name: 'Regular',
+      email: 'reg@example.com',
+      tags: ['newsletter'],
+    });
 
     const seg = await alice.agent
       .post('/v1/customer-segments')
@@ -173,12 +177,19 @@ describe('Campaigns: create, send, results', () => {
     const id = created.body.data.id;
 
     // In the test env the fan-out runs inline (noop email transport).
-    const sent = await alice.agent.post(`/v1/campaigns/${id}/send`).set('X-Workspace-Id', wsA.id).send({}).expect(200);
+    const sent = await alice.agent
+      .post(`/v1/campaigns/${id}/send`)
+      .set('X-Workspace-Id', wsA.id)
+      .send({})
+      .expect(200);
     expect(sent.body.data.status).toBe('sent');
     expect(sent.body.data.recipients_count).toBe(3);
     expect(sent.body.data.sent_count).toBe(2); // the no-email customer is skipped
 
-    const sends = await alice.agent.get(`/v1/campaigns/${id}/sends`).set('X-Workspace-Id', wsA.id).expect(200);
+    const sends = await alice.agent
+      .get(`/v1/campaigns/${id}/sends`)
+      .set('X-Workspace-Id', wsA.id)
+      .expect(200);
     const statuses = sends.body.data.map((s) => s.status).sort();
     expect(statuses).toEqual(['sent', 'sent', 'skipped']);
 
@@ -212,7 +223,9 @@ describe('Public unsubscribe', () => {
     const token = signUnsubscribeToken({ customer_id: c.id, workspace_id: wsA.id, channel: 'email' });
 
     // Public endpoint — no auth headers.
-    const unsub = await alice.agent.get(`/v1/public/unsubscribe?token=${encodeURIComponent(token)}`).expect(200);
+    const unsub = await alice.agent
+      .get(`/v1/public/unsubscribe?token=${encodeURIComponent(token)}`)
+      .expect(200);
     expect(unsub.body.data.unsubscribed).toBe(true);
 
     const reloaded = await alice.agent.get(`/v1/customers/${c.id}`).set('X-Workspace-Id', wsA.id).expect(200);

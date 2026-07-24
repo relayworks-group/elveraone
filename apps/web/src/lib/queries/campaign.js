@@ -43,7 +43,8 @@ export function useCampaignSends(workspaceId, id) {
 export function useCreateCampaign(workspaceId) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (values) => api('/campaigns', { method: 'POST', headers: wsHeaders(workspaceId), body: values }),
+    mutationFn: (values) =>
+      api('/campaigns', { method: 'POST', headers: wsHeaders(workspaceId), body: values }),
     onSuccess: () => qc.invalidateQueries({ queryKey: cKey(workspaceId) }),
   });
 }
