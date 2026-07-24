@@ -274,8 +274,10 @@ export async function postPurchaseReceipt(
 
 /**
  * payrun.processed — wages accrued for a pay run (Epic 9.3).
- * Dr Wages Expense (gross); Cr PAYG Withholding Payable (tax);
- * Cr Superannuation Payable (super); Cr Wages Payable (net take-home).
+ * Dr Wages Expense (gross) + Dr Super Expense (super);
+ * Cr PAYG Withholding Payable (tax); Cr Superannuation Payable (super);
+ * Cr Wages Payable (net take-home). Super is an employer cost on top of gross,
+ * so it is both an expense (debit) and a liability to the fund (credit).
  */
 export async function postPayrun(workspaceId, { payrun, entry_date, created_by }, t) {
   const ctx = await getBusinessContext(workspaceId, t);
@@ -302,7 +304,14 @@ export async function postPayrun(workspaceId, { payrun, entry_date, created_by }
     lines.push({ account_id: paygPayable.id, debit: 0, credit: tax, description: 'PAYG withholding' });
   }
   if (superAmt > 0) {
+    const superExpense = await resolveSystemAccount(workspaceId, SYSTEM_CODES.SUPER_EXPENSE, t);
     const superPayable = await resolveSystemAccount(workspaceId, SYSTEM_CODES.SUPER_PAYABLE, t);
+    lines.push({
+      account_id: superExpense.id,
+      debit: superAmt,
+      credit: 0,
+      description: 'Superannuation expense',
+    });
     lines.push({
       account_id: superPayable.id,
       debit: 0,
