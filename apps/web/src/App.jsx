@@ -38,9 +38,7 @@ const Crm = lazy(() => import('@/features/crm/Crm').then((m) => ({ default: m.Cr
 const Campaigns = lazy(() =>
   import('@/features/campaigns/Campaigns').then((m) => ({ default: m.Campaigns })),
 );
-const Expenses = lazy(() =>
-  import('@/features/expenses/Expenses').then((m) => ({ default: m.Expenses })),
-);
+const Expenses = lazy(() => import('@/features/expenses/Expenses').then((m) => ({ default: m.Expenses })));
 const PurchaseOrders = lazy(() =>
   import('@/features/purchase-orders/PurchaseOrders').then((m) => ({ default: m.PurchaseOrders })),
 );
