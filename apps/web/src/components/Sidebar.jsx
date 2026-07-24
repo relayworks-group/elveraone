@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { useUnpaidInvoiceCount } from '@/lib/queries/invoice';
 import { Logo } from '@/components/ui/logo';
 import { Avatar } from '@/components/ui/avatar';
 import { I } from '@/components/ui/icon';
@@ -20,6 +21,7 @@ const NAV_SECTIONS = [
     label: 'Purchasing',
     items: [
       { label: 'Expenses', icon: I.receipt, path: '/expenses' },
+      { label: 'Purchase orders', icon: I.truck, path: '/purchase-orders' },
       { label: 'Inventory', icon: I.boxes, path: '/inventory' },
     ],
   },
@@ -50,13 +52,9 @@ const NAV_SECTIONS = [
     ],
   },
   {
-    label: 'Payroll',
+    label: 'People',
     requireStaff: true,
-    items: [
-      { label: 'Staff members', icon: I.users, path: '/payroll/staff' },
-      { label: 'Payrun', icon: I.banknote, path: '/payroll/payruns' },
-      { label: 'Superannuation', icon: I.piggy, path: '/payroll/super' },
-    ],
+    items: [{ label: 'Payroll', icon: I.banknote, path: '/payroll' }],
   },
 ];
 
@@ -259,11 +257,16 @@ export function Sidebar({ collapsed = false, onClose, onItemSelect }) {
   // TODO: fetch businessSettings to check is_gst_registered and has_staff
   const businessSettings = { is_gst_registered: true, has_staff: true };
 
-  // TODO: replace with real counts from a /workspaces/nav-counts endpoint.
-  // For now, mirror the design's static badges so the UI is wired end-to-end.
+  // Real unpaid-invoice count from the API (sent + partial + overdue).
+  // Polls every 60s so a freshly-paid invoice updates the badge.
+  // getStarted + bankingUnreconciled stay placeholder until their
+  // backends ship.
+  const unpaidInvoicesQ = useUnpaidInvoiceCount(currentWorkspace?.id);
+  const invoicesUnpaid = unpaidInvoicesQ.data ?? null;
   const badges = {
     getStarted: 3,
-    invoicesUnpaid: 4,
+    // Hide the badge when zero so we don't show "0" next to Invoices.
+    invoicesUnpaid: invoicesUnpaid && invoicesUnpaid > 0 ? invoicesUnpaid : null,
     bankingUnreconciled: 47,
   };
 

@@ -169,8 +169,12 @@ export const DiscountCodeCreateSchema = z
     usage_limit: z
       .preprocess((v) => (v === '' || v == null ? null : v), z.coerce.number().int().positive().nullable())
       .optional(),
-    start_date: z.coerce.date().nullable().optional(),
-    expiry_date: z.coerce.date().nullable().optional(),
+    start_date: z
+      .preprocess((v) => (v === '' || v == null ? null : v), z.coerce.date().nullable())
+      .optional(),
+    expiry_date: z
+      .preprocess((v) => (v === '' || v == null ? null : v), z.coerce.date().nullable())
+      .optional(),
     is_active: z.boolean().optional().default(true),
     description: z.string().trim().max(255).optional().nullable(),
     customer_segment: z.string().trim().max(64).optional().nullable(),
@@ -181,8 +185,6 @@ export const DiscountCodeCreateSchema = z
     gift_product_ids: GiftProductIds,
     gift_quantity: GiftQuantity,
     eligible_customer_emails: EligibleCustomerEmails,
-    // Legacy boolean — derived from combine_mode at save-time. Kept here so
-    // existing API callers that still send `combinable` are accepted.
     combinable: z.boolean().optional().default(false),
     combine_mode: CombineModeSchema.optional().default('none'),
     excluded_code_ids: ExcludedCodeIds,
@@ -217,14 +219,9 @@ export const DiscountCodeUpdateSchema =
         path: ['value'],
       },
     )
-    // Scope check only fires when applies_to is present in the patch — a
-    // partial update that doesn't touch scope is allowed.
     .refine((d) => (d.applies_to == null ? true : scopeIsConsistent(d)), scopeIssue)
-    // Free-gift check only when type is included in the patch.
     .refine((d) => (d.type == null ? true : freeGiftConfigOk(d)), freeGiftIssue)
-    // Combine-mode check only when combine_mode is in the patch.
     .refine((d) => (d.combine_mode == null ? true : combineModeConfigOk(d)), combineModeIssue)
-    // Per-customer check only when per_customer_rule is in the patch.
     .refine((d) => (d.per_customer_rule == null ? true : perCustomerRuleOk(d)), perCustomerIssue);
 
 export const DiscountCodeQuerySchema = z.object({
@@ -233,6 +230,46 @@ export const DiscountCodeQuerySchema = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().int().positive().max(200).optional().default(50),
 });
+
+// Public validation payload. Client sends product ids + quantities only —
+// the server resolves unit prices and scope eligibility from trusted state.
+// `customer_email` is optional; when present, manual eligibility and
+// per-customer rules can be evaluated. The endpoint NEVER increments
+// `times_used` — that happens in the checkout/finalisation path.
+export const DiscountValidateLineSchema = z.object({
+  product_id: Ulid,
+  variation_id: Ulid.optional().nullable(),
+  qty: z.coerce.number().int().min(1).max(999),
+});
+
+export const DiscountValidateRequestSchema = z.object({
+  code: DiscountCodeString,
+  lines: z.array(DiscountValidateLineSchema).min(1).max(200),
+  customer_email: EmailString.optional().nullable(),
+  channel: z.enum(['storefront', 'pos', 'wholesale']).optional().default('storefront'),
+});
+
+// Same as validate but without a code — previews the best automatic discount
+// for a cart so the storefront can show it before checkout.
+export const AutoDiscountRequestSchema = z.object({
+  lines: z.array(DiscountValidateLineSchema).min(1).max(200),
+  customer_email: EmailString.optional().nullable(),
+  channel: z.enum(['storefront', 'pos', 'wholesale']).optional().default('storefront'),
+});
+
+// Typed reasons. Order roughly matches the gating order in the service —
+// the most-specific reason wins (e.g. `inactive` before `expired`).
+export const DiscountValidateReasonEnum = z.enum([
+  'not_found',
+  'inactive',
+  'not_started',
+  'expired',
+  'exhausted',
+  'channel_not_allowed',
+  'customer_not_eligible',
+  'minimum_not_met',
+  'no_eligible_lines',
+]);
 
 export const DiscountTypeEnum = DiscountTypeSchema;
 export const AppliesToEnum = AppliesToSchema;
@@ -422,8 +459,6 @@ export function applyDiscountToLines(discount, lines) {
   } else if (discount.type === 'fixed') {
     discount_amount = Math.min(Number(discount.value) || 0, eligible_subtotal);
   } else if (discount.type === 'free_gift') {
-    // Free gifts gate on the full cart subtotal vs minimum_order, not the
-    // scope subtotal — the gift is a reward for total spend.
     const cart_subtotal = safeLines.reduce(
       (s, ln) => s + Number(ln.unit_price || 0) * Number(ln.qty || 0),
       0,
@@ -435,8 +470,17 @@ export function applyDiscountToLines(discount, lines) {
         (product_id) => ({ product_id, qty }),
       );
     }
+  } else if (discount.type === 'bogo') {
+    const units = [];
+    for (const ln of eligibleLines) {
+      const n = Math.max(0, Math.floor(Number(ln.qty) || 0));
+      for (let k = 0; k < n; k += 1) units.push(Number(ln.unit_price || 0));
+    }
+    units.sort((a, b) => a - b);
+    const freeCount = Math.floor(units.length / 2);
+    const free = units.slice(0, freeCount).reduce((s, p) => s + p, 0);
+    discount_amount = Math.round(free * 100) / 100;
   }
-  // free_shipping / bogo handled by the checkout service when it lands.
 
   return { eligible_subtotal, discount_amount, gift_lines };
 }

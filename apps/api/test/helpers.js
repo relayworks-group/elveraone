@@ -16,11 +16,27 @@ import { redis } from '../src/lib/redis.js';
  */
 export async function resetDb() {
   // FK-aware truncation order: children first.
+  // Order matters — child rows before parents. Accounting tables
+  // truncate first so each posting test starts with an empty ledger.
   const tables = [
+    // Sales chain first — invoice_payments / invoices carry FKs to accounts
+    // and orders, so they must go before `accounts` and `orders` below, or a
+    // suite that leaves an order/invoice behind blocks the next suite's
+    // `DELETE FROM accounts` with a foreign-key violation.
+    'invoice_payments',
+    'invoice_events',
+    'invoice_items',
+    'invoices',
+    'order_items',
+    'orders',
+    'journal_entries',
+    'journals',
+    'accounts',
     'products',
     'workspace_invites',
     'workspace_members',
     'business_settings',
+    'store_settings',
     'workspaces',
     'users',
   ];

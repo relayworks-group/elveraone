@@ -103,3 +103,61 @@ export async function api(path, options = {}) {
 
   return data;
 }
+
+/**
+ * Fetch a binary endpoint and return a Blob — used for PDF / file
+ * downloads where we need to send the workspace header (so a plain
+ * `<a href>` won't work) but don't want JSON parsing.
+ *
+ * On 401 we attempt the same refresh-and-retry the JSON `api()` does,
+ * so a stale access cookie doesn't surface as a broken download.
+ */
+export async function apiBlob(path, options = {}) {
+  const doFetch = () =>
+    fetch(`${API_URL}${path}`, {
+      method: options.method || 'GET',
+      credentials: 'include',
+      // Binary downloads (invoice PDFs) reflect mutable state behind a stable
+      // URL — never serve a stale cached copy after the template/status changes.
+      cache: 'no-store',
+      headers: { ...(options.headers || {}) },
+    });
+
+  let res = await doFetch();
+  const isAuthBypass = AUTH_BYPASS_PATHS.some((p) => path.startsWith(p));
+  if (res.status === 401 && !isAuthBypass) {
+    const refreshed = await tryRefresh();
+    if (refreshed) res = await doFetch();
+    if (res.status === 401) fireSessionExpired();
+  }
+  if (!res.ok) {
+    let message = `Download failed (${res.status})`;
+    try {
+      const body = await res.json();
+      message = body?.error?.message || message;
+    } catch {
+      // non-JSON error body — keep the generic message
+    }
+    const error = new Error(message);
+    error.status = res.status;
+    throw error;
+  }
+  return res.blob();
+}
+
+/**
+ * Trigger a browser download of `blob` with the given filename. Uses
+ * a one-shot object URL + temporary anchor — works on every browser
+ * we care about and doesn't leak the URL.
+ */
+export function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // Revoke after the browser has had a chance to start the download.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

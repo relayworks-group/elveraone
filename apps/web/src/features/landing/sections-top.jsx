@@ -1,8 +1,7 @@
-import { cn } from '@/lib/cn';
 import { appUrl } from '@/lib/host';
-import { Logo, Btn, Badge } from './atoms';
+import { Logo, Btn } from './atoms';
 import { I } from './icons';
-import { DashboardMock, StorefrontMock, POSCard, ReconcileCard } from './product-visuals';
+import { DashboardMock } from './product-visuals';
 
 export function Nav() {
   return (
@@ -14,10 +13,13 @@ export function Nav() {
             { l: 'Product', href: '#modules' },
             { l: 'Features', href: '#features' },
             { l: 'Pricing', href: '#pricing' },
-            { l: 'Customers', href: '#customers' },
             { l: 'Compare', href: '#compare' },
           ].map((item) => (
-            <a key={item.l} href={item.href} className="hover:opacity-70 transition-opacity text-slate-700">
+            <a
+              key={item.l}
+              href={item.href}
+              className="hover:opacity-70 transition-opacity flex items-center gap-1 text-slate-700"
+            >
               {item.l}
             </a>
           ))}
@@ -51,31 +53,18 @@ export function Hero() {
         }}
       />
 
-      <div className="relative max-w-7xl mx-auto px-6 md:px-10 pt-16 md:pt-20 pb-12">
-        <div className="flex justify-center mb-7">
-          <a
-            href="#modules"
-            className="inline-flex items-center gap-2 h-8 pl-1 pr-3 rounded-full text-[12px] font-medium hover:opacity-80 transition-opacity bg-white border border-slate-200/80 shadow-sm text-slate-700"
-          >
-            <Badge tone="accent" className="!h-6 !px-2">
-              NEW
-            </Badge>
-            <span>ElveraOne Banking is live in Australia</span>
-            <I.arrowRight size={12} />
-          </a>
-        </div>
-
+      <div className="relative max-w-7xl mx-auto px-6 md:px-10 pt-20 md:pt-28 pb-12">
         <h1
-          className="text-center font-bold tracking-tight mx-auto max-w-5xl text-[44px] md:text-[72px] leading-[1.02] text-slate-900"
+          className="text-center font-bold tracking-tight mx-auto max-w-5xl text-[40px] md:text-[64px] leading-[1.04] text-slate-900"
           style={{ letterSpacing: '-0.035em' }}
         >
-          Accounting, POS, payroll and a storefront — <span className="accent-text">one tool</span>,{' '}
-          <span className="italic font-medium">one bill</span>.
+          eCommerce, Accounting, POS and CRM. <span className="accent-text">One Tool.</span>{' '}
+          <span className="italic font-medium">One Subscription.</span>
         </h1>
 
         <p className="text-center text-[17px] md:text-[19px] mt-6 max-w-2xl mx-auto leading-relaxed text-slate-600">
-          ElveraOne replaces Xero, Square, MYOB and your Shopify checkout with one workspace built for modern
-          Australian small business. Set up in 12 minutes — no migration anxiety.
+          No more clunky integrations. ElveraOne replaces Shopify, Xero, Square and MailChimp for one unified
+          workspace built for modern Australian business.
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-3 mt-8">
@@ -84,15 +73,11 @@ export function Hero() {
               Start free 30-day trial
             </Btn>
           </a>
-          <Btn size="lg" variant="outline" icon={<I.play size={13} />}>
-            Watch 2-min product tour
-          </Btn>
         </div>
 
-        <p className="text-center text-[12px] mt-4 text-slate-500">
-          No credit card · Cancel anytime · Free migration from Xero, MYOB or QuickBooks
-        </p>
+        <p className="text-center text-[12px] mt-4 text-slate-500">No credit card · Cancel anytime</p>
 
+        {/* Product visual: dashboard + copy beside it */}
         <div className="mt-16 md:mt-20 relative">
           <div
             className="absolute -inset-x-10 -inset-y-6 -bottom-12 rounded-[40px] pointer-events-none opacity-50"
@@ -101,35 +86,24 @@ export function Hero() {
             }}
           />
 
-          <div className="relative grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-5 items-end">
+          <div className="relative grid grid-cols-1 lg:grid-cols-[1.5fr_1fr] gap-10 lg:gap-14 items-center">
             <div className="relative">
               <DashboardMock />
-              <div className="hidden md:block absolute -bottom-5 -right-6 z-10">
-                <ReconcileCard />
-              </div>
             </div>
-            <div className="relative">
-              <StorefrontMock />
-              <div className="hidden md:block absolute -top-7 -left-10 z-10">
-                <POSCard />
-              </div>
-            </div>
-          </div>
 
-          <div className="mt-10 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-3 text-[12px] font-mono uppercase tracking-wider text-slate-500">
-            {[
-              ['01', 'Live financials'],
-              ['02', 'Real POS, real card rails'],
-              ['03', 'Auto bank reconciliation'],
-              ['04', 'Storefront in one click'],
-            ].map(([n, l]) => (
-              <div key={n} className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold bg-slate-900 text-white">
-                  {n}
-                </span>
-                <span>{l}</span>
-              </div>
-            ))}
+            <div className="max-w-md">
+              <h2
+                className="font-bold tracking-tight leading-[1.05] text-[30px] md:text-[38px] text-slate-900"
+                style={{ letterSpacing: '-0.025em' }}
+              >
+                Your ElveraOne Dashboard.
+                <br />
+                <span className="accent-text">Your new source of truth.</span>
+              </h2>
+              <p className="text-[16px] md:text-[17px] leading-relaxed mt-5 text-slate-600">
+                All of your data in realtime. No waiting hours for integrations to sync.
+              </p>
+            </div>
           </div>
         </div>
       </div>
@@ -138,49 +112,12 @@ export function Hero() {
 }
 
 export function LogoCloud() {
-  const brands = [
-    { name: 'Northstar', sub: 'Goods Co.' },
-    { name: 'Atlas', font: 'serif', style: 'italic' },
-    { name: 'GREENLEAF', spacing: '0.18em' },
-    { name: 'Mio', mark: '◆', sub: 'Studio' },
-    { name: 'heritage', sub: '/pantry', font: 'mono' },
-    { name: 'COASTAL', sub: 'COFFEE ROASTERS', stack: true },
-    { name: 'Tide', mark: '~', font: 'display' },
-    { name: 'PaperBird', spacing: '-0.02em', font: 'display' },
-  ];
-
   return (
-    <section className="py-12 md:py-16 border-y border-slate-200/70 bg-white">
+    <section className="py-10 md:py-12 border-y border-slate-200/70 bg-white">
       <div className="max-w-7xl mx-auto px-6 md:px-10">
-        <p className="text-center text-[11px] font-mono uppercase tracking-[0.18em] mb-8 text-slate-500">
-          Trusted by 12,400+ businesses · A$2.1B processed last year
+        <p className="text-center text-[11px] font-mono uppercase tracking-[0.18em] text-slate-500">
+          As seen in
         </p>
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-x-6 gap-y-8 items-center">
-          {brands.map((b, i) => (
-            <div key={i} className="text-center text-slate-500">
-              {b.stack ? (
-                <div>
-                  <p className="text-[15px] font-bold tracking-[0.18em] leading-tight">{b.name}</p>
-                  <p className="text-[8px] font-mono tracking-wider opacity-70 mt-0.5">{b.sub}</p>
-                </div>
-              ) : (
-                <p
-                  className={cn(
-                    'text-[18px] font-bold tracking-tight inline-flex items-baseline gap-0.5',
-                    b.font === 'serif' && 'font-display',
-                    b.font === 'mono' && 'font-mono',
-                    b.font === 'display' && 'font-display',
-                  )}
-                  style={{ letterSpacing: b.spacing, fontStyle: b.style }}
-                >
-                  {b.mark && <span className="text-[16px] mr-0.5">{b.mark}</span>}
-                  {b.name}
-                  {b.sub && <span className="text-[12px] opacity-70 font-normal">{b.sub}</span>}
-                </p>
-              )}
-            </div>
-          ))}
-        </div>
       </div>
     </section>
   );

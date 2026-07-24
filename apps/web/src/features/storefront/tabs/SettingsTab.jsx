@@ -347,7 +347,10 @@ function ThemeBrandingSettings({ workspaceId, settings }) {
           Override individual values here.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl">
-          <Field label="Logo URL" hint="Direct image URL. Upload via Settings → Files (coming).">
+          <Field
+            label="Logo URL"
+            hint="Leave empty to use your workspace logo. Upload images in Storefront → Library, then paste the URL here."
+          >
             <Input
               value={form.store_logo}
               onChange={(e) => set('store_logo', e.target.value)}

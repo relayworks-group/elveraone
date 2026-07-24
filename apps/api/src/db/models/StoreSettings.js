@@ -35,6 +35,11 @@ const StoreSettings = sequelize.define(
     shipping_zones: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
     free_shipping_threshold: { type: DataTypes.DECIMAL(12, 2), allowNull: true, defaultValue: null },
     guest_checkout_enabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+
+    theme: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
+    announcement: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
+    storefront_header: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
+    storefront_footer: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
   },
   {
     tableName: 'store_settings',
@@ -43,6 +48,9 @@ const StoreSettings = sequelize.define(
     hooks: {
       beforeCreate(row) {
         if (!row.id) row.id = generateId();
+      },
+      beforeUpsert(values) {
+        if (values && !values.id) values.id = generateId();
       },
     },
   },

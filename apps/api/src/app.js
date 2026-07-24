@@ -11,6 +11,8 @@ import { authorize } from './middleware/authorize.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { notFoundHandler } from './middleware/not-found.js';
 import { router } from './routes.js';
+import { stripeWebhookRouter } from './modules/webhooks/stripe.routes.js';
+import { twilioWebhookRouter } from './modules/webhooks/twilio.routes.js';
 import { sequelize } from './db/connection.js';
 import { redis } from './lib/redis.js';
 
@@ -32,8 +34,14 @@ app.use(
 // 3. Cookie parser
 app.use(cookieParser(config.cookieSecret));
 
-// 4. Webhook routes (raw body) — mount before express.json()
-// TODO: app.use('/v1/webhooks', webhookRouter);
+// 4. Webhook routes (raw body) — mount BEFORE express.json() so the
+//    Stripe handler can verify the signature against the byte-for-byte
+//    request body. The router applies express.raw() per-route. Mounted
+//    here also means the global authorize middleware (step 10) never
+//    sees these routes — webhooks are unauthenticated by design and
+//    rely on signature verification instead.
+app.use('/v1/webhooks', stripeWebhookRouter);
+app.use('/v1/webhooks', twilioWebhookRouter);
 
 // 5. Body parsers
 app.use(express.json({ limit: '1mb' }));

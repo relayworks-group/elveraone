@@ -1,23 +1,18 @@
-import { useMemo, useState } from 'react';
-import { toast } from 'sonner';
+import { useState } from 'react';
 import { PageShell } from '@/components/ui/page-shell';
 import { cn } from '@/lib/cn';
 import { useAuth } from '@/lib/auth';
-import {
-  useStoreSettings,
-  useStorePages,
-  useUpdateStoreSettings,
-  flattenPages,
-} from '@/lib/queries/storefront';
-import { PageEditor } from './PageEditor';
+import { useStoreSettings, useStorePages, flattenPages } from '@/lib/queries/storefront';
 import { OverviewTab } from './tabs/OverviewTab';
 import { PagesTab } from './tabs/PagesTab';
 import { ThemeTab } from './tabs/ThemeTab';
+import { LibraryTab } from './tabs/LibraryTab';
 import { SettingsTab } from './tabs/SettingsTab';
 
-// 4-tab orchestrator following the Claude Design exactly:
-// Overview · Pages · Theme · Settings. Routing into the page editor
-// (full-screen child) is preserved across tab changes.
+// 4-tab orchestrator: Overview · Pages · Theme · Settings. Editing a page
+// opens the full-screen editor (/storefront/editor/:id) in its OWN browser
+// tab — no sidebar or topbar — so the merchant can edit several pages side
+// by side while keeping this tab for navigation.
 export function Storefront() {
   const { currentWorkspace } = useAuth();
   const workspaceId = currentWorkspace?.id;
@@ -26,31 +21,23 @@ export function Storefront() {
   const pagesQ = useStorePages(workspaceId);
   const settings = settingsQ.data?.data;
   const pages = flattenPages(pagesQ);
-  const updateSettings = useUpdateStoreSettings(workspaceId);
 
   const [tab, setTab] = useState('overview');
-  const [editingId, setEditingId] = useState(null);
 
-  const editingPage = useMemo(() => pages.find((p) => p.id === editingId), [pages, editingId]);
-
-  if (editingPage) {
-    return (
-      <PageEditor
-        page={editingPage}
-        settings={settings}
-        pages={pages}
-        onSwitchPage={(id) => setEditingId(id)}
-        onClose={() => setEditingId(null)}
-      />
-    );
-  }
-
-  const openEditor = (id) => setEditingId(id);
+  // Same-origin app tab — keep the opener so the editor tab can close
+  // itself (window.close() only works on script-opened windows). When a
+  // popup blocker stops us (e.g. opening right after an async create),
+  // fall back to navigating this tab.
+  const openEditor = (id) => {
+    const win = window.open(`/storefront/editor/${id}`, '_blank');
+    if (!win) window.location.assign(`/storefront/editor/${id}`);
+  };
 
   const tabs = [
     { id: 'overview', label: 'Overview', count: null },
     { id: 'pages', label: 'Pages', count: pages.length },
     { id: 'theme', label: 'Theme', count: null },
+    { id: 'library', label: 'Library', count: null },
     { id: 'settings', label: 'Settings', count: null },
   ];
 
@@ -101,20 +88,9 @@ export function Storefront() {
         <PagesTab workspaceId={workspaceId} pages={pages} loading={pagesQ.isLoading} onEdit={openEditor} />
       )}
 
-      {tab === 'theme' && (
-        <ThemeTab
-          settings={settings}
-          onApply={async (preset) => {
-            try {
-              await updateSettings.mutateAsync(preset);
-              toast.success('Theme applied');
-            } catch (err) {
-              toast.error(err.message || 'Failed to apply theme');
-            }
-          }}
-          saving={updateSettings.isPending}
-        />
-      )}
+      {tab === 'theme' && <ThemeTab settings={settings} />}
+
+      {tab === 'library' && <LibraryTab workspaceId={workspaceId} />}
 
       {tab === 'settings' && settings ? <SettingsTab workspaceId={workspaceId} settings={settings} /> : null}
     </PageShell>

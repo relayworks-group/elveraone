@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import {
+  SectionInputSchema,
+  ThemeSchema,
+  AnnouncementSchema,
+  HeaderSchema,
+  FooterSchema,
+} from './store-document.js';
 
 const ShortText = z.string().trim().max(255);
 const LongText = z.string().trim().max(10000);
@@ -6,7 +13,8 @@ const Alignment = z.enum(['left', 'center', 'right']).default('left');
 const Columns = z.number().int().min(1).max(6).default(3);
 const ImagePosition = z.enum(['left', 'right']).default('left');
 
-const HrefSchema = z.string().trim().min(1).max(1024);
+// Allows '' (no link) — the renderer hides the CTA when empty.
+const HrefSchema = z.string().trim().min(1).max(1024).or(z.literal(''));
 const ImageUrlSchema = z.string().trim().max(1024).url().or(z.literal(''));
 
 const VerticalAlignment = z.enum(['top', 'middle', 'bottom']).default('middle');
@@ -25,6 +33,14 @@ const HeroBlockData = z
 const ProductsBlockData = z
   .object({
     heading: ShortText.optional().default(''),
+    // Where the grid draws from:
+    //   'all'      → whole catalogue, ordered by sort_by
+    //   'category' → products in `category_id`, ordered by sort_by
+    //   'manual'   → exactly the picked `product_ids`
+    // Older blocks have no `source`; the renderer infers manual when
+    // product_ids is non-empty, otherwise 'all' — same behaviour as before.
+    source: z.enum(['all', 'category', 'manual']).optional(),
+    category_id: z.string().trim().max(26).optional().default(''),
     // Empty array → show curated / latest defaults. The storefront renderer
     // applies the fallback; the editor just persists what the user picked.
     product_ids: z.array(z.string().trim().min(1).max(26)).max(60).optional().default([]),
@@ -225,12 +241,17 @@ const SlugSchema = z
   .regex(/^[a-z0-9-]*$/, 'Use lowercase letters, digits or dashes only')
   .default('');
 
+// A page node is either a SECTION (the current document model) or a
+// legacy flat block (kept readable so old pages stay editable; readers
+// upgrade them via normalizeDocument()).
+export const PageNodeSchema = z.union([SectionInputSchema, BlockInputSchema]);
+
 export const CreateStorePageSchema = z
   .object({
     page_type: PageTypeEnum,
     slug: SlugSchema.optional(),
     title: z.string().trim().max(255).optional().default(''),
-    blocks: z.array(BlockInputSchema).max(200).optional().default([]),
+    blocks: z.array(PageNodeSchema).max(200).optional().default([]),
     is_published: z.boolean().optional().default(true),
   })
   .strict()
@@ -251,7 +272,7 @@ export const UpdateStorePageSchema = z
   .object({
     slug: SlugSchema.optional(),
     title: z.string().trim().max(255).optional(),
-    blocks: z.array(BlockInputSchema).max(200).optional(),
+    blocks: z.array(PageNodeSchema).max(200).optional(),
     is_published: z.boolean().optional(),
   })
   .strict();
@@ -281,16 +302,30 @@ export const ReorderBlocksSchema = z
 
 export const VersionStatusEnum = z.enum(['live', 'draft', 'archived']);
 
+// Chrome a working version carries so a theme redesign can be staged
+// without touching the live store. NULL = inherit live store_settings.
+export const VersionChromeSchema = z
+  .object({
+    theme: ThemeSchema.nullable().optional(),
+    announcement: AnnouncementSchema.nullable().optional(),
+    storefront_header: HeaderSchema.nullable().optional(),
+    storefront_footer: FooterSchema.nullable().optional(),
+  })
+  .strict()
+  .nullable();
+
 export const CreateStorePageVersionSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
     from_version_id: z.string().trim().min(1).max(26).optional(),
+    chrome: VersionChromeSchema.optional(),
   })
   .strict();
 
 export const UpdateStorePageVersionSchema = z
   .object({
     name: z.string().trim().min(1).max(120).optional(),
-    blocks: z.array(BlockInputSchema).max(200).optional(),
+    blocks: z.array(PageNodeSchema).max(200).optional(),
+    chrome: VersionChromeSchema.optional(),
   })
   .strict();

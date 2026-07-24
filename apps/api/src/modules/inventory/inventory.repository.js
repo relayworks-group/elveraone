@@ -1,7 +1,7 @@
 import { Op, fn, col, where as sqWhere } from 'sequelize';
 import { db } from '../../db/models/index.js';
 
-const { Product, ProductVariation } = db;
+const { Product, ProductVariation, Category } = db;
 
 export const inventoryRepository = {
   /**
@@ -72,7 +72,16 @@ export const inventoryRepository = {
         'stock_quantity',
         'low_stock_threshold',
         'has_variations',
+        'category_id',
         'created_at',
+      ],
+      include: [
+        {
+          model: Category,
+          as: 'category',
+          attributes: ['id', 'name', 'slug'],
+          required: false,
+        },
       ],
       order: [
         ['created_at', 'DESC'],

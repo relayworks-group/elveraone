@@ -30,7 +30,7 @@ export const authService = {
       id: m.id,
       workspace_id: m.workspace_id,
       role: m.role,
-      joined_at: m.created_at,
+      joined_at: m.created_at ?? m.createdAt,
       workspace: m.Workspace
         ? {
             id: m.Workspace.id,
@@ -58,7 +58,7 @@ export const authService = {
         email_verified_at: user.email_verified_at,
         mfa_enabled: !!user.mfa_enabled,
         current_workspace_id: currentWorkspaceId,
-        created_at: user.created_at,
+        created_at: user.created_at ?? user.createdAt,
         avatar_url: user.avatar_url,
       },
       memberships,

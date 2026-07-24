@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { toast } from 'sonner';
+import { normalizeDocument, sectionDefaults, DEFAULT_THEME } from '@elvera/shared';
 import { I } from '@/components/ui/icon';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +15,7 @@ import { useCategories } from '@/lib/queries/category';
 import {
   useUpdateStorePage,
   useDeleteStorePage,
+  useUpdateStoreSettings,
   usePageVersions,
   useCreatePageVersion,
   useUpdatePageVersion,
@@ -21,57 +23,180 @@ import {
   useDeletePageVersion,
 } from '@/lib/queries/storefront';
 import { explainError } from '@/lib/explain-error';
-import { BlockRenderer } from './blocks/BlockRenderer';
-import { BlockInspector } from './blocks/inspectors';
-import { BLOCK_REGISTRY, defaultDataFor } from './blocks/registry';
+import { StoreDocument } from './document/StoreDocument';
+import { resolveTheme } from './document/theme';
+import { SECTION_REGISTRY, SECTION_GROUPS, sectionMeta } from './document/registry';
+import {
+  SectionInspector,
+  ThemeInspector,
+  AnnouncementInspector,
+  HeaderInspector,
+  FooterInspector,
+} from './document/inspectors';
+import { SystemSectionPreview } from './blocks/SystemSectionPreview';
 import { storeHost } from './lib/view-store-url';
+import { CreatePageModal } from './tabs/PagesTab';
 import { ConfirmModal } from '@/features/products/ConfirmModal';
 import { UnsavedChangesGuard } from '@/lib/UnsavedChangesGuard';
+import { AiAssistantPanel } from './AiAssistantPanel';
 
-// Editor handles a single page row from the API. Local state holds
-// `blocks` + page meta during editing; Save PATCHes the whole row.
-// Dirty bit gates the Cancel-confirmation prompt.
-export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }) {
+/**
+ * Storefront page editor — the section/theme document model.
+ *
+ *   left   layers (announcement / header / sections / footer / theme)
+ *   middle WYSIWYG canvas (the real StoreDocument renderer)
+ *   right  inspector for the current selection
+ *
+ * Page sections save to the page (or the draft version being edited);
+ * theme + announcement + header + footer are store-wide and save to
+ * store_settings. Undo/redo covers section edits (Cmd/Ctrl+Z).
+ */
+export function PageEditor({ page, settings, pages = [], initialVersionId = null, onSwitchPage, onClose }) {
   const { currentWorkspace } = useAuth();
   const workspaceId = currentWorkspace?.id;
 
-  // Local editable state — initialised from the API row.
-  const [blocks, setBlocks] = useState(page.blocks || []);
+  // ── Page document state ──
+  const [sections, setSectionsRaw] = useState(() => normalizeDocument(page.blocks));
   const [title, setTitle] = useState(page.title || '');
   const [slug, setSlug] = useState(page.slug || '');
   const [isPublished, setIsPublished] = useState(page.is_published ?? true);
-
-  const [selectedId, setSelectedId] = useState(page.blocks?.[0]?.id || null);
-  const [viewport, setViewport] = useState('desktop');
   const [dirty, setDirty] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
+
+  // ── Chrome (theme + announcement + header + footer) ──
+  // A working version can STAGE its own chrome (a theme redesign). When
+  // editing such a version we read/write the chrome on the version itself;
+  // the live version (and plain drafts) use the global store settings.
+  const settingsChrome = () => ({
+    theme: settings?.theme || null,
+    announcement: settings?.announcement || null,
+    storefront_header: settings?.storefront_header || null,
+    storefront_footer: settings?.storefront_footer || null,
+  });
+  const chromeForVersion = (v) => {
+    const c = v && v.status !== 'live' ? v.chrome : null;
+    return c
+      ? {
+          theme: c.theme ?? null,
+          announcement: c.announcement ?? null,
+          storefront_header: c.storefront_header ?? null,
+          storefront_footer: c.storefront_footer ?? null,
+        }
+      : settingsChrome();
+  };
+  const [chrome, setChrome] = useState(settingsChrome);
+  const [chromeDirty, setChromeDirty] = useState(false);
+  const liveSettings = {
+    ...settings,
+    ...chrome,
+    // Same fallback the public store applies: no storefront logo → use the
+    // workspace logo, so the canvas matches what visitors see.
+    store_logo: settings?.store_logo || currentWorkspace?.logo_url || null,
+    store_name: settings?.store_name || currentWorkspace?.name || '',
+  };
+  const theme = resolveTheme(liveSettings);
+
+  // ── Selection ──
+  // { kind: 'section', id, blockId } | { kind: 'announcement'|'header'|'footer'|'theme' } | null
+  const [sel, setSel] = useState(null);
+  const [viewport, setViewport] = useState('desktop');
+  const [addAt, setAddAt] = useState(null); // index to insert at, or null
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [newVersionOpen, setNewVersionOpen] = useState(false);
+  const [newPageOpen, setNewPageOpen] = useState(false);
+  // Focus mode — hide the Layers and Inspector side panels so the canvas
+  // fills the width and the whole page reads like a real preview, while
+  // still being editable. Toggled from the toolbar.
+  const [focusMode, setFocusMode] = useState(false);
 
-  // Versions for this page. The merchant edits the currently-selected
-  // version's blocks. By default we open the live version, so existing
-  // behaviour (edit the page directly) is unchanged.
+  // ── Undo / redo (sections only) ──
+  const history = useRef({ past: [], future: [] });
+  const setSections = useCallback((updater, { record = true } = {}) => {
+    setSectionsRaw((cur) => {
+      const next = typeof updater === 'function' ? updater(cur) : updater;
+      // StrictMode invokes updaters twice with the same `cur` — dedupe by
+      // reference so each edit records exactly one history entry.
+      if (record && next !== cur && history.current.past[history.current.past.length - 1] !== cur) {
+        history.current.past.push(cur);
+        if (history.current.past.length > 60) history.current.past.shift();
+        history.current.future = [];
+      }
+      return next;
+    });
+    if (record) setDirty(true);
+  }, []);
+  const undo = useCallback(() => {
+    const { past, future } = history.current;
+    if (!past.length) return;
+    setSectionsRaw((cur) => {
+      future.push(cur);
+      return past.pop();
+    });
+    setDirty(true);
+  }, []);
+  const redo = useCallback(() => {
+    const { past, future } = history.current;
+    if (!future.length) return;
+    setSectionsRaw((cur) => {
+      past.push(cur);
+      return future.pop();
+    });
+    setDirty(true);
+  }, []);
+  useEffect(() => {
+    const onKey = (e) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod || e.key.toLowerCase() !== 'z') return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undo, redo]);
+
+  // ── Versions (unchanged behaviour from the block editor) ──
   const versionsQ = usePageVersions(workspaceId, page.id);
-  const versions = versionsQ.data || [];
+  const versions = useMemo(() => versionsQ.data || [], [versionsQ.data]);
   const liveVersion = versions.find((v) => v.status === 'live');
   const [editingVersionId, setEditingVersionId] = useState(null);
-  // Sync to the live version once versions load — without doing it again
-  // on every render (only when the editor opens or the page changes).
+  // Pick the starting version once the list arrives:
+  //   1. An explicit ?version= deep link (e.g. "Use theme" → starter draft).
+  //   2. Smart default: when the LIVE version is empty but a draft exists,
+  //      open the newest draft — an empty canvas with content one dropdown
+  //      away is the single most confusing state this editor can show.
+  //   3. Otherwise: the live version.
   useEffect(() => {
-    if (!editingVersionId && liveVersion) setEditingVersionId(liveVersion.id);
-  }, [liveVersion, editingVersionId]);
-  // When the user switches versions in the dropdown, reload `blocks` from
-  // that version so the preview reflects it. Drop dirty state on switch
-  // (we confirm beforehand).
+    if (editingVersionId || versions.length === 0) return;
+    const requested = initialVersionId && versions.find((v) => v.id === initialVersionId);
+    const newestDraft = versions.find((v) => v.status === 'draft'); // list is live-first, drafts by recency
+    const liveIsEmpty = (liveVersion?.blocks?.length || 0) === 0;
+    const target = requested || (liveIsEmpty && newestDraft) || liveVersion;
+    if (target) setEditingVersionId(target.id);
+  }, [versions, liveVersion, editingVersionId, initialVersionId]);
+  const versionLoadedRef = useRef(false);
   useEffect(() => {
     if (!editingVersionId) return;
     const v = versions.find((x) => x.id === editingVersionId);
     if (!v) return;
-    setBlocks(v.blocks || []);
+    // The FIRST load is the auto-selected live version, whose blocks mirror
+    // page.blocks we already initialised from — reloading would wipe any
+    // edits the merchant made while the versions query was in flight.
+    if (!versionLoadedRef.current) {
+      versionLoadedRef.current = true;
+      if (v.status === 'live') return;
+    }
+    setSectionsRaw(normalizeDocument(v.blocks));
+    // Load the chrome this version staged (a theme redesign) so the canvas
+    // previews the version's own theme; live versions inherit live settings.
+    setChrome(chromeForVersion(v));
+    setChromeDirty(false);
+    history.current = { past: [], future: [] };
     setDirty(false);
+    setSel(null);
   }, [editingVersionId]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const editingVersion = versions.find((v) => v.id === editingVersionId) || liveVersion;
   const editingLive = editingVersion?.status === 'live';
 
@@ -80,127 +205,175 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
   const publishVersion = usePublishPageVersion(workspaceId, page.id);
   const deleteVersion = useDeletePageVersion(workspaceId, page.id);
 
-  const productsQ = useProducts(workspaceId, { is_active: true, limit: 100 });
+  // ── Data for commerce sections ──
+  const productsQ = useProducts(workspaceId, { visible_website: true, limit: 100 });
   const products = flattenProducts(productsQ);
   const categoriesQ = useCategories(workspaceId);
   const categories = categoriesQ.data || [];
 
   const updatePage = useUpdateStorePage(workspaceId);
   const deletePage = useDeleteStorePage(workspaceId);
+  const updateSettings = useUpdateStoreSettings(workspaceId);
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, []);
 
-  const selected = useMemo(() => blocks.find((b) => b.id === selectedId), [blocks, selectedId]);
+  const selectedSection = useMemo(
+    () => (sel?.kind === 'section' ? sections.find((s) => s.id === sel.id) : null),
+    [sel, sections],
+  );
 
-  const markDirty = () => setDirty(true);
-
-  // ─── Block list mutations ───
-  const updateBlock = (next) => {
-    setBlocks((bs) => bs.map((b) => (b.id === next.id ? next : b)));
-    markDirty();
+  // ── Section operations ──
+  const updateSection = (next) => setSections((cur) => cur.map((s) => (s.id === next.id ? next : s)));
+  const removeSection = (id) => {
+    setSections((cur) => cur.filter((s) => s.id !== id));
+    setSel((cur) => (cur?.kind === 'section' && cur.id === id ? null : cur));
   };
-  const removeBlock = (id) => {
-    setBlocks((bs) => bs.filter((b) => b.id !== id));
-    setSelectedId((cur) => (cur === id ? null : cur));
-    markDirty();
-  };
-  const duplicateBlock = (id) => {
-    setBlocks((bs) => {
-      const idx = bs.findIndex((b) => b.id === id);
-      if (idx === -1) return bs;
-      const original = bs[idx];
-      const copy = {
-        ...structuredClone(original),
-        id: `tmp-${Math.random().toString(36).slice(2, 10)}`,
-      };
-      const next = [...bs];
-      next.splice(idx + 1, 0, copy);
-      setSelectedId(copy.id);
+  const duplicateSection = (id) => {
+    // Mint the copy outside the updater — StrictMode double-invokes
+    // updaters, and the selection must match the committed copy's id.
+    const idx = sections.findIndex((s) => s.id === id);
+    if (idx === -1) return;
+    const copy = structuredClone(sections[idx]);
+    copy.id = `tmp-${Math.random().toString(36).slice(2, 10)}`;
+    copy.blocks = (copy.blocks || []).map((b) => ({
+      ...b,
+      id: `tmp-${Math.random().toString(36).slice(2, 10)}`,
+    }));
+    setSections((cur) => {
+      const at = cur.findIndex((s) => s.id === id);
+      if (at === -1) return cur;
+      const next = [...cur];
+      next.splice(at + 1, 0, copy);
       return next;
     });
-    markDirty();
+    setSel({ kind: 'section', id: copy.id });
   };
-  const moveBlock = (id, dir) => {
-    setBlocks((bs) => {
-      const idx = bs.findIndex((b) => b.id === id);
-      const nidx = dir === 'up' ? idx - 1 : idx + 1;
-      if (idx < 0 || nidx < 0 || nidx >= bs.length) return bs;
-      const next = [...bs];
-      [next[idx], next[nidx]] = [next[nidx], next[idx]];
+  const moveSection = (id, dir) => {
+    setSections((cur) => {
+      const idx = cur.findIndex((s) => s.id === id);
+      const j = idx + dir;
+      if (idx < 0 || j < 0 || j >= cur.length) return cur;
+      const next = [...cur];
+      [next[idx], next[j]] = [next[j], next[idx]];
       return next;
     });
-    markDirty();
   };
-  const addBlock = (type) => {
-    const id = `tmp-${Math.random().toString(36).slice(2, 10)}`;
-    const block = { id, type, data: defaultDataFor(type), style: null };
-    setBlocks((bs) => [...bs, block]);
-    setSelectedId(id);
-    setAddOpen(false);
-    markDirty();
+  const insertSection = (type, at) => {
+    const section = sectionDefaults(type);
+    setSections((cur) => {
+      const next = [...cur];
+      next.splice(at ?? next.length, 0, section);
+      return next;
+    });
+    setSel({ kind: 'section', id: section.id });
+    setAddAt(null);
   };
   const onDragEnd = (result) => {
     if (!result.destination) return;
     const from = result.source.index;
     const to = result.destination.index;
     if (from === to) return;
-    setBlocks((bs) => {
-      const next = [...bs];
+    setSections((cur) => {
+      const next = [...cur];
       const [moved] = next.splice(from, 1);
       next.splice(to, 0, moved);
       return next;
     });
-    markDirty();
   };
 
-  // Strip client-side temp ids so the server can mint real ULIDs for new
-  // blocks. Server preserves ids that look like ULIDs.
-  const serialiseBlocks = () =>
-    blocks.map((b) => ({
-      ...(isUlid(b.id) ? { id: b.id } : {}),
-      type: b.type,
-      data: b.data || {},
-      ...(b.style ? { style: b.style } : {}),
-    }));
+  // ── Chrome operations ──
+  const patchChrome = (key, value) => {
+    setChrome((cur) => ({ ...cur, [key]: value }));
+    setChromeDirty(true);
+  };
 
-  // ─── Save ───
-  // When editing the LIVE version, we save through the page-level PATCH
-  // (which mirrors to the live version on the server). When editing a
-  // DRAFT, we save the blocks against the version itself — the live site
-  // doesn't change until the draft is published.
+  // ── Save ──
+  // Drop link rows the merchant left without a label — the schema requires
+  // labels, and one empty "Add link" row shouldn't fail the whole save.
+  const sanitizedChrome = () => {
+    const c = structuredClone(chrome);
+    if (c.storefront_header?.menu) {
+      c.storefront_header.menu = c.storefront_header.menu.filter((l) => l.label?.trim());
+    }
+    if (c.storefront_footer?.columns) {
+      c.storefront_footer.columns = c.storefront_footer.columns.map((col) => ({
+        ...col,
+        links: (col.links || []).filter((l) => l.label?.trim()),
+      }));
+    }
+    return c;
+  };
+
+  const saveChrome = async () => {
+    if (!chromeDirty) return;
+    const c = sanitizedChrome();
+    const chromePayload = {
+      theme: c.theme,
+      announcement: c.announcement,
+      storefront_header: c.storefront_header,
+      storefront_footer: c.storefront_footer,
+    };
+    if (editingLive || !editingVersion) {
+      // Editing the LIVE version → chrome applies to the live store now.
+      // Keep the legacy global_* fields in sync with scheme s1 so non-
+      // document surfaces (system page chrome, emails) follow the theme.
+      await updateSettings.mutateAsync({
+        ...chromePayload,
+        ...(c.theme
+          ? {
+              global_font: c.theme.bodyFont,
+              global_heading_color: c.theme.schemes[0].text,
+              global_body_color: c.theme.schemes[0].text,
+            }
+          : {}),
+      });
+    } else {
+      // Editing a working version → stage the chrome on the version. The
+      // live store is untouched until this version is published.
+      await updateVersion.mutateAsync({ id: editingVersion.id, chrome: chromePayload });
+    }
+    setChromeDirty(false);
+  };
+
+  // Re-select what the merchant had selected after the server re-mints
+  // tmp- ids into real ULIDs (ids change, positions don't).
+  const reselectByIndex = (nextSections) => {
+    setSel((cur) => {
+      if (cur?.kind !== 'section') return cur;
+      const idx = sections.findIndex((s) => s.id === cur.id);
+      const next = nextSections[idx];
+      return next ? { kind: 'section', id: next.id } : null;
+    });
+  };
+
   const save = async ({ publish } = {}) => {
     try {
-      const serialised = serialiseBlocks();
+      await saveChrome();
+      // `is_published` is only ever forced by the explicit Publish button —
+      // "Save draft" must never unpublish a live page.
+      const nextPublished = publish === true ? true : isPublished;
       if (editingLive || !editingVersion) {
         const res = await updatePage.mutateAsync({
           id: page.id,
           title,
           slug,
-          is_published: publish ?? isPublished,
-          blocks: serialised,
+          is_published: nextPublished,
+          blocks: sections,
         });
-        const fresh = res?.data?.blocks || [];
-        if (fresh.length === blocks.length) setBlocks(fresh);
+        const fresh = normalizeDocument(res?.data?.blocks || sections);
+        setSectionsRaw(fresh);
+        reselectByIndex(fresh);
+        setIsPublished(res?.data?.is_published ?? nextPublished);
       } else {
-        // Draft path. Title/slug/is_published are page-level — they apply
-        // regardless. Blocks go into the draft version, keeping the live
-        // site untouched.
-        if (title !== page.title || slug !== page.slug || (publish ?? isPublished) !== page.is_published) {
-          await updatePage.mutateAsync({
-            id: page.id,
-            title,
-            slug,
-            is_published: publish ?? isPublished,
-          });
+        if (title !== page.title || slug !== page.slug || nextPublished !== page.is_published) {
+          await updatePage.mutateAsync({ id: page.id, title, slug, is_published: nextPublished });
         }
-        const res = await updateVersion.mutateAsync({
-          id: editingVersion.id,
-          blocks: serialised,
-        });
-        const fresh = res?.data?.blocks || [];
-        if (fresh.length === blocks.length) setBlocks(fresh);
+        const res = await updateVersion.mutateAsync({ id: editingVersion.id, blocks: sections });
+        const fresh = normalizeDocument(res?.data?.blocks || sections);
+        setSectionsRaw(fresh);
+        reselectByIndex(fresh);
       }
       setDirty(false);
       toast.success(publish === false ? 'Draft saved' : editingLive ? 'Page saved' : 'Working version saved');
@@ -209,14 +382,16 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
     }
   };
 
-  // ─── Publish a draft → live ───
   const handlePublishDraft = async () => {
     if (!editingVersion || editingLive) return;
     try {
-      // Make sure any unsaved block edits land before promoting.
-      if (dirty) {
-        await updateVersion.mutateAsync({ id: editingVersion.id, blocks: serialiseBlocks() });
+      // Chrome + page meta ride along — publishing shouldn't silently drop
+      // the theme/header edits made in the same session.
+      await saveChrome();
+      if (title !== page.title || slug !== page.slug) {
+        await updatePage.mutateAsync({ id: page.id, title, slug });
       }
+      if (dirty) await updateVersion.mutateAsync({ id: editingVersion.id, blocks: sections });
       await publishVersion.mutateAsync(editingVersion.id);
       setDirty(false);
       toast.success(`"${editingVersion.name}" is now live`);
@@ -226,7 +401,7 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
   };
 
   const cancel = () => {
-    if (dirty) setConfirmCancel(true);
+    if (dirty || chromeDirty) setConfirmCancel(true);
     else onClose?.();
   };
 
@@ -242,11 +417,23 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
   };
 
   const isSingleton = ['home', 'cart', 'checkout'].includes(page.page_type) && page.slug === '';
-  const showsNavFooter = page.page_type === 'home' || page.page_type === 'custom';
+  const isSystemPage = ['product', 'category', 'cart', 'checkout'].includes(page.page_type);
+  const systemAtTop = page.page_type !== 'category';
+
+  const editorCtx = {
+    editable: true,
+    products,
+    categories,
+    selectedBlockId: sel?.kind === 'section' ? sel.blockId : null,
+    onSelectBlock: (sectionId, blockId) => setSel({ kind: 'section', id: sectionId, blockId }),
+    onSelect: (kind) => setSel({ kind }),
+    selectedKind: sel?.kind !== 'section' ? sel?.kind : null,
+    cartCount: 2,
+  };
 
   return (
     <div className="pb-12 px-5">
-      {/* Sticky header */}
+      {/* ── Sticky header ── */}
       <div className="sticky top-0 z-30 -mx-5 px-5 bg-slate-100/90 backdrop-blur-md border-b border-slate-200/70">
         <div className="py-3 flex items-center gap-3 flex-wrap">
           <button
@@ -262,9 +449,14 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
                 currentId={page.id}
                 onPick={(id) => {
                   if (id === page.id) return;
-                  if (dirty && !window.confirm('You have unsaved changes. Switch pages anyway?')) return;
+                  if (
+                    (dirty || chromeDirty) &&
+                    !window.confirm('You have unsaved changes. Switch pages anyway?')
+                  )
+                    return;
                   onSwitchPage(id);
                 }}
+                onNewPage={() => setNewPageOpen(true)}
               />
             ) : (
               <div className="min-w-0">
@@ -274,6 +466,26 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
                 </h1>
               </div>
             )}
+          </div>
+
+          {/* Undo / redo */}
+          <div className="inline-flex p-0.5 rounded-lg border border-slate-200 bg-white">
+            <button
+              onClick={undo}
+              title="Undo (⌘Z)"
+              className="px-2.5 h-8 rounded-md text-slate-500 hover:text-slate-900 disabled:opacity-30"
+              disabled={!history.current.past.length}
+            >
+              <I.undo size={13} />
+            </button>
+            <button
+              onClick={redo}
+              title="Redo (⇧⌘Z)"
+              className="px-2.5 h-8 rounded-md text-slate-500 hover:text-slate-900 disabled:opacity-30"
+              disabled={!history.current.future.length}
+            >
+              <I.redo size={13} />
+            </button>
           </div>
 
           {/* Viewport toggle */}
@@ -294,9 +506,22 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
                 <v.icon size={12} /> {v.l}
               </button>
             ))}
+            {/* Zoom out — hide both side panels for a full-width, whole-page
+                view. Lives in the same box as the device toggles. */}
+            <span className="mx-0.5 w-px self-stretch bg-slate-200" />
+            <button
+              onClick={() => setFocusMode((f) => !f)}
+              title={focusMode ? 'Show editing panels' : 'Zoom out — hide panels for a full-page view'}
+              className={cn(
+                'px-2.5 h-8 rounded-md text-xs font-medium inline-flex items-center gap-1.5',
+                focusMode ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-900',
+              )}
+            >
+              {focusMode ? <I.minimize size={12} /> : <I.maximize size={12} />}
+              {focusMode ? 'Exit zoom' : 'Zoom out'}
+            </button>
           </div>
 
-          {/* Version selector + status pill */}
           {versions.length > 0 && editingVersion ? (
             <VersionSwitcher
               versions={versions}
@@ -308,27 +533,52 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
                 try {
                   await deleteVersion.mutateAsync(id);
                   toast.success('Working version deleted');
-                  // If the deleted one was being edited, snap back to live.
                   if (id === editingVersionId && liveVersion) setEditingVersionId(liveVersion.id);
                 } catch (err) {
                   toast.error(explainError(err, 'Failed to delete version'));
+                }
+              }}
+              onRestore={async (v) => {
+                try {
+                  const res = await createVersion.mutateAsync({
+                    name: `${v.name} (restored)`,
+                    from_version_id: v.id,
+                  });
+                  setEditingVersionId(res?.data?.id);
+                  toast.success(`"${v.name}" restored as a working version — publish it to go live`);
+                } catch (err) {
+                  toast.error(explainError(err, 'Failed to restore version'));
                 }
               }}
             />
           ) : null}
 
           <div className="flex items-center gap-2 ml-auto">
-            {dirty && (
+            {(dirty || chromeDirty) && (
               <span className="text-[11px] text-amber-700 bg-amber-50 px-2 py-1 rounded-md font-medium flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Unsaved
               </span>
+            )}
+            {/* Live preview — the published page in a new tab. For the
+                store-wide category/product templates the live store resolves
+                a real instance to preview on. */}
+            {currentWorkspace?.slug && (
+              <a
+                href={`/store/${currentWorkspace.slug}${pagePathOf(page, slug) === '/' ? '' : pagePathOf(page, slug)}`}
+                target="_blank"
+                rel="noreferrer"
+                title="Open the published page in a new tab"
+                className="inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-500 hover:text-slate-900 hover:border-slate-300"
+              >
+                <I.external size={13} /> Live preview
+              </a>
             )}
             <Button variant="outline" onClick={cancel}>
               Cancel
             </Button>
             <Button
               variant="outline"
-              disabled={updatePage.isPending || updateVersion.isPending}
+              disabled={updatePage.isPending || updateVersion.isPending || updateSettings.isPending}
               onClick={() => save({ publish: false })}
             >
               Save draft
@@ -336,7 +586,7 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
             {editingLive ? (
               <Button
                 onClick={() => save({ publish: true })}
-                disabled={updatePage.isPending || updateVersion.isPending}
+                disabled={updatePage.isPending || updateVersion.isPending || updateSettings.isPending}
               >
                 <I.checkCircle size={13} /> Publish
               </Button>
@@ -351,8 +601,6 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
           </div>
         </div>
 
-        {/* "Editing a draft" banner — visitors keep seeing the live version
-            until this draft is published. */}
         {!editingLive && editingVersion ? (
           <div className="pb-2.5 -mt-0.5">
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-amber-50 border border-amber-100 text-[11px] text-amber-800">
@@ -365,56 +613,67 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
         ) : null}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr_320px] gap-5 mt-5 items-start">
-        {/* LEFT — Blocks list (sticky + its own scroll, so the long preview
-            doesn't push these controls off-screen) */}
-        <div className="space-y-3 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto pr-0.5 scrollbar-none">
-          <BlocksListCard
-            blocks={blocks}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            onAdd={() => setAddOpen(true)}
-            onDragEnd={onDragEnd}
-            onMove={moveBlock}
-            onRemove={removeBlock}
-          />
-          <PageMetaCard
-            page={page}
-            title={title}
-            slug={slug}
-            isPublished={isPublished}
-            onTitleChange={(v) => {
-              setTitle(v);
-              markDirty();
-            }}
-            onSlugChange={(v) => {
-              setSlug(v);
-              markDirty();
-            }}
-            onPublishedChange={(v) => {
-              setIsPublished(v);
-              markDirty();
-            }}
-            isSingleton={isSingleton}
-          />
-          {!isSingleton && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full text-rose-600 hover:bg-rose-50 hover:text-rose-700 border-rose-100"
-              onClick={() => setConfirmDelete(true)}
-            >
-              <I.trash size={12} /> Delete page
-            </Button>
-          )}
-        </div>
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-5 mt-5 items-start',
+          focusMode ? '' : 'lg:grid-cols-[260px_1fr_340px]',
+        )}
+      >
+        {/* ── LEFT: layers ── */}
+        {!focusMode && (
+          <div className="space-y-3 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto pr-0.5 scrollbar-none">
+            <LayersCard
+              sections={sections}
+              sel={sel}
+              onSelect={setSel}
+              onAdd={() => setAddAt(sections.length)}
+              onDragEnd={onDragEnd}
+              onMove={moveSection}
+              onRemove={removeSection}
+              announcementEnabled={!!chrome.announcement?.enabled}
+            />
+            <PageMetaCard
+              page={page}
+              title={title}
+              slug={slug}
+              isPublished={isPublished}
+              onTitleChange={(v) => {
+                setTitle(v);
+                setDirty(true);
+              }}
+              onSlugChange={(v) => {
+                setSlug(v);
+                setDirty(true);
+              }}
+              onPublishedChange={(v) => {
+                setIsPublished(v);
+                setDirty(true);
+              }}
+              isSingleton={isSingleton}
+            />
+            {!isSingleton && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full text-rose-600 hover:bg-rose-50 hover:text-rose-700 border-rose-100"
+                onClick={() => setConfirmDelete(true)}
+              >
+                <I.trash size={12} /> Delete page
+              </Button>
+            )}
+          </div>
+        )}
 
-        {/* MIDDLE — Live preview. Behaves like a real browser frame: the
-            URL bar pins to the top of the card and the page content inside
-            scrolls independently. The card itself is sticky + height-bounded
-            so it doesn't roll off-screen as the user reaches the bottom of
-            a long page. Matches the left rail / right inspector pattern. */}
-        <div className="rounded-xl border border-slate-200 overflow-hidden bg-white shadow-sm lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] flex flex-col">
+        {/* ── MIDDLE: canvas ── */}
+        <div
+          className={cn(
+            'rounded-xl border border-slate-200 overflow-hidden bg-white shadow-sm flex flex-col',
+            // In focus mode the canvas grows with the page and the whole
+            // window scrolls; otherwise it's a sticky, internally-scrolling
+            // pane beside the panels.
+            focusMode ? '' : 'lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]',
+          )}
+        >
           <div className="shrink-0 px-3 py-2 border-b border-slate-100 bg-slate-50/60 flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-rose-300" />
             <span className="w-1.5 h-1.5 rounded-full bg-amber-300" />
@@ -426,60 +685,152 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
             </div>
             <span className="text-[10px] font-mono text-slate-400">{viewport}</span>
           </div>
-          <div className="flex-1 overflow-y-auto bg-slate-50">
+          <div
+            className={cn(
+              'flex-1',
+              focusMode ? '' : 'overflow-y-auto',
+              viewport === 'desktop' ? 'bg-slate-50' : 'bg-slate-200/70',
+            )}
+          >
+            {/* Tablet/mobile get a visible device bezel so the preview reads
+                as a device, not just a narrow page. The frame is h-fit inside
+                the scrollport — long pages scroll the whole device. */}
             <div
-              className="mx-auto bg-white transition-all"
-              style={{
-                maxWidth: viewport === 'desktop' ? '100%' : viewport === 'tablet' ? 720 : 380,
-              }}
+              className={cn(
+                'mx-auto bg-white transition-all overflow-hidden',
+                viewport === 'tablet' &&
+                  'my-6 rounded-[28px] ring-8 ring-slate-900 shadow-2xl w-[744px] max-w-[calc(100%-3rem)] h-fit',
+                viewport === 'mobile' &&
+                  'my-6 rounded-[36px] ring-8 ring-slate-900 shadow-2xl w-[390px] max-w-[calc(100%-3rem)] h-fit',
+              )}
+              style={{ maxWidth: viewport === 'desktop' ? '100%' : undefined }}
             >
-              <BlockRenderer
-                blocks={blocks}
-                navigation={showsNavFooter}
-                footer={showsNavFooter}
-                settings={settings}
-                products={products}
-                categories={categories}
-                onBlockClick={setSelectedId}
-                selectedId={selectedId}
-              />
-              {blocks.length === 0 ? (
-                <div className="py-24 text-center">
-                  <I.layers size={28} className="mx-auto text-slate-300 mb-3" />
-                  <p className="text-sm text-slate-500">No blocks yet.</p>
-                  <Button variant="outline" size="sm" className="mt-3" onClick={() => setAddOpen(true)}>
-                    <I.plus size={12} /> Add a block
-                  </Button>
+              {viewport !== 'desktop' && (
+                <div className="h-7 bg-slate-900 flex items-center justify-center">
+                  <span className="w-16 h-1.5 rounded-full bg-slate-700" />
                 </div>
-              ) : null}
+              )}
+              <StoreDocument
+                settings={liveSettings}
+                sections={sections}
+                chrome
+                ctx={editorCtx}
+                // System pages show their built-in content INSIDE the page,
+                // exactly where it sits live: detail/cart/checkout above the
+                // merchant sections, the category grid below them.
+                beforeSections={
+                  isSystemPage && systemAtTop ? (
+                    <SystemSectionPreview pageType={page.page_type} products={products} />
+                  ) : null
+                }
+                renderSection={(section, i, rendered) => (
+                  <CanvasShell
+                    key={section.id}
+                    section={section}
+                    index={i}
+                    total={sections.length}
+                    selected={sel?.kind === 'section' && sel.id === section.id}
+                    onSelect={() => setSel({ kind: 'section', id: section.id })}
+                    onMove={moveSection}
+                    onDuplicate={duplicateSection}
+                    onHide={() => updateSection({ ...section, hidden: !section.hidden })}
+                    onRemove={removeSection}
+                    onInsertAt={setAddAt}
+                  >
+                    {rendered}
+                  </CanvasShell>
+                )}
+                afterSections={
+                  <>
+                    {sections.length === 0 ? (
+                      <div className="py-20 text-center bg-white">
+                        <I.layers size={28} className="mx-auto text-slate-300 mb-3" />
+                        <p className="text-sm text-slate-500">
+                          {isSystemPage
+                            ? 'No extra sections yet — visitors see the built-in section.'
+                            : 'No sections yet.'}
+                        </p>
+                        <Button variant="outline" size="sm" className="mt-3" onClick={() => setAddAt(0)}>
+                          <I.plus size={12} /> Add a section
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="py-3 flex justify-center">
+                        <button
+                          type="button"
+                          onClick={() => setAddAt(sections.length)}
+                          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-dashed border-slate-400/60 bg-white/90 text-xs font-medium text-slate-500 hover:border-slate-900 hover:text-slate-900 transition-colors shadow-sm"
+                        >
+                          <I.plus size={12} /> Add section
+                        </button>
+                      </div>
+                    )}
+                    {isSystemPage && !systemAtTop ? (
+                      <SystemSectionPreview pageType={page.page_type} products={products} />
+                    ) : null}
+                  </>
+                }
+              />
             </div>
           </div>
         </div>
 
-        {/* RIGHT — Inspector (sticky + independently scrollable, mirrors
-            the left rail so tall inspectors don't lock the page scroll). */}
-        <aside className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto pl-0.5 scrollbar-none">
-          <div>
-            {selected ? (
-              <BlockInspector
-                block={selected}
-                onUpdate={updateBlock}
-                onDelete={() => removeBlock(selected.id)}
-                onDuplicate={() => duplicateBlock(selected.id)}
+        {/* ── RIGHT: inspector ── */}
+        {!focusMode && (
+          <aside className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto pl-0.5 scrollbar-none">
+            {selectedSection ? (
+              <SectionInspector
+                section={selectedSection}
+                theme={theme}
+                onUpdate={updateSection}
+                onDelete={() => removeSection(selectedSection.id)}
+                onDuplicate={() => duplicateSection(selectedSection.id)}
                 products={products}
                 categories={categories}
+                workspaceId={workspaceId}
+                selectedBlockId={sel?.blockId || null}
+                onSelectBlock={(blockId) => setSel({ kind: 'section', id: selectedSection.id, blockId })}
+              />
+            ) : sel?.kind === 'theme' ? (
+              <ThemeInspector
+                theme={chrome.theme || structuredClone(DEFAULT_THEME)}
+                onChange={(t) => patchChrome('theme', t)}
+              />
+            ) : sel?.kind === 'announcement' ? (
+              <AnnouncementInspector
+                announcement={chrome.announcement}
+                theme={theme}
+                onChange={(a) => patchChrome('announcement', a)}
+              />
+            ) : sel?.kind === 'header' ? (
+              <HeaderInspector
+                header={chrome.storefront_header}
+                onChange={(h) => patchChrome('storefront_header', h)}
+              />
+            ) : sel?.kind === 'footer' ? (
+              <FooterInspector
+                footer={chrome.storefront_footer}
+                theme={theme}
+                onChange={(f) => patchChrome('storefront_footer', f)}
               />
             ) : (
               <div className="rounded-xl border border-slate-200 bg-white p-6 text-center">
                 <I.layers size={20} className="mx-auto text-slate-300 mb-2" />
-                <p className="text-sm text-slate-500">Pick a block to edit its content and style.</p>
+                <p className="text-sm text-slate-500">
+                  Pick a section on the canvas — or the header, footer, announcement bar or theme from the
+                  Layers panel.
+                </p>
               </div>
             )}
-          </div>
-        </aside>
+          </aside>
+        )}
       </div>
 
-      <AddBlockModal open={addOpen} onClose={() => setAddOpen(false)} onPick={addBlock} />
+      <AddSectionModal
+        open={addAt !== null}
+        onClose={() => setAddAt(null)}
+        onPick={(type) => insertSection(type, addAt)}
+      />
 
       <ConfirmModal
         open={confirmCancel}
@@ -495,8 +846,15 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
       />
 
       <UnsavedChangesGuard
-        isDirty={dirty}
+        isDirty={dirty || chromeDirty}
         description="You have unsaved edits on this page. Leaving now will discard them."
+      />
+
+      <AiAssistantPanel
+        workspaceId={workspaceId}
+        pageId={page.id}
+        blocks={sections}
+        onApply={(newBlocks) => setSections(() => normalizeDocument(newBlocks))}
       />
 
       <ConfirmModal
@@ -504,9 +862,20 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
         onClose={() => setConfirmDelete(false)}
         onConfirm={handleDelete}
         title="Delete page?"
-        description="This page and all its blocks will be removed. You can re-create it later."
+        description="This page and all its sections will be removed. You can re-create it later."
         confirmLabel="Delete"
         tone="red"
+      />
+
+      <CreatePageModal
+        open={newPageOpen}
+        onClose={() => setNewPageOpen(false)}
+        workspaceId={workspaceId}
+        pages={pages}
+        onCreated={(id) => {
+          setNewPageOpen(false);
+          onSwitchPage?.(id);
+        }}
       />
 
       <NewVersionModal
@@ -529,27 +898,143 @@ export function PageEditor({ page, settings, pages = [], onSwitchPage, onClose }
   );
 }
 
-function isUlid(id) {
-  return typeof id === 'string' && /^[0-9A-HJKMNP-TV-Z]{26}$/i.test(id);
+// ─── Canvas section shell: hover toolbar + insert-between ───────────
+function CanvasShell({
+  section,
+  index,
+  total,
+  selected,
+  onSelect,
+  onMove,
+  onDuplicate,
+  onHide,
+  onRemove,
+  onInsertAt,
+  children,
+}) {
+  const meta = sectionMeta(section.type);
+  return (
+    <div className="relative group/canvas">
+      {/* insert-above divider */}
+      <button
+        type="button"
+        onClick={() => onInsertAt(index)}
+        className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 opacity-0 group-hover/canvas:opacity-100 transition-opacity w-7 h-7 rounded-full bg-slate-900 text-white shadow-lg flex items-center justify-center hover:scale-110"
+        title="Insert section here"
+      >
+        <I.plus size={13} />
+      </button>
+
+      <div
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelect();
+        }}
+        className={cn(
+          'relative cursor-pointer outline-2 outline-offset-[-2px] transition-[outline-color]',
+          selected ? 'outline-slate-900' : 'outline-transparent hover:outline-slate-300',
+        )}
+      >
+        {/* toolbar */}
+        <div
+          className={cn(
+            'absolute top-2 right-2 z-20 flex items-center gap-0.5 rounded-lg bg-slate-900 text-white shadow-lg px-1 py-0.5 transition-opacity',
+            selected ? 'opacity-100' : 'opacity-0 group-hover/canvas:opacity-100',
+          )}
+        >
+          <span className="text-[10px] font-medium px-1.5 max-w-[120px] truncate">{meta.label}</span>
+          <ToolBtn disabled={index === 0} onClick={() => onMove(section.id, -1)} title="Move up">
+            <I.chevUp size={12} />
+          </ToolBtn>
+          <ToolBtn disabled={index === total - 1} onClick={() => onMove(section.id, 1)} title="Move down">
+            <I.chevDown size={12} />
+          </ToolBtn>
+          <ToolBtn onClick={() => onDuplicate(section.id)} title="Duplicate">
+            <I.copy size={12} />
+          </ToolBtn>
+          <ToolBtn onClick={onHide} title={section.hidden ? 'Show' : 'Hide'}>
+            {section.hidden ? <I.eyeOff size={12} /> : <I.eye size={12} />}
+          </ToolBtn>
+          <ToolBtn onClick={() => onRemove(section.id)} title="Delete">
+            <I.trash size={12} />
+          </ToolBtn>
+        </div>
+        {children}
+      </div>
+
+      {/* insert-below divider on the last section */}
+      {index === total - 1 && (
+        <button
+          type="button"
+          onClick={() => onInsertAt(total)}
+          className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-20 opacity-0 group-hover/canvas:opacity-100 transition-opacity w-7 h-7 rounded-full bg-slate-900 text-white shadow-lg flex items-center justify-center hover:scale-110"
+          title="Add section at the end"
+        >
+          <I.plus size={13} />
+        </button>
+      )}
+    </div>
+  );
 }
 
-function pagePathOf(page, currentSlug) {
-  const slug = currentSlug ?? page.slug ?? '';
-  if (page.page_type === 'home') return '/';
-  if (page.page_type === 'cart') return '/cart';
-  if (page.page_type === 'checkout') return '/checkout';
-  if (page.page_type === 'custom') return `/${slug}`;
-  if (page.page_type === 'category') return slug ? `/category/${slug}` : '/category';
-  if (page.page_type === 'product') return slug ? `/product/${slug}` : '/product';
-  return '/';
+function ToolBtn({ onClick, disabled, title, children }) {
+  return (
+    <button
+      type="button"
+      title={title}
+      disabled={disabled}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className="w-6 h-6 rounded inline-flex items-center justify-center hover:bg-white/15 disabled:opacity-30"
+    >
+      {children}
+    </button>
+  );
 }
 
-// ─── Sub-cards ───
-function BlocksListCard({ blocks, selectedId, onSelect, onAdd, onDragEnd, onMove, onRemove }) {
+// ─── Layers panel ────────────────────────────────────────────────────
+function LayersCard({
+  sections,
+  sel,
+  onSelect,
+  onAdd,
+  onDragEnd,
+  onMove,
+  onRemove,
+  announcementEnabled,
+  // System pages (product/cart/checkout) hide the document chrome in the
+  // canvas, so offering its inspectors there would edit invisibly.
+  showChrome = true,
+}) {
+  const chromeRow = (kind, icon, label, badge) => {
+    const Ic = I[icon] || I.file;
+    const isSel = sel?.kind === kind;
+    return (
+      <button
+        type="button"
+        onClick={() => onSelect({ kind })}
+        className={cn(
+          'w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left transition-colors',
+          isSel ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50',
+        )}
+      >
+        <Ic size={12} className={isSel ? 'text-white/80' : 'text-slate-500'} />
+        <span className="text-xs font-medium flex-1 truncate">{label}</span>
+        {badge ? (
+          <span className={cn('text-[9px] font-mono uppercase', isSel ? 'text-white/60' : 'text-slate-400')}>
+            {badge}
+          </span>
+        ) : null}
+      </button>
+    );
+  };
+
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-slate-100">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Blocks</p>
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Layers</p>
         <button
           onClick={onAdd}
           className="text-xs text-slate-700 hover:text-slate-900 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md hover:bg-slate-100"
@@ -557,66 +1042,78 @@ function BlocksListCard({ blocks, selectedId, onSelect, onAdd, onDragEnd, onMove
           <I.plus size={12} /> Add
         </button>
       </div>
+
+      {showChrome && (
+        <div className="px-1.5 pt-1.5 space-y-0.5">
+          {chromeRow('announcement', 'bell', 'Announcement bar', announcementEnabled ? 'on' : 'off')}
+          {chromeRow('header', 'layout', 'Header')}
+        </div>
+      )}
+
       <DragDropContext onDragEnd={onDragEnd}>
-        <Droppable droppableId="blocks">
+        <Droppable droppableId="sections">
           {(provided) => (
             <div
               ref={provided.innerRef}
               {...provided.droppableProps}
-              className="py-1.5 px-1.5 space-y-0.5 min-h-[40px]"
+              className="py-1.5 px-1.5 space-y-0.5 min-h-[40px] border-y border-slate-100 my-1.5"
             >
-              {blocks.map((b, i) => {
-                const reg = BLOCK_REGISTRY.find((r) => r.type === b.type);
-                const Ic = (reg && I[reg.icon]) || I.file;
-                const isSel = selectedId === b.id;
+              {sections.map((s, i) => {
+                const meta = sectionMeta(s.type);
+                const Ic = I[meta.icon] || I.file;
+                const isSel = sel?.kind === 'section' && sel.id === s.id;
                 return (
-                  <Draggable key={b.id} draggableId={b.id} index={i}>
+                  <Draggable key={s.id} draggableId={s.id} index={i}>
                     {(draggable, snapshot) => (
                       <div
                         ref={draggable.innerRef}
                         {...draggable.draggableProps}
-                        onClick={() => onSelect(b.id)}
+                        onClick={() => onSelect({ kind: 'section', id: s.id })}
                         className={cn(
                           'group flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer transition-colors',
                           isSel ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50',
                           snapshot.isDragging && 'shadow-lg ring-2 ring-slate-900',
+                          s.hidden && 'opacity-50',
                         )}
                       >
                         <span {...draggable.dragHandleProps} className="cursor-grab active:cursor-grabbing">
-                          <I.grip size={11} className={cn(isSel ? 'text-white/50' : 'text-slate-300')} />
+                          <I.grip size={11} className={isSel ? 'text-white/50' : 'text-slate-300'} />
                         </span>
-                        <Ic size={12} className={cn(isSel ? 'text-white/80' : 'text-slate-500')} />
-                        <span className="text-xs font-medium flex-1 truncate">{reg?.label || b.type}</span>
+                        <Ic size={12} className={isSel ? 'text-white/80' : 'text-slate-500'} />
+                        <span className="text-xs font-medium flex-1 truncate">{meta.label}</span>
+                        {s.hidden && (
+                          <I.eyeOff size={10} className={isSel ? 'text-white/60' : 'text-slate-400'} />
+                        )}
                         <span className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <SmallButton
+                          <SmallBtn
                             dark={isSel}
                             disabled={i === 0}
                             onClick={(e) => {
                               e.stopPropagation();
-                              onMove(b.id, 'up');
+                              onMove(s.id, -1);
                             }}
                           >
                             <I.chevUp size={11} />
-                          </SmallButton>
-                          <SmallButton
+                          </SmallBtn>
+                          <SmallBtn
                             dark={isSel}
-                            disabled={i === blocks.length - 1}
+                            disabled={i === sections.length - 1}
                             onClick={(e) => {
                               e.stopPropagation();
-                              onMove(b.id, 'down');
+                              onMove(s.id, 1);
                             }}
                           >
                             <I.chevDown size={11} />
-                          </SmallButton>
-                          <SmallButton
+                          </SmallBtn>
+                          <SmallBtn
                             dark={isSel}
                             onClick={(e) => {
                               e.stopPropagation();
-                              onRemove(b.id);
+                              onRemove(s.id);
                             }}
                           >
                             <I.trash size={11} />
-                          </SmallButton>
+                          </SmallBtn>
                         </span>
                       </div>
                     )}
@@ -624,18 +1121,25 @@ function BlocksListCard({ blocks, selectedId, onSelect, onAdd, onDragEnd, onMove
                 );
               })}
               {provided.placeholder}
-              {blocks.length === 0 && (
-                <p className="px-3 py-3 text-xs text-slate-400 text-center">No blocks. Click Add to start.</p>
+              {sections.length === 0 && (
+                <p className="px-3 py-3 text-xs text-slate-400 text-center">
+                  No sections. Click Add to start.
+                </p>
               )}
             </div>
           )}
         </Droppable>
       </DragDropContext>
+
+      <div className="px-1.5 pb-1.5 space-y-0.5">
+        {showChrome && chromeRow('footer', 'list', 'Footer')}
+        {chromeRow('theme', 'palette', 'Theme')}
+      </div>
     </div>
   );
 }
 
-function SmallButton({ onClick, disabled, dark, children }) {
+function SmallBtn({ onClick, disabled, dark, children }) {
   return (
     <button
       onClick={onClick}
@@ -648,6 +1152,60 @@ function SmallButton({ onClick, disabled, dark, children }) {
       {children}
     </button>
   );
+}
+
+// ─── Add-section modal (grouped) ─────────────────────────────────────
+function AddSectionModal({ open, onClose, onPick }) {
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Add a section"
+      description="Sections stack vertically. Pick one — you can reorder and restyle it after."
+      size="xl"
+      icon={<I.plus size={16} />}
+    >
+      <div className="space-y-5">
+        {SECTION_GROUPS.map((group) => (
+          <div key={group}>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">{group}</p>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+              {SECTION_REGISTRY.filter((s) => s.group === group).map((s) => {
+                const Ic = I[s.icon] || I.file;
+                return (
+                  <button
+                    key={s.type}
+                    onClick={() => onPick(s.type)}
+                    className="text-left p-3 rounded-lg border border-slate-200 hover:border-slate-900 hover:bg-slate-50 transition-colors"
+                  >
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                        <Ic size={14} />
+                      </div>
+                      <p className="text-sm font-semibold text-slate-900">{s.label}</p>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">{s.desc}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
+// ─── Page meta / switcher / versions (carried over) ──────────────────
+function pagePathOf(page, currentSlug) {
+  const slug = currentSlug ?? page.slug ?? '';
+  if (page.page_type === 'home') return '/';
+  if (page.page_type === 'cart') return '/cart';
+  if (page.page_type === 'checkout') return '/checkout';
+  if (page.page_type === 'custom') return `/${slug}`;
+  if (page.page_type === 'category') return slug ? `/category/${slug}` : '/category';
+  if (page.page_type === 'product') return slug ? `/product/${slug}` : '/product';
+  return '/';
 }
 
 function PageMetaCard({
@@ -700,10 +1258,6 @@ function PageMetaCard({
   );
 }
 
-// Page-switcher dropdown in the editor header. Lets the merchant jump
-// between pages (home / product / category / cart / checkout / each
-// custom page) without going back to the Pages tab. The parent passes the
-// full pages list and a callback; the editor remounts when the id changes.
 const SWITCHER_TYPE_ICONS = {
   home: 'home',
   product: 'pkg',
@@ -721,17 +1275,7 @@ const SWITCHER_TYPE_LABELS = {
   custom: 'Custom',
 };
 
-function pagePathForSwitcher(p) {
-  if (p.page_type === 'home') return '/';
-  if (p.page_type === 'cart') return '/cart';
-  if (p.page_type === 'checkout') return '/checkout';
-  if (p.page_type === 'custom') return `/${p.slug}`;
-  if (p.page_type === 'category') return p.slug ? `/category/${p.slug}` : '/category';
-  if (p.page_type === 'product') return p.slug ? `/product/${p.slug}` : '/product';
-  return '/';
-}
-
-function PageSwitcher({ pages, currentId, onPick }) {
+function PageSwitcher({ pages, currentId, onPick, onNewPage }) {
   const [open, setOpen] = useState(false);
   const current = pages.find((p) => p.id === currentId) || pages[0];
   const CurrentIcon = (current && I[SWITCHER_TYPE_ICONS[current.page_type] || 'file']) || I.file;
@@ -782,15 +1326,27 @@ function PageSwitcher({ pages, currentId, onPick }) {
                           </span>
                         )}
                       </p>
-                      <p className="text-[10px] font-mono text-slate-400 truncate">
-                        {pagePathForSwitcher(p)}
-                      </p>
+                      <p className="text-[10px] font-mono text-slate-400 truncate">{pagePathOf(p)}</p>
                     </div>
                     {isCurrent && <I.check size={13} className="text-slate-900" />}
                   </button>
                 );
               })}
             </div>
+            {onNewPage && (
+              <div className="p-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onNewPage();
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-1.5 h-8 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+                >
+                  <I.plus size={12} /> New page
+                </button>
+              </div>
+            )}
           </div>
         </>
       )}
@@ -798,10 +1354,14 @@ function PageSwitcher({ pages, currentId, onPick }) {
   );
 }
 
-function VersionSwitcher({ versions, currentId, dirty, onPick, onCreate, onDelete }) {
+function VersionSwitcher({ versions, currentId, dirty, onPick, onCreate, onDelete, onRestore }) {
   const [open, setOpen] = useState(false);
   const current = versions.find((v) => v.id === currentId) || versions[0];
   const editingLive = current?.status === 'live';
+  // Publishing archives the previous live version — keep the most recent
+  // ones reachable so "where did my old page go?" has an answer: restore
+  // it as a fresh working version.
+  const archived = versions.filter((v) => v.status === 'archived').slice(0, 5);
 
   return (
     <div className="relative">
@@ -888,6 +1448,29 @@ function VersionSwitcher({ versions, currentId, dirty, onPick, onCreate, onDelet
                   );
                 })}
             </div>
+            {archived.length > 0 && (
+              <div className="border-t border-slate-100 py-1 max-h-44 overflow-y-auto">
+                <p className="px-3 pt-1.5 pb-0.5 text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                  Previous versions
+                </p>
+                {archived.map((v) => (
+                  <div key={v.id} className="px-3 py-1.5 flex items-center gap-2.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
+                    <span className="flex-1 min-w-0 text-sm text-slate-500 truncate">{v.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        onRestore?.(v);
+                      }}
+                      className="text-[11px] font-semibold text-slate-700 hover:text-slate-900 underline shrink-0"
+                    >
+                      Restore
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="p-2 border-t border-slate-100">
               <button
                 type="button"
@@ -944,40 +1527,6 @@ function NewVersionModal({ open, pageTitle, saving, onClose, onCreate }) {
       <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">
         It starts as a copy of the live version. Publish it later to make it the live site.
       </p>
-    </Modal>
-  );
-}
-
-function AddBlockModal({ open, onClose, onPick }) {
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Add a block"
-      description="Click a block to add it to the end of the page."
-      size="xl"
-      icon={<I.plus size={16} />}
-    >
-      <div className="grid grid-cols-2 gap-2">
-        {BLOCK_REGISTRY.map((t) => {
-          const Ic = I[t.icon] || I.file;
-          return (
-            <button
-              key={t.type}
-              onClick={() => onPick(t.type)}
-              className="text-left p-3 rounded-lg border border-slate-200 hover:border-slate-900 hover:bg-slate-50 transition-colors"
-            >
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center">
-                  <Ic size={14} />
-                </div>
-                <p className="text-sm font-semibold text-slate-900">{t.label}</p>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">{t.desc}</p>
-            </button>
-          );
-        })}
-      </div>
     </Modal>
   );
 }

@@ -92,17 +92,41 @@ export function resizeImageToFit(file, opts = {}) {
  * route's RBAC.
  *
  *  - avatar / workspace_logo → center-cropped square (max 512×512)
- *  - product_image           → scaled to fit (max long edge 1600px, aspect preserved)
+ *  - product_image / store_asset / category_image
+ *                             → scaled to fit (max long edge 1600px, aspect preserved)
  *
  * @param {File} file
- * @param {'avatar'|'workspace_logo'|'product_image'} purpose
+ * @param {'avatar'|'workspace_logo'|'product_image'|'store_asset'|'category_image'} purpose
  * @param {string} workspaceId
  * @returns {Promise<string>}
  */
 export async function uploadImage(file, purpose, workspaceId) {
+  const { url } = await uploadImageDetailed(file, purpose, workspaceId);
+  return url;
+}
+
+// Aspect-preserving purposes — heroes, banners, gallery shots and category
+// cards must NEVER be centre-cropped to a square.
+const FIT_PURPOSES = new Set(['product_image', 'store_asset', 'category_image']);
+
+/**
+ * Same upload pipeline, but returns the S3 `key` (from the presign
+ * response — no URL parsing) and the UPLOADED image's dimensions, for
+ * callers that catalogue the asset (media library).
+ *
+ * @returns {Promise<{ url: string, key: string, blob: Blob, width: number|null, height: number|null }>}
+ */
+export async function uploadImageDetailed(file, purpose, workspaceId) {
   if (!workspaceId) throw new Error('Workspace context is required for upload');
 
-  const blob = purpose === 'product_image' ? await resizeImageToFit(file) : await resizeImageToSquare(file);
+  // Workspace logos get re-encoded as PNG (not the default WebP) so
+  // PDFKit can embed them on the invoice letterhead — PDFKit's
+  // `doc.image()` only speaks PNG and JPEG. PNG also preserves
+  // transparency which matters for logos overlaid on coloured stock.
+  const isLogo = purpose === 'workspace_logo';
+  const blob = FIT_PURPOSES.has(purpose)
+    ? await resizeImageToFit(file)
+    : await resizeImageToSquare(file, isLogo ? { type: 'image/png' } : undefined);
 
   const { data } = await api('/uploads/presign', {
     method: 'POST',
@@ -120,5 +144,22 @@ export async function uploadImage(file, purpose, workspaceId) {
     throw new Error(`Upload failed (${putRes.status})`);
   }
 
-  return data.public_url;
+  const dims = await blobDims(blob);
+  return { url: data.public_url, key: data.key, blob, ...dims };
+}
+
+function blobDims(blob) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve({ width: img.naturalWidth || null, height: img.naturalHeight || null });
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve({ width: null, height: null });
+    };
+    img.src = url;
+  });
 }

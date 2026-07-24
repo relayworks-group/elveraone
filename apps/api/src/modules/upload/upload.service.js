@@ -6,6 +6,7 @@ const CONTENT_TYPE_EXTENSIONS = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
   'image/webp': 'webp',
+  'application/pdf': 'pdf',
 };
 
 const ROLE_RANK = { viewer: 0, member: 1, admin: 2, owner: 3 };
@@ -18,12 +19,18 @@ const ROLE_RANK = { viewer: 0, member: 1, admin: 2, owner: 3 };
 const PURPOSE_MIN_ROLE = {
   avatar: 'viewer',
   product_image: 'member',
+  category_image: 'member',
+  store_asset: 'member',
+  invoice_attachment: 'member',
   workspace_logo: 'admin',
 };
 
 const PURPOSE_DENIED_MESSAGE = {
   avatar: 'You do not have permission to upload an avatar',
   product_image: 'You need member access or above to upload product images',
+  category_image: 'You need member access or above to upload category images',
+  store_asset: 'You need member access or above to upload storefront images',
+  invoice_attachment: 'You need member access or above to attach files to invoices',
   workspace_logo: 'Only workspace admins can change the workspace logo',
 };
 
@@ -35,6 +42,12 @@ function keyFor(purpose, { userId, workspaceId, ext, objectId }) {
       return `workspaces/${workspaceId}/logo/${objectId}.${ext}`;
     case 'product_image':
       return `workspaces/${workspaceId}/products/${objectId}.${ext}`;
+    case 'category_image':
+      return `workspaces/${workspaceId}/categories/${objectId}.${ext}`;
+    case 'store_asset':
+      return `workspaces/${workspaceId}/store/${objectId}.${ext}`;
+    case 'invoice_attachment':
+      return `workspaces/${workspaceId}/invoices/${objectId}.${ext}`;
     default:
       throw new Error(`Unknown upload purpose: ${purpose}`);
   }

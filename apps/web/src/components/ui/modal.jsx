@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from '@/lib/cn';
 import { I } from '@/components/ui/icon';
 
@@ -41,7 +42,11 @@ export function Modal({
 
   if (!open) return null;
 
-  return (
+  // Portal to document.body so the modal escapes any nested stacking
+  // context (AppLayout's <main> scrollport creates one — without
+  // the portal, z-[100] only applies inside main and the fixed top
+  // header sits above our backdrop, leaving a visible band on top).
+  const content = (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center px-4 anim-fade"
       role="dialog"
@@ -52,13 +57,16 @@ export function Modal({
         onClick={onClose}
         aria-hidden="true"
       />
+      {/* Flex column capped to the viewport: header + footer stay pinned,
+          the body scrolls when content is taller than the screen (e.g. the
+          Add-section picker). */}
       <div
         className={cn(
-          'relative w-full bg-white rounded-2xl shadow-2xl border border-slate-200 anim-slide-up',
+          'relative w-full bg-white rounded-2xl shadow-2xl border border-slate-200 anim-slide-up flex flex-col max-h-[85vh]',
           SIZES[size],
         )}
       >
-        <div className="p-6">
+        <div className={cn('px-6 pt-6 shrink-0', !children && 'pb-6')}>
           {icon && (
             <div className={cn('w-10 h-10 rounded-full flex items-center justify-center mb-4', TONES[tone])}>
               {icon}
@@ -76,14 +84,20 @@ export function Modal({
             </button>
           </div>
           {description && <p className="text-sm text-slate-500 leading-relaxed">{description}</p>}
-          {children && <div className={description ? 'mt-4' : 'mt-3'}>{children}</div>}
         </div>
+        {children && (
+          <div className={cn('px-6 pb-6 overflow-y-auto min-h-0', description ? 'mt-4' : 'mt-3')}>
+            {children}
+          </div>
+        )}
         {footer && (
-          <div className="px-6 py-4 bg-slate-50 rounded-b-2xl flex items-center justify-end gap-2 border-t border-slate-100">
+          <div className="shrink-0 px-6 py-4 bg-slate-50 rounded-b-2xl flex items-center justify-end gap-2 border-t border-slate-100">
             {footer}
           </div>
         )}
       </div>
     </div>
   );
+
+  return createPortal(content, document.body);
 }

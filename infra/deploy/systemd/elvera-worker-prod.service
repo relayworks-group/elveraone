@@ -1,0 +1,34 @@
+# /etc/systemd/system/elvera-worker-prod.service
+# Production background worker — drains the BullMQ queues (campaign sends,
+# etc.). Shares the API codebase and env file but runs as its own process
+# with no HTTP listener.
+
+[Unit]
+Description=ElveraOne worker (production)
+After=network-online.target redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=elvera
+Group=elvera
+WorkingDirectory=/var/www/elvera/prod/apps/api
+EnvironmentFile=/etc/elvera/prod.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node src/worker.js
+Restart=on-failure
+RestartSec=5s
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=elvera-worker-prod
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/www/elvera/prod
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

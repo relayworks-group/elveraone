@@ -15,6 +15,8 @@ const StorePageVersion = sequelize.define(
       defaultValue: 'draft',
     },
     blocks: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
+
+    chrome: { type: DataTypes.JSON, allowNull: true, defaultValue: null },
   },
   {
     tableName: 'store_page_versions',

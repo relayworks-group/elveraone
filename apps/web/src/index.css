@@ -37,10 +37,25 @@
   html,
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    overflow: hidden;
   }
   body {
     background: #f1f5f9;
+    /*
+     * The body is the viewport scroll container for every full-page route
+     * mounted OUTSIDE the admin shell — the public storefront, the
+     * full-screen page editor, the landing page, onboarding and auth.
+     *
+     * `overflow-x: hidden` computes `overflow-y` to `auto`, so the page
+     * scrolls vertically while horizontal overflow is clipped (no rogue
+     * h-scrollbar from a wide section).
+     *
+     * The admin app (AppLayout) never scrolls the body: its shell is a
+     * fixed `h-screen overflow-hidden` frame whose `<main>` scrolls
+     * internally, so body content there is always exactly one viewport
+     * tall. Keeping the body scrollable also makes the modal / cart-drawer
+     * scroll-lock (which sets `body { overflow: hidden }`) work as intended.
+     */
+    overflow-x: hidden;
   }
 }
 

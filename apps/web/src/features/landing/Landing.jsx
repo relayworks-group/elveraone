@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Nav, Hero, LogoCloud } from './sections-top';
-import { Modules, Features, MetricsStrip, Integrations } from './sections-mid';
-import { Pricing, Testimonial, Compare, Security, FAQ, FinalCTA, Footer } from './sections-bottom';
+import { Modules, Features, Integrations } from './sections-mid';
+import { Pricing, Compare, Security, FAQ, FinalCTA, Footer } from './sections-bottom';
 
 /**
  * Public marketing landing page. Available at /welcome.
@@ -49,9 +49,7 @@ export function Landing() {
         <LogoCloud />
         <Modules />
         <Features />
-        <MetricsStrip />
         <Pricing />
-        <Testimonial />
         <Integrations />
         <Compare />
         <Security />

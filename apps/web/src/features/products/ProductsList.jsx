@@ -190,8 +190,7 @@ export function ProductsList({ products, query, onCreate, onEdit, onBulkDelete, 
 }
 
 // ── StatStrip ─────────────────────────────────────────────────────────────
-// Four cards: Total / Live / Low / Out. Cost-based metrics intentionally
-// removed (no cost_price on the editor anymore — cost lives in POs).
+// Four cards: Total / Live / Low / Out. No cost-based metrics — cost lives in POs.
 function StatStrip({ products, status, setStatus, loading }) {
   const total = products.length;
   const live = products.filter((p) => isLive(p));
@@ -533,8 +532,8 @@ function BulkAction({ icon: Ic, label, danger, onClick }) {
 
 // ── Table view ────────────────────────────────────────────────────────────
 // Columns: SKU · Product · Category · Tags · Stock · Retail · Channels.
-// Cost / Margin removed (cost is per-PO). Channel chips are click-to-toggle
-// (when an onRowEdit callback is supplied), Stock is locked when tracked.
+// Channel chips are click-to-toggle (when an onRowEdit callback is supplied),
+// Stock is locked when tracked.
 function ProductsTable({ products, categories = [], selected, setSelected, onEdit, onRowDelete, onRowEdit }) {
   const catNameById = new Map(categories.map((c) => [c.id, c.name]));
   const toggleAll = () => {

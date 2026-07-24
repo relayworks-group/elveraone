@@ -1,0 +1,34 @@
+# /etc/systemd/system/elvera-worker-staging.service
+# Staging background worker — drains the BullMQ queues (campaign sends,
+# etc.). Shares the API codebase and env file but runs as its own process
+# with no HTTP listener.
+
+[Unit]
+Description=ElveraOne worker (staging)
+After=network-online.target redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=elvera
+Group=elvera
+WorkingDirectory=/var/www/elvera/staging/apps/api
+EnvironmentFile=/etc/elvera/staging.env
+Environment=NODE_ENV=staging
+ExecStart=/usr/bin/node src/worker.js
+Restart=on-failure
+RestartSec=5s
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=elvera-worker-staging
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/www/elvera/staging
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

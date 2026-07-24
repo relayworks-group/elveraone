@@ -86,6 +86,7 @@ export function PagesTab({ workspaceId, pages, loading, onEdit }) {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         workspaceId={workspaceId}
+        pages={pages}
         onCreated={(id) => {
           setCreateOpen(false);
           onEdit(id);
@@ -218,13 +219,16 @@ function formatTimeAgo(iso) {
   return date.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
 }
 
-function CreatePageModal({ open, onClose, workspaceId, onCreated }) {
+export function CreatePageModal({ open, onClose, workspaceId, pages = [], onCreated }) {
   const [pageType, setPageType] = useState('custom');
   const [title, setTitle] = useState('');
   const [slug, setSlug] = useState('');
   const create = useCreateStorePage(workspaceId);
 
   const needsSlug = pageType === 'custom' || pageType === 'category';
+  // Singletons (home/cart/checkout + the default product page) can only
+  // exist once — hide types that already do so the API can't 409.
+  const hasSingleton = (type) => pages.some((p) => p.page_type === type && p.slug === '');
 
   const submit = async () => {
     if (!title.trim()) {
@@ -278,11 +282,11 @@ function CreatePageModal({ open, onClose, workspaceId, onCreated }) {
           <Label className="mb-1.5 block text-xs">Type</Label>
           <Select value={pageType} onChange={(e) => setPageType(e.target.value)}>
             <option value="custom">Custom page</option>
-            <option value="home">Home (default)</option>
+            {!hasSingleton('home') && <option value="home">Home (default)</option>}
             <option value="category">Category override</option>
-            <option value="product">Product (default)</option>
-            <option value="cart">Cart</option>
-            <option value="checkout">Checkout</option>
+            {!hasSingleton('product') && <option value="product">Product (default)</option>}
+            {!hasSingleton('cart') && <option value="cart">Cart</option>}
+            {!hasSingleton('checkout') && <option value="checkout">Checkout</option>}
           </Select>
         </div>
         <div>

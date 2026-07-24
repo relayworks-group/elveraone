@@ -67,7 +67,13 @@ export function useUpdateStorePage(workspaceId) {
         headers: wsHeaders(workspaceId),
         body: values,
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: pagesKey(workspaceId) }),
+    onSuccess: (_res, { id }) => {
+      qc.invalidateQueries({ queryKey: pagesKey(workspaceId) });
+      // Saving the live page mirrors its blocks into the live VERSION row
+      // server-side — a stale versions cache would revert the canvas when
+      // the merchant switches versions and back.
+      qc.invalidateQueries({ queryKey: ['storefront-page-versions', workspaceId, id] });
+    },
   });
 }
 
@@ -85,6 +91,29 @@ export function useDeleteStorePage(workspaceId) {
 
 export function flattenPages(query) {
   return query.data?.data || [];
+}
+
+// ── Plain (non-hook) helpers — for flows that touch MANY pages in one go,
+// e.g. "Use theme" seeding a starter draft on every page. Callers
+// invalidate the pages/versions caches themselves when done.
+export function createStorePageApi(workspaceId, values) {
+  return api('/storefront/pages', { method: 'POST', headers: wsHeaders(workspaceId), body: values });
+}
+
+export function createPageVersionApi(workspaceId, pageId, name, chrome) {
+  return api(`/storefront/pages/${pageId}/versions`, {
+    method: 'POST',
+    headers: wsHeaders(workspaceId),
+    body: { name, ...(chrome !== undefined ? { chrome } : {}) },
+  });
+}
+
+export function updatePageVersionApi(workspaceId, pageId, versionId, blocks, chrome) {
+  return api(`/storefront/pages/${pageId}/versions/${versionId}`, {
+    method: 'PATCH',
+    headers: wsHeaders(workspaceId),
+    body: { ...(blocks !== undefined ? { blocks } : {}), ...(chrome !== undefined ? { chrome } : {}) },
+  });
 }
 
 // ─── Page versions ───
@@ -141,6 +170,9 @@ export function usePublishPageVersion(workspaceId, pageId) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: versionsKey(workspaceId, pageId) });
       qc.invalidateQueries({ queryKey: pagesKey(workspaceId) });
+      // Publishing a version that staged a theme applies its chrome to
+      // store_settings — refresh settings so the editor/overview reflect it.
+      qc.invalidateQueries({ queryKey: settingsKey(workspaceId) });
     },
   });
 }

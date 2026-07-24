@@ -1,62 +1,55 @@
-import { I } from '@/components/ui/icon';
+import { useEffect } from 'react';
+import { ThemeProvider, resolveTheme, schemeOf, stack } from '@/features/storefront/document/theme';
+import { AnnouncementBar, StoreHeader, StoreFooter } from '@/features/storefront/document/chrome';
+import { ensureGoogleFont } from '@/lib/fonts';
 import { useStore } from './StoreContext';
+import '@/features/storefront/document/storefront.css';
 
-// Nav + footer chrome for non-block public pages (product, category, cart,
-// checkout). Block-rendered pages get their chrome from BlockRenderer; this
-// keeps the surrounding pages visually consistent with it.
+// Chrome for the system pages (product, category, cart, checkout): the
+// SAME themed announcement bar + header + footer the document renderer
+// uses, so every page of the store looks like one site.
+//
+// The scoped <style> block below themes the system pages' CONTENT too —
+// page surface, heading typeface/colour and primary buttons follow the
+// store theme, so a Terra or Lumen store doesn't fall back to grey
+// defaults the moment a visitor opens a product.
 export function StoreChrome({ children }) {
-  const { settings, storeBase, cart } = useStore();
-  const links = Array.isArray(settings?.navigation_links) ? settings.navigation_links : [];
+  const { settings, storeBase, cart, openDrawer, openSearch, customer } = useStore();
+  const theme = resolveTheme(settings);
+  const s1 = schemeOf(theme, 's1');
+
+  useEffect(() => {
+    ensureGoogleFont(theme.headingFont);
+    ensureGoogleFont(theme.bodyFont);
+  }, [theme.headingFont, theme.bodyFont]);
+
+  const ctx = {
+    storeBase,
+    onSearch: openSearch,
+    onCart: openDrawer,
+    cartCount: cart.count,
+    customer,
+  };
 
   return (
-    <div className="bg-white text-slate-900 min-h-screen flex flex-col">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center gap-6">
-          <a
-            href={storeBase}
-            className="flex items-center gap-2 font-bold tracking-tight"
-            style={{ color: settings?.global_heading_color }}
-          >
-            {settings?.store_logo ? (
-              <img
-                src={settings.store_logo}
-                alt={settings?.store_name || 'logo'}
-                style={{ height: settings?.store_logo_size || '32px' }}
-              />
-            ) : (
-              <span className="text-lg">{settings?.store_name || 'Your Store'}</span>
-            )}
-          </a>
-          <nav className="ml-auto hidden md:flex items-center gap-6 text-sm text-slate-700">
-            {links.map((l, i) => (
-              <a key={i} href={l.url} className="hover:text-slate-900">
-                {l.label}
-              </a>
-            ))}
-          </nav>
-          <a
-            href={`${storeBase}/cart`}
-            className="relative w-9 h-9 rounded-md hover:bg-slate-100 inline-flex items-center justify-center text-slate-700"
-            aria-label="Cart"
-          >
-            <I.cart size={15} />
-            {cart.count > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-slate-900 text-white text-[10px] font-mono flex items-center justify-center">
-                {cart.count}
-              </span>
-            )}
-          </a>
-        </div>
-      </header>
-
-      <main className="flex-1">{children}</main>
-
-      <footer className="border-t border-slate-200 bg-slate-50">
-        <div className="max-w-6xl mx-auto px-6 py-8 text-xs text-slate-500">
-          {settings?.footer_text ||
-            `© ${new Date().getFullYear()} ${settings?.store_name || 'Your Store'}. All rights reserved.`}
-        </div>
-      </footer>
-    </div>
+    <ThemeProvider value={theme}>
+      <style>{`
+        .sf-system { background: ${s1.bg}; color: ${s1.text}; font-family: ${stack(theme.bodyFont)}; }
+        .sf-system h1, .sf-system h2, .sf-system h3 { font-family: ${stack(theme.headingFont)}; color: ${s1.text}; }
+        .sf-btn-primary {
+          background: ${s1.btnBg};
+          color: ${s1.btnText};
+          border-radius: ${theme.button.radius}px;
+          transition: opacity .15s;
+        }
+        .sf-btn-primary:hover { opacity: .9; }
+      `}</style>
+      <div className="sf-doc min-h-screen flex flex-col" style={{ background: s1.bg }}>
+        <AnnouncementBar announcement={settings?.announcement} ctx={ctx} />
+        <StoreHeader settings={settings} header={settings?.storefront_header} ctx={ctx} />
+        <main className="flex-1 sf-system">{children}</main>
+        <StoreFooter settings={settings} footer={settings?.storefront_footer} ctx={ctx} />
+      </div>
+    </ThemeProvider>
   );
 }

@@ -39,6 +39,13 @@ jobs:
         working-directory: apps/web
         run: npm run build:staging
 
+      # Regenerate the invoice PDF assets (print CSS + the pre-bundled React
+      # template) from apps/web/src on the runner. Staging never receives
+      # apps/web/src, so the API renders PDFs from this committed bundle — keep
+      # it in lockstep with the templates on every deploy.
+      - name: Build invoice PDF assets
+        run: npm run pdf:assets -w apps/api
+
       - name: Configure SSH
         uses: webfactory/ssh-agent@v0.9.0
         with:
@@ -99,7 +106,23 @@ jobs:
             cd apps/api
             NODE_ENV=staging npx sequelize-cli db:migrate
 
-            sudo systemctl restart elvera-api-staging
+            echo "→ restarting elvera-api-staging"
+            sudo -n systemctl restart elvera-api-staging
+            echo "✓ elvera-api-staging restarted"
+
+            # Restart the background worker too, so it picks up new code. This is
+            # best-effort: the worker is optional (campaign sends queue without
+            # it), so a missing NOPASSWD sudoers entry for the worker unit must
+            # NOT fail the whole deploy — warn and carry on.
+            if systemctl list-unit-files --no-legend elvera-worker-staging.service 2>/dev/null | grep -q .; then
+              if sudo -n systemctl restart elvera-worker-staging; then
+                echo "✓ elvera-worker-staging restarted"
+              else
+                echo "⚠ elvera-worker-staging restart FAILED — add it to /etc/sudoers.d/elvera-restart (see infra/runbooks/first-deploy.md). Continuing; campaign sends queue until fixed."
+              fi
+            else
+              echo "elvera-worker-staging not installed yet — skipping (campaign sends will queue but not process until installed)"
+            fi
           EOF
 
       - name: Health check
@@ -143,6 +166,11 @@ jobs:
       - name: Build SPA (production)
         working-directory: apps/web
         run: npm run build:prod
+
+      # See the staging job: regenerate the invoice PDF print CSS + pre-bundled
+      # template from apps/web/src (not shipped to the host) before rsync.
+      - name: Build invoice PDF assets
+        run: npm run pdf:assets -w apps/api
 
       - name: Configure SSH
         uses: webfactory/ssh-agent@v0.9.0
@@ -200,7 +228,20 @@ jobs:
             cd apps/api
             NODE_ENV=production npx sequelize-cli db:migrate
 
-            sudo systemctl restart elvera-api-prod
+            echo "→ restarting elvera-api-prod"
+            sudo -n systemctl restart elvera-api-prod
+            echo "✓ elvera-api-prod restarted"
+
+            # Best-effort worker restart (see staging job for notes).
+            if systemctl list-unit-files --no-legend elvera-worker-prod.service 2>/dev/null | grep -q .; then
+              if sudo -n systemctl restart elvera-worker-prod; then
+                echo "✓ elvera-worker-prod restarted"
+              else
+                echo "⚠ elvera-worker-prod restart FAILED — add it to /etc/sudoers.d/elvera-restart. Continuing."
+              fi
+            else
+              echo "elvera-worker-prod not installed yet — skipping"
+            fi
           EOF
 
       - name: Health check
@@ -215,5 +256,5 @@ jobs:
             sleep 3
           done
           echo "✗ /health never went green — rolling back"
-          ssh "${DEPLOY_USER}@${DEPLOY_HOST}" "sudo systemctl restart elvera-api-prod" || true
+          ssh "${DEPLOY_USER}@${DEPLOY_HOST}" "sudo -n systemctl restart elvera-api-prod" || true
           exit 1

@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { ALLOWED_IMAGE_CONTENT_TYPES, MAX_IMAGE_BYTES } from '@elvera/shared';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -69,6 +70,14 @@ export function GeneralTab() {
       default_invoice_due_days: 14,
       is_gst_registered: false,
       has_staff: false,
+      business_address: '',
+      business_phone: '',
+      business_email: '',
+      bank_account_name: '',
+      bank_bsb: '',
+      bank_account_number: '',
+      bpay_biller_code: '',
+      invoice_footer: '',
     },
   });
 
@@ -86,6 +95,14 @@ export function GeneralTab() {
       default_invoice_due_days: d.default_invoice_due_days ?? 14,
       is_gst_registered: !!d.is_gst_registered,
       has_staff: !!d.has_staff,
+      business_address: d.business_address || '',
+      business_phone: d.business_phone || '',
+      business_email: d.business_email || '',
+      bank_account_name: d.bank_account_name || '',
+      bank_bsb: d.bank_bsb || '',
+      bank_account_number: d.bank_account_number || '',
+      bpay_biller_code: d.bpay_biller_code || '',
+      invoice_footer: d.invoice_footer || '',
     });
   }, [settingsQ.data, reset]);
 
@@ -322,6 +339,93 @@ export function GeneralTab() {
               Days after the invoice date before payment is due (0 = due on issue date).
             </p>
           </div>
+        </div>
+      </SettingsCard>
+
+      <SettingsCard
+        title="Invoicing & payments"
+        desc="Shown on your tax invoices and PDFs — seller contact, bank/BPAY payment details and a footer note."
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="sm:col-span-2">
+            <Label htmlFor="business_address">Business address</Label>
+            <Textarea
+              id="business_address"
+              {...register('business_address')}
+              placeholder={'41 Sackville Street\nCollingwood VIC 3066'}
+              rows={2}
+              className="mt-1.5"
+            />
+          </div>
+          <div>
+            <Label htmlFor="business_phone">Phone</Label>
+            <Input
+              id="business_phone"
+              {...register('business_phone')}
+              placeholder="+61 3 9417 2208"
+              className="mt-1.5"
+            />
+          </div>
+          <div>
+            <Label htmlFor="business_email">Billing email</Label>
+            <Input
+              id="business_email"
+              {...register('business_email')}
+              placeholder="accounts@yourbusiness.com.au"
+              className="mt-1.5"
+            />
+          </div>
+        </div>
+
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mt-5 mb-2">
+          Bank transfer (EFT)
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="sm:col-span-2">
+            <Label htmlFor="bank_account_name">Account name</Label>
+            <Input
+              id="bank_account_name"
+              {...register('bank_account_name')}
+              placeholder="Your Business Pty Ltd"
+              className="mt-1.5"
+            />
+          </div>
+          <div>
+            <Label htmlFor="bank_bsb">BSB</Label>
+            <Input id="bank_bsb" {...register('bank_bsb')} placeholder="063-018" className="mt-1.5" />
+          </div>
+          <div>
+            <Label htmlFor="bank_account_number">Account number</Label>
+            <Input
+              id="bank_account_number"
+              {...register('bank_account_number')}
+              placeholder="1042 8857"
+              className="mt-1.5"
+            />
+          </div>
+          <div>
+            <Label htmlFor="bpay_biller_code">BPAY biller code</Label>
+            <Input
+              id="bpay_biller_code"
+              {...register('bpay_biller_code')}
+              placeholder="294417"
+              className="mt-1.5"
+            />
+            <p className="text-xs text-slate-500 mt-1">
+              Optional. The invoice number is used as the BPAY reference.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-4">
+          <Label htmlFor="invoice_footer">Invoice footer note</Label>
+          <Textarea
+            id="invoice_footer"
+            {...register('invoice_footer')}
+            placeholder="Thank you for your business. Net 14 from the issue date; goods remain our property until paid in full."
+            rows={2}
+            className="mt-1.5"
+          />
         </div>
       </SettingsCard>
 

@@ -23,6 +23,11 @@ import { z } from 'zod';
  */
 
 const Money = z.coerce.number().nonnegative().multipleOf(0.01);
+
+const SalePrice = z.preprocess((v) => {
+  if (v === '' || v === null || v === undefined) return null;
+  return Number(v) > 0 ? v : null;
+}, Money.nullable().optional());
 const Ulid = z.string().length(26);
 const Bool = z
   .union([z.boolean(), z.enum(['true', 'false'])])
@@ -30,8 +35,6 @@ const Bool = z
 
 export const VariationTypeSchema = z.enum(['size', 'color', 'size_color']);
 
-// Free-form tags — alphanumeric, dashes, spaces, ampersand. Persisted exactly
-// as typed (case preserved) but compared case-insensitively in the service.
 const Tag = z
   .string()
   .trim()
@@ -46,7 +49,7 @@ export const ProductCreateSchema = z
     sku: z.string().trim().max(64).optional().nullable(),
     description: z.string().max(10_000).optional().nullable(),
     price: Money,
-    sale_price: Money.optional().nullable(),
+    sale_price: SalePrice,
     tax_rate: z.coerce.number().min(0).max(100).optional().nullable(),
     category_id: Ulid.optional().nullable(),
     visible_website: z.boolean().optional().default(true),
@@ -100,7 +103,7 @@ const VariationBaseObject = z.object({
   size: z.string().trim().max(64).optional().nullable(),
   color: z.string().trim().max(64).optional().nullable(),
   price: Money,
-  sale_price: Money.optional().nullable(),
+  sale_price: SalePrice,
   stock_quantity: z.coerce.number().int().nonnegative().optional().nullable(),
   low_stock_threshold: z.coerce.number().int().nonnegative().optional().nullable(),
   image_url: z.string().url().max(1024).optional().nullable(),

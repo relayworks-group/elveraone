@@ -34,9 +34,74 @@ const Discounts = lazy(() =>
 const Storefront = lazy(() =>
   import('@/features/storefront/Storefront').then((m) => ({ default: m.Storefront })),
 );
+const StorefrontEditor = lazy(() =>
+  import('@/features/storefront/EditorPage').then((m) => ({ default: m.StorefrontEditorPage })),
+);
+const Inventory = lazy(() =>
+  import('@/features/inventory/Inventory').then((m) => ({ default: m.Inventory })),
+);
+const Orders = lazy(() => import('@/features/orders/Orders').then((m) => ({ default: m.Orders })));
+const PointOfSale = lazy(() =>
+  import('@/features/pos/PointOfSale').then((m) => ({ default: m.PointOfSale })),
+);
+const Expenses = lazy(() => import('@/features/expenses/Expenses').then((m) => ({ default: m.Expenses })));
+const PurchaseOrders = lazy(() =>
+  import('@/features/purchase-orders/PurchaseOrders').then((m) => ({ default: m.PurchaseOrders })),
+);
+const Accounts = lazy(() => import('@/features/accounts/Accounts').then((m) => ({ default: m.Accounts })));
+const Payroll = lazy(() => import('@/features/payroll/Payroll').then((m) => ({ default: m.Payroll })));
+const Customers = lazy(() =>
+  import('@/features/customers/Customers').then((m) => ({ default: m.Customers })),
+);
+const CustomerDetail = lazy(() =>
+  import('@/features/customers/CustomerDetailPage').then((m) => ({
+    default: m.CustomerDetailPage,
+  })),
+);
+const Segments = lazy(() => import('@/features/customers/Segments').then((m) => ({ default: m.Segments })));
+const Campaigns = lazy(() =>
+  import('@/features/campaigns/Campaigns').then((m) => ({ default: m.Campaigns })),
+);
+const Reports = lazy(() => import('@/features/reports/Reports').then((m) => ({ default: m.Reports })));
+const TrialBalancePage = lazy(() =>
+  import('@/features/reports/TrialBalancePage').then((m) => ({
+    default: m.TrialBalancePage,
+  })),
+);
+const BalanceSheetPage = lazy(() =>
+  import('@/features/reports/BalanceSheetPage').then((m) => ({
+    default: m.BalanceSheetPage,
+  })),
+);
+const ProfitAndLossPage = lazy(() =>
+  import('@/features/reports/ProfitAndLossPage').then((m) => ({
+    default: m.ProfitAndLossPage,
+  })),
+);
+const CashFlowPage = lazy(() =>
+  import('@/features/reports/CashFlowPage').then((m) => ({ default: m.CashFlowPage })),
+);
+const BasPage = lazy(() => import('@/features/reports/BasPage').then((m) => ({ default: m.BasPage })));
+const Invoices = lazy(() => import('@/features/invoices/Invoices').then((m) => ({ default: m.Invoices })));
+const InvoiceDetailPage = lazy(() =>
+  import('@/features/invoices/InvoiceDetailPage').then((m) => ({ default: m.InvoiceDetailPage })),
+);
+const InvoiceEditorPage = lazy(() =>
+  import('@/features/invoices/InvoiceEditorPage').then((m) => ({ default: m.InvoiceEditorPage })),
+);
 // Public, visitor-facing storefront site (no auth). Self-contained nested router.
 const PublicStore = lazy(() =>
   import('@/features/public-store/PublicStoreRoutes').then((m) => ({ default: m.PublicStoreRoutes })),
+);
+
+// Public invoice "Pay now" page (no auth), reached from the invoice email link.
+const InvoicePay = lazy(() =>
+  import('@/features/invoices/InvoicePayPage').then((m) => ({ default: m.InvoicePayPage })),
+);
+
+// Public marketing unsubscribe page (no auth), from a campaign email/SMS link.
+const UnsubscribePage = lazy(() =>
+  import('@/features/campaigns/UnsubscribePage').then((m) => ({ default: m.UnsubscribePage })),
 );
 
 function RouteFallback() {
@@ -108,6 +173,17 @@ function AppRoutes() {
         {/* Onboarding — standalone layout (no sidebar) */}
         <Route path="/onboarding" element={<Onboarding />} />
 
+        {/* Storefront page editor — full-screen, no app chrome. Opened in
+            its own browser tab from the Storefront section. */}
+        <Route
+          path="/storefront/editor/:pageId"
+          element={
+            <Suspense fallback={<RouteFallback />}>
+              <StorefrontEditor />
+            </Suspense>
+          }
+        />
+
         {/* App — sidebar layout */}
         <Route element={<AppLayout />}>
           <Route path="/get-started" element={<GetStarted />} />
@@ -119,8 +195,30 @@ function AppRoutes() {
               </Suspense>
             }
           />
-          <Route path="/expenses" element={<Placeholder title="Expenses" />} />
-          <Route path="/inventory" element={<Placeholder title="Inventory" />} />
+          <Route
+            path="/expenses"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Expenses />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/purchase-orders"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <PurchaseOrders />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/inventory"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Inventory />
+              </Suspense>
+            }
+          />
           <Route
             path="/products"
             element={
@@ -129,8 +227,38 @@ function AppRoutes() {
               </Suspense>
             }
           />
-          <Route path="/customers" element={<Placeholder title="Customers" />} />
-          <Route path="/campaigns" element={<Placeholder title="Email & SMS" />} />
+          <Route
+            path="/customers"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Customers />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/customers/:id"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <CustomerDetail />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/customer-segments"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Segments />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/campaigns"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Campaigns />
+              </Suspense>
+            }
+          />
           <Route
             path="/storefront"
             element={
@@ -147,15 +275,122 @@ function AppRoutes() {
               </Suspense>
             }
           />
-          <Route path="/orders" element={<Placeholder title="Orders" />} />
-          <Route path="/invoices" element={<Placeholder title="Invoices" />} />
-          <Route path="/pos" element={<Placeholder title="Point of Sale" />} />
+          <Route
+            path="/orders"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Orders />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/orders/:id"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Orders />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/invoices"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Invoices />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/invoices/new"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <InvoiceEditorPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/invoices/:id"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <InvoiceDetailPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/invoices/:id/edit"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <InvoiceEditorPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/pos"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <PointOfSale />
+              </Suspense>
+            }
+          />
           <Route path="/banking" element={<Placeholder title="Banking" />} />
-          <Route path="/accounts" element={<Placeholder title="Chart of Accounts" />} />
-          <Route path="/reports" element={<Placeholder title="Reports" />} />
-          <Route path="/payroll/staff" element={<Placeholder title="Staff Members" />} />
-          <Route path="/payroll/payruns" element={<Placeholder title="Payrun" />} />
-          <Route path="/payroll/super" element={<Placeholder title="Superannuation" />} />
+          <Route
+            path="/accounts"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Accounts />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/reports"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Reports />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/reports/trial-balance"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <TrialBalancePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/reports/balance-sheet"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <BalanceSheetPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/reports/profit-and-loss"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <ProfitAndLossPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/reports/cash-flow"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <CashFlowPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/reports/bas"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <BasPage />
+              </Suspense>
+            }
+          />
+          <Route path="/payroll" element={<Payroll />} />
+          <Route path="/payroll/payruns" element={<Payroll />} />
+          <Route path="/payroll/employees" element={<Payroll />} />
           <Route
             path="/settings"
             element={
@@ -187,6 +422,26 @@ function AppRoutes() {
         element={
           <Suspense fallback={<RouteFallback />}>
             <PublicStore />
+          </Suspense>
+        }
+      />
+
+      {/* Public invoice payment page (no auth) — from the email "Pay now" link. */}
+      <Route
+        path="/invoices/pay/:token"
+        element={
+          <Suspense fallback={<RouteFallback />}>
+            <InvoicePay />
+          </Suspense>
+        }
+      />
+
+      {/* Public unsubscribe confirmation (no auth) — from a campaign footer link. */}
+      <Route
+        path="/unsubscribe"
+        element={
+          <Suspense fallback={<RouteFallback />}>
+            <UnsubscribePage />
           </Suspense>
         }
       />
