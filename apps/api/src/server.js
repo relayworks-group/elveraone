@@ -22,6 +22,19 @@ const start = async () => {
   await redis.ping();
   logger.info('Redis connected');
 
+  // Single-process convenience: boot the BullMQ workers inside the API
+  // process when RUN_WORKERS=inline (local dev). In staging/prod the workers
+  // run as their own process (npm run start:worker:*).
+  if (process.env.RUN_WORKERS === 'inline') {
+    const [{ startCampaignWorker }, { startDripWorker }] = await Promise.all([
+      import('./queues/campaign.worker.js'),
+      import('./queues/drip.worker.js'),
+    ]);
+    startCampaignWorker();
+    startDripWorker();
+    logger.info('BullMQ workers started inline (RUN_WORKERS=inline)');
+  }
+
   app.listen(config.port, () => {
     logger.info({ port: config.port, env: config.env }, 'Elvera API started');
   });

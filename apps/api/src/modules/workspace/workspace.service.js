@@ -67,6 +67,18 @@ export const workspaceService = {
       sendEmail({ to: user.email, ...content, trackClicks: false }).catch(() => {}); // fire and forget
     }
 
+    // Schedule the onboarding drip (delayed emails). Lazy-imported and env-
+    // guarded so the test process never opens a BullMQ connection; the
+    // sequence is cancellable via cancelOnboardingDrip(userId) once the
+    // onboarding-complete / upgrade endpoints exist.
+    if (user && config.env !== 'test') {
+      import('../../queues/index.js')
+        .then(({ enqueueOnboardingDrip }) =>
+          enqueueOnboardingDrip({ userId, email: user.email, name: user.name }),
+        )
+        .catch(() => {}); // best-effort — never block workspace creation on the queue
+    }
+
     return workspaceRepository.findById(result.id);
   },
 

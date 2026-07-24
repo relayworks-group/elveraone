@@ -82,6 +82,10 @@ export const PERMISSIONS = {
   'GET /public/products/:slug': { workspace_role: null, platform_role: null, public: true },
   'GET /public/categories': { workspace_role: null, platform_role: null, public: true },
 
+  // ─── Public CRM marketing (EPIC 7): unsubscribe + Twilio inbound STOP ───
+  'GET /public/unsubscribe': { workspace_role: null, platform_role: null, public: true },
+  'POST /public/sms/inbound': { workspace_role: null, platform_role: null, public: true },
+
   // ─── Storefront pages (CRUD on pages + on individual blocks) ───
   'GET /storefront/pages': { workspace_role: 'viewer' },
   'POST /storefront/pages': { workspace_role: 'member' },
@@ -138,16 +142,34 @@ export const PERMISSIONS = {
   'POST /banking/plaid/connect': { workspace_role: 'admin' },
   'POST /reconciliation/match': { workspace_role: 'member' },
 
-  // ─── CRM ───
+  // ─── CRM: customers + interactions ───
   'GET /customers': { workspace_role: 'viewer' },
   'POST /customers': { workspace_role: 'member' },
+  'GET /customers/:id': { workspace_role: 'viewer' },
   'PATCH /customers/:id': { workspace_role: 'member' },
   'DELETE /customers/:id': { workspace_role: 'admin' },
+  'GET /customers/:id/interactions': { workspace_role: 'viewer' },
+  'POST /customers/:id/interactions': { workspace_role: 'member' },
+
+  // ─── CRM: customer segments ───
+  'GET /customer-segments': { workspace_role: 'viewer' },
+  'POST /customer-segments': { workspace_role: 'member' },
+  'GET /customer-segments/:id': { workspace_role: 'viewer' },
+  'PATCH /customer-segments/:id': { workspace_role: 'member' },
+  'DELETE /customer-segments/:id': { workspace_role: 'admin' },
+  'GET /customer-segments/:id/preview': { workspace_role: 'viewer' },
+  'GET /customer-segments/:id/members': { workspace_role: 'viewer' },
+  'POST /customer-segments/:id/members': { workspace_role: 'member' },
+  'DELETE /customer-segments/:id/members': { workspace_role: 'member' },
 
   // ─── Campaigns ───
   'GET /campaigns': { workspace_role: 'viewer' },
   'POST /campaigns': { workspace_role: 'member' },
+  'GET /campaigns/:id': { workspace_role: 'viewer' },
   'PATCH /campaigns/:id': { workspace_role: 'member' },
+  'DELETE /campaigns/:id': { workspace_role: 'admin' },
+  'POST /campaigns/:id/send': { workspace_role: 'member' },
+  'GET /campaigns/:id/sends': { workspace_role: 'viewer' },
 
   // ─── POS ───
   'POST /pos/sales': { workspace_role: 'member' },

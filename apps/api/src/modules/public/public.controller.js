@@ -1,5 +1,7 @@
 import { resolveStorefront } from './tenant.js';
 import { publicService } from './public.service.js';
+import { unsubscribeService } from '../campaign/unsubscribe.service.js';
+import { ValidationError } from '../../lib/errors.js';
 
 // Cache-Control: public + briefly cacheable. The Redis layer behind the
 // service holds the same TTL, so a downstream CDN never sees a different
@@ -56,5 +58,25 @@ export const publicController = {
     const result = await publicService.listCategories(workspace_id);
     setPublicHeaders(res);
     res.json(result);
+  },
+
+  // GET /v1/public/unsubscribe?token=... — one-click marketing opt-out. The
+  // signed token carries the customer + workspace + channel; tenant is never
+  // taken from the request body.
+  async unsubscribe(req, res) {
+    const token = typeof req.query.token === 'string' ? req.query.token : '';
+    if (!token) throw new ValidationError('Missing unsubscribe token');
+    const data = await unsubscribeService.apply(token);
+    res.json({ data });
+  },
+
+  // POST /v1/public/sms/inbound — Twilio inbound-SMS webhook. Applies STOP /
+  // START keywords to matching customers and replies with empty TwiML so
+  // Twilio does not auto-respond.
+  async smsInbound(req, res) {
+    const from = req.body?.From || req.body?.from || '';
+    const body = req.body?.Body || req.body?.body || '';
+    await unsubscribeService.handleSmsInbound({ from, body });
+    res.type('text/xml').send('<Response></Response>');
   },
 };
