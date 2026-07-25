@@ -20,6 +20,7 @@ import {
   useDeleteCustomer,
 } from '@/lib/queries/customer';
 import { CustomerEditorModal } from './CustomerEditorModal';
+import { SendSmsModal } from './SendSmsModal';
 
 const SEGMENT_CHIPS = [
   { id: 'all', label: 'All', filter: {} },
@@ -67,6 +68,7 @@ export function Customers() {
   const [tagFilter, setTagFilter] = useState('all');
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorTarget, setEditorTarget] = useState(null);
+  const [smsOpen, setSmsOpen] = useState(false);
 
   // Server-side filter: chip's filter + free-text + tag dropdown. The
   // "new" chip is client-side (≥30d-young customers — derived from
@@ -164,6 +166,9 @@ export function Customers() {
           <Button variant="outline">
             <I.download size={14} /> Export
           </Button>
+          <Button variant="outline" onClick={() => setSmsOpen(true)}>
+            <I.smartphone size={14} /> Send SMS
+          </Button>
           <Button variant="primary" onClick={openCreate}>
             <I.plus size={14} /> Add customer
           </Button>
@@ -217,6 +222,8 @@ export function Customers() {
         onSubmit={onSubmit}
         busy={createMut.isPending || updateMut.isPending}
       />
+
+      <SendSmsModal open={smsOpen} onClose={() => setSmsOpen(false)} workspaceId={workspaceId} />
     </PageShell>
   );
 }

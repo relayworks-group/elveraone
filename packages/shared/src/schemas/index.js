@@ -59,6 +59,7 @@ export {
   InteractionTypeEnum,
   InteractionDirectionEnum,
 } from './customer-interaction.js';
+export { SmsSendSchema } from './sms.js';
 export {
   CustomerSegmentCreateSchema,
   CustomerSegmentUpdateSchema,

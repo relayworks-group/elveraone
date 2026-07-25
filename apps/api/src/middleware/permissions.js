@@ -265,6 +265,9 @@ export const PERMISSIONS = {
   'DELETE /campaigns/:id': { workspace_role: 'admin' },
   'POST /campaigns/:id/send': { workspace_role: 'member' },
 
+  // ─── One-off SMS (single recipient — customer or ad-hoc number) ───
+  'POST /sms/send': { workspace_role: 'member' },
+
   // ─── POS ───
   'POST /pos/sales': { workspace_role: 'member' },
   'GET /pos/sales': { workspace_role: 'viewer' },

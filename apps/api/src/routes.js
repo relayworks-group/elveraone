@@ -25,6 +25,7 @@ import { posRoutes } from './modules/pos/pos.routes.js';
 import { expenseRoutes } from './modules/expense/expense.routes.js';
 import { purchaseOrderRoutes } from './modules/purchase-order/purchase-order.routes.js';
 import { campaignRoutes } from './modules/campaign/campaign.routes.js';
+import { smsRoutes } from './modules/sms/sms.routes.js';
 
 const router = Router();
 
@@ -60,6 +61,7 @@ router.use('/pos', posRoutes);
 router.use('/expenses', expenseRoutes);
 router.use('/purchase-orders', purchaseOrderRoutes);
 router.use('/campaigns', campaignRoutes);
+router.use('/sms', smsRoutes);
 // router.use('/products', productRoutes);
 // router.use('/orders', orderRoutes);
 // router.use('/accounts', accountRoutes);

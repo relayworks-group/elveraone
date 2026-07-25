@@ -24,6 +24,7 @@ import {
   useCustomerOrders,
 } from '@/lib/queries/customer';
 import { CustomerEditorModal } from './CustomerEditorModal';
+import { SendSmsModal } from './SendSmsModal';
 
 // Order status → tone for the status badges (matches the prototype's
 // 4-state heuristic — paid/fulfilled/pending/refunded).
@@ -98,6 +99,7 @@ export function CustomerDetailPage() {
   const [tab, setTab] = useState('overview');
   const [editorOpen, setEditorOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
+  const [smsOpen, setSmsOpen] = useState(false);
   const [logType, setLogType] = useState('note');
   const [newTag, setNewTag] = useState('');
   const [tagOpen, setTagOpen] = useState(false);
@@ -202,6 +204,9 @@ export function CustomerDetailPage() {
           <div className="flex items-center gap-2 ml-auto shrink-0">
             <Button variant="outline" onClick={() => openLog('email')}>
               <I.mail size={13} /> Email
+            </Button>
+            <Button variant="outline" onClick={() => setSmsOpen(true)}>
+              <I.smartphone size={13} /> SMS
             </Button>
             <Button variant="outline" onClick={() => openLog('call')}>
               <I.phone size={13} /> Call
@@ -368,6 +373,8 @@ export function CustomerDetailPage() {
         customer={c}
         workspaceId={workspaceId}
       />
+
+      <SendSmsModal open={smsOpen} onClose={() => setSmsOpen(false)} customer={c} workspaceId={workspaceId} />
     </div>
   );
 }
