@@ -5,6 +5,9 @@ export const ProductCopySchema = z.object({
   category: z.string().trim().max(120).optional(),
   sku: z.string().trim().max(64).optional(),
   current_description: z.string().trim().max(2000).optional(),
+  // Key features/selling points the copy should work in (Jira 10.3
+  // "name + bullet points").
+  bullet_points: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
 });
 
 // AI storefront edit request. The server loads the page, asks the LLM for a

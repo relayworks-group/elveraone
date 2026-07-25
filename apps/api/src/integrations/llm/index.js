@@ -26,9 +26,14 @@ function selectProvider() {
 
 function assertConfigured() {
   if (!config.llm.apiKey) {
-    throw new Error(
-      'LLM_API_KEY is not set. Configure it in /etc/elvera/<env>.env (or apps/api/.env in dev) before calling the LLM integration.',
+    // Typed 503 so the client gets an actionable "AI is not configured"
+    // instead of a masked 500 — the ops fix is an env var, not a code bug.
+    const err = new Error(
+      'AI features are not configured on this server (LLM_API_KEY is not set). Set it in /etc/elvera/<env>.env (or apps/api/.env in dev).',
     );
+    err.statusCode = 503;
+    err.code = 'llm_unconfigured';
+    throw err;
   }
 }
 

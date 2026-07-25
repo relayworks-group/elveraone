@@ -5,6 +5,7 @@ import { db } from '../../db/models/index.js';
 import { logger } from '../../lib/logger.js';
 import { generateId } from '../../lib/ids.js';
 import { computeLine, computeTotals, mintInvoiceNumber } from '../invoice/invoice.service.js';
+import { customerService } from '../customer/customer.service.js';
 import { postInvoiceSale, postInvoicePayment } from '../accounting/invoice-payment-posting.js';
 import { ensureDefaultChart } from '../accounting/chart.js';
 import { writeJournal } from '../accounting/posting/index.js';
@@ -355,6 +356,22 @@ export const posService = {
 
       return { order, invoice, payment };
     });
+
+    // Post-commit: refresh the customer's cached lifetime stats (total_spent,
+    // orders_count, last_order_at) — a POS order is born `paid`, so it counts
+    // immediately. Mirrors the Stripe order-paid webhook. Own try/catch: a
+    // stats-cache miss must never fail a completed sale. Walk-ins have no
+    // customer, so there is nothing to refresh.
+    if (customer?.email) {
+      try {
+        await customerService.recomputeStatsByEmail(workspaceId, customer.email);
+      } catch (err) {
+        logger.error(
+          { err, workspaceId, orderId: result.order.id },
+          'POS sale completed but customer stats recompute failed',
+        );
+      }
+    }
 
     logger.info(
       { workspaceId, orderId: result.order.id, invoiceId: result.invoice.id, method: body.payment_method },

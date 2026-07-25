@@ -162,6 +162,7 @@ export const PERMISSIONS = {
   // entry is belt-and-braces: if the mount point ever moves, the
   // route still bypasses auth instead of silently 401'ing Stripe.
   'POST /webhooks/stripe': { workspace_role: null, platform_role: null, public: true },
+  'POST /webhooks/twilio/sms': { workspace_role: null, platform_role: null, public: true },
 
   // ─── Storefront pages (CRUD on pages + on individual blocks) ───
   'GET /storefront/pages': { workspace_role: 'viewer' },

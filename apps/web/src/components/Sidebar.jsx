@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useUnpaidInvoiceCount } from '@/lib/queries/invoice';
+import { useBusinessSettings } from '@/lib/queries/workspace';
 import { Logo } from '@/components/ui/logo';
 import { Avatar } from '@/components/ui/avatar';
 import { I } from '@/components/ui/icon';
@@ -254,8 +255,15 @@ function SwitcherDropdown({ memberships, currentId, switching, onSwitch, onCreat
 export function Sidebar({ collapsed = false, onClose, onItemSelect }) {
   const { currentWorkspace } = useAuth();
 
-  // TODO: fetch businessSettings to check is_gst_registered and has_staff
-  const businessSettings = { is_gst_registered: true, has_staff: true };
+  // Real business settings drive the nav gates: `has_staff` shows/hides the
+  // Payroll section (the API enforces the same gate with a 403) and
+  // `is_gst_registered` gates GST-only items. Default to visible while the
+  // query loads so legit users never see nav items flicker away.
+  const settingsQ = useBusinessSettings(currentWorkspace?.id);
+  const businessSettings = {
+    is_gst_registered: settingsQ.data?.is_gst_registered ?? true,
+    has_staff: settingsQ.data?.has_staff ?? true,
+  };
 
   // Real unpaid-invoice count from the API (sent + partial + overdue).
   // Polls every 60s so a freshly-paid invoice updates the badge.

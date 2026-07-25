@@ -25,7 +25,7 @@ function h(ws) {
 
 async function setup() {
   const { agent } = await createUser();
-  const ws = await createWorkspace(agent);
+  const ws = await createWorkspace(agent, { has_staff: true });
   return { agent, ws };
 }
 
@@ -151,7 +151,7 @@ describe('staff CRUD', () => {
 describe('staff security — access + tenancy', () => {
   test('a member (non-admin) cannot access staff', async () => {
     const { agent: owner } = await createUser();
-    const ws = await createWorkspace(owner);
+    const ws = await createWorkspace(owner, { has_staff: true });
     // Invite a second user as a plain member.
     const { agent: member, user } = await createUser();
     await sequelize.query(
@@ -159,6 +159,24 @@ describe('staff security — access + tenancy', () => {
       { replacements: [`wm${Date.now()}`.padEnd(26, '0'), ws.id, user.id, 'member'] },
     );
     await member.get('/v1/staff').set(h(ws)).expect(403);
+  });
+
+  test('payroll module is gated on has_staff — a no-staff workspace gets 403 on every payroll surface', async () => {
+    const { agent } = await createUser();
+    const ws = await createWorkspace(agent); // helper default: has_staff false
+
+    await agent.get('/v1/staff').set(h(ws)).expect(403);
+    await agent.post('/v1/staff').set(h(ws)).send(base).expect(403);
+    await agent.get('/v1/payruns').set(h(ws)).expect(403);
+    await agent.get('/v1/super-contributions').set(h(ws)).expect(403);
+
+    // Flipping has_staff on opens the module.
+    await agent
+      .patch('/v1/workspaces/business-settings')
+      .set(h(ws))
+      .send({ has_staff: true })
+      .expect(200);
+    await agent.get('/v1/staff').set(h(ws)).expect(200);
   });
 
   test('staff are workspace-isolated; encryption is per-workspace', async () => {

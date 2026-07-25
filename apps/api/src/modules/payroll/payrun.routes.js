@@ -8,12 +8,15 @@ import {
   PayrunLodgeStpSchema,
 } from '@elvera/shared';
 import { validate } from '../../middleware/validate.js';
+import { requireStaffEnabled } from './require-staff.js';
 import { payrunController } from './payrun.controller.js';
 
 const payrunRoutes = Router();
 
 // Auth + workspace context + RBAC handled globally by authorize middleware
 // (admin only — see permissions.js).
+// The whole module is gated on BusinessSettings.has_staff (Jira 2.12).
+payrunRoutes.use(requireStaffEnabled);
 payrunRoutes.get('/', validate({ query: PayrunQuerySchema }), payrunController.list);
 payrunRoutes.post('/', validate({ body: PayrunCreateSchema }), payrunController.create);
 payrunRoutes.get('/:id', payrunController.getById);

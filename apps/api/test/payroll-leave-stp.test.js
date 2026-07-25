@@ -24,7 +24,7 @@ const TODAY = new Date().toISOString().slice(0, 10);
 
 async function setup() {
   const { agent } = await createUser();
-  const ws = await createWorkspace(agent);
+  const ws = await createWorkspace(agent, { has_staff: true });
   return { agent, ws };
 }
 
