@@ -5,6 +5,7 @@ import { normalizeDocument, sectionDefaults, DEFAULT_THEME, sectionVisibility } 
 import { I } from '@/components/ui/icon';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Modal } from '@/components/ui/modal';
 import { Switch } from '@/components/ui/switch';
@@ -42,6 +43,7 @@ import {
 } from './document/inspectors';
 import { SystemSectionPreview } from './blocks/SystemSectionPreview';
 import { storeHost } from './lib/view-store-url';
+import { templatesFor } from './lib/page-templates';
 import { CreatePageModal } from './tabs/PagesTab';
 import { ConfirmModal } from '@/features/products/ConfirmModal';
 import { UnsavedChangesGuard } from '@/lib/UnsavedChangesGuard';
@@ -72,6 +74,13 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
   const [title, setTitle] = useState(page.title || '');
   const [slug, setSlug] = useState(page.slug || '');
   const [isPublished, setIsPublished] = useState(page.is_published ?? true);
+  // Per-page SEO overrides (EPIC 13.10). '' means "inherit the store
+  // default", which is exactly what the API stores as NULL.
+  const [seo, setSeo] = useState(() => ({
+    seo_title: page.seo_title || '',
+    seo_description: page.seo_description || '',
+    og_image_url: page.og_image_url || '',
+  }));
   const [dirty, setDirty] = useState(false);
 
   // ── Chrome (theme + announcement + header + footer) ──
@@ -127,6 +136,7 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
   // The section being saved to the reusable library, or null (EPIC 13.11).
   const [saveSectionFor, setSaveSectionFor] = useState(null);
   const [aiGenerating, setAiGenerating] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
 
   // ── Undo / redo (sections only) ──
   const history = useRef({ past: [], future: [] });
@@ -464,15 +474,23 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
           slug,
           is_published: nextPublished,
           blocks: sections,
+          ...seo,
         });
         const fresh = normalizeDocument(res?.data?.blocks || sections);
         setSectionsRaw(fresh);
         reselectByIndex(fresh);
         setIsPublished(res?.data?.is_published ?? nextPublished);
       } else {
-        if (title !== page.title || slug !== page.slug || nextPublished !== page.is_published) {
-          await updatePage.mutateAsync({ id: page.id, title, slug, is_published: nextPublished });
-        }
+        // Page-level metadata (title, slug, SEO) is not staged on a working
+        // version — it describes the page's identity, not the design being
+        // drafted — so it saves straight through.
+        await updatePage.mutateAsync({
+          id: page.id,
+          title,
+          slug,
+          is_published: nextPublished,
+          ...seo,
+        });
         const res = await updateVersion.mutateAsync({ id: editingVersion.id, blocks: sections });
         const fresh = normalizeDocument(res?.data?.blocks || sections);
         setSectionsRaw(fresh);
@@ -526,9 +544,7 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
       // Chrome + page meta ride along — publishing shouldn't silently drop
       // the theme/header edits made in the same session.
       await saveChrome();
-      if (title !== page.title || slug !== page.slug) {
-        await updatePage.mutateAsync({ id: page.id, title, slug });
-      }
+      await updatePage.mutateAsync({ id: page.id, title, slug, ...seo });
       if (dirty) await updateVersion.mutateAsync({ id: editingVersion.id, blocks: sections });
       await publishVersion.mutateAsync(editingVersion.id);
       setDirty(false);
@@ -772,6 +788,7 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
                 sel={sel}
                 onSelect={setSel}
                 onAdd={() => setAddAt(sections.length)}
+              onBrowseTemplates={() => setTemplatesOpen(true)}
                 onMove={moveSection}
                 onRemove={removeSection}
                 announcementEnabled={!!chrome.announcement?.enabled}
@@ -794,6 +811,16 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
                   setDirty(true);
                 }}
                 isSingleton={isSingleton}
+              />
+              <SeoCard
+                seo={seo}
+                settings={liveSettings}
+                storeHostname={storeHost({ settings, workspace: currentWorkspace })}
+                pagePath={pagePathOf(page, slug)}
+                onChange={(delta) => {
+                  setSeo((cur) => ({ ...cur, ...delta }));
+                  setDirty(true);
+                }}
               />
               {!isSingleton && (
                 <Button
@@ -998,6 +1025,20 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
         section={saveSectionFor}
         workspaceId={workspaceId}
         onClose={() => setSaveSectionFor(null)}
+      />
+
+      <TemplateGalleryModal
+        open={templatesOpen}
+        onClose={() => setTemplatesOpen(false)}
+        pageType={page.page_type}
+        hasSections={sections.length > 0}
+        onApply={(t) => {
+          // One setSections call, so applying a template is a single
+          // undoable step rather than a cascade the merchant can't reverse.
+          setSections(() => normalizeDocument(t.build()));
+          setSel(null);
+          toast.success(`Applied the ${t.name} layout`);
+        }}
       />
 
       <ConfirmModal
@@ -1255,6 +1296,7 @@ function LayersCard({
   sel,
   onSelect,
   onAdd,
+  onBrowseTemplates,
   onMove,
   onRemove,
   announcementEnabled,
@@ -1288,7 +1330,16 @@ function LayersCard({
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-slate-100">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Layers</p>
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex-1">Layers</p>
+        {onBrowseTemplates ? (
+          <button
+            onClick={onBrowseTemplates}
+            title="Start from a layout"
+            className="text-xs text-slate-700 hover:text-slate-900 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md hover:bg-slate-100"
+          >
+            <I.template size={12} /> Layouts
+          </button>
+        ) : null}
         <button
           onClick={onAdd}
           className="text-xs text-slate-700 hover:text-slate-900 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md hover:bg-slate-100"
@@ -1604,6 +1655,75 @@ function GenerateSectionTab({ prompt, setPrompt, generating, onGenerate }) {
   );
 }
 
+/**
+ * Starter layouts for the current page type (EPIC 13.12). Applying to a
+ * page that already has sections replaces them, so that case confirms
+ * first — and the replacement is one undoable step.
+ */
+function TemplateGalleryModal({ open, onClose, pageType, hasSections, onApply }) {
+  const [pending, setPending] = useState(null);
+  const templates = templatesFor(pageType);
+
+  const choose = (t) => {
+    if (hasSections) setPending(t);
+    else {
+      onApply(t);
+      onClose();
+    }
+  };
+
+  return (
+    <>
+      <Modal
+        open={open}
+        onClose={onClose}
+        title="Start from a layout"
+        description="Every template is fully editable once applied — sections, copy and styling."
+        size="xl"
+        icon={<I.template size={16} />}
+      >
+        {templates.length === 0 ? (
+          <p className="py-10 text-center text-sm text-slate-500">
+            No starter layouts for this page type yet.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            {templates.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => choose(t)}
+                className="text-left p-3.5 rounded-lg border border-slate-200 hover:border-slate-900 hover:bg-slate-50 transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                    <I.template size={14} />
+                  </div>
+                  <p className="text-sm font-semibold text-slate-900">{t.name}</p>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">{t.desc}</p>
+              </button>
+            ))}
+          </div>
+        )}
+      </Modal>
+
+      <ConfirmModal
+        open={!!pending}
+        onClose={() => setPending(null)}
+        onConfirm={() => {
+          onApply(pending);
+          setPending(null);
+          onClose();
+        }}
+        title="Replace this page?"
+        description={`Applying "${pending?.name}" removes the sections already on this page. You can undo with ⌘Z, and nothing goes live until you save.`}
+        confirmLabel="Replace sections"
+        tone="amber"
+      />
+    </>
+  );
+}
+
 /** Name a section and add it to the workspace library (EPIC 13.11). */
 function SaveSectionModal({ section, workspaceId, onClose }) {
   const [name, setName] = useState('');
@@ -1712,6 +1832,104 @@ function PageMetaCard({
             This is a default page and can't be deleted.
           </p>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Per-page SEO overrides with a live preview (EPIC 13.10).
+ *
+ * Empty means "use the store default", so the preview shows the resolved
+ * value — what a searcher would actually see — rather than a blank field.
+ */
+function SeoCard({ seo, onChange, settings, storeHostname, pagePath }) {
+  const fallbackTitle = settings?.seo_title || settings?.store_name || '';
+  const fallbackDesc = settings?.seo_description || settings?.store_tagline || '';
+  const title = seo.seo_title || fallbackTitle;
+  const description = seo.seo_description || fallbackDesc;
+  const image = seo.og_image_url || settings?.og_image_url || '';
+
+  const counter = (value, limit) => {
+    if (!value) return null;
+    const over = value.length > limit;
+    return (
+      <span className={cn('text-[10px] font-mono', over ? 'text-amber-600' : 'text-slate-400')}>
+        {value.length}/{limit}
+      </span>
+    );
+  };
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="px-3 py-2.5 border-b border-slate-100 flex items-center gap-1.5">
+        <I.search size={11} className="text-slate-400" />
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex-1">SEO</p>
+        {seo.seo_title || seo.seo_description || seo.og_image_url ? (
+          <button
+            type="button"
+            onClick={() => onChange({ seo_title: '', seo_description: '', og_image_url: '' })}
+            className="text-[10px] font-medium text-slate-500 hover:text-rose-600"
+          >
+            Reset
+          </button>
+        ) : null}
+      </div>
+      <div className="p-3 space-y-3">
+        {/* Search result preview — updates as the fields change. */}
+        <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-2.5">
+          <p className="text-[10px] text-slate-400 truncate">
+            {storeHostname}
+            {pagePath}
+          </p>
+          <p className="text-[13px] text-[#1a0dab] leading-snug truncate mt-0.5">
+            {title || 'Untitled page'}
+          </p>
+          <p className="text-[11px] text-slate-600 leading-snug mt-0.5 line-clamp-2">
+            {description || 'No description yet — search engines will pick their own snippet.'}
+          </p>
+          {image ? (
+            <img src={image} alt="" className="mt-2 w-full h-16 object-cover rounded border border-slate-200" />
+          ) : null}
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <Label className="block text-xs">Meta title</Label>
+            {counter(seo.seo_title, 60)}
+          </div>
+          <Input
+            value={seo.seo_title || ''}
+            placeholder={fallbackTitle || 'Uses the store default'}
+            onChange={(e) => onChange({ seo_title: e.target.value })}
+          />
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <Label className="block text-xs">Meta description</Label>
+            {counter(seo.seo_description, 160)}
+          </div>
+          <Textarea
+            rows={3}
+            value={seo.seo_description || ''}
+            placeholder={fallbackDesc || 'Uses the store default'}
+            onChange={(e) => onChange({ seo_description: e.target.value })}
+          />
+        </div>
+
+        <div>
+          <Label className="mb-1.5 block text-xs">Social share image</Label>
+          <Input
+            value={seo.og_image_url || ''}
+            placeholder="Uses the store default"
+            onChange={(e) => onChange({ og_image_url: e.target.value })}
+          />
+        </div>
+
+        <p className="text-[11px] text-slate-400 leading-relaxed border-t border-slate-100 pt-2">
+          Leave a field blank to inherit the store-wide value from Storefront → Settings.
+        </p>
       </div>
     </div>
   );

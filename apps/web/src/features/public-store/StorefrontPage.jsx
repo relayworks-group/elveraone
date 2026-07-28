@@ -9,6 +9,7 @@ import {
   submitContact,
 } from '@/lib/queries/public-store';
 import { useStore } from './StoreContext';
+import { useDocumentHead } from '@/lib/use-document-head';
 
 // Renders a section-document page (home or custom) through the shared
 // StoreDocument renderer — announcement bar, header, sections, footer.
@@ -18,6 +19,17 @@ function RenderedPage({ pageType, pageSlug = '' }) {
   // Sections may reference products/categories (grids, featured, etc.).
   const productsQ = usePublicProducts(slug, { limit: 60 });
   const categoriesQ = usePublicCategories(slug);
+
+  // Per-page SEO overrides, falling back to the store-wide values we
+  // already hold — one fallback chain, resolved in one place (EPIC 13.10).
+  const page = pageQ.data;
+  useDocumentHead({
+    title: page?.seo_title || settings?.seo_title || page?.title || settings?.store_name || '',
+    description: page?.seo_description || settings?.seo_description || settings?.store_tagline || '',
+    image: page?.og_image_url || settings?.og_image_url || '',
+    canonical: typeof window !== 'undefined' ? window.location.href.split('?')[0] : '',
+    siteName: settings?.store_name || '',
+  });
 
   if (pageQ.isLoading) {
     return <PageLoading />;
