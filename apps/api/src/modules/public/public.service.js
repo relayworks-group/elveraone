@@ -93,6 +93,10 @@ function publicProduct(p) {
     sale_price: Number(r.sale_price) > 0 ? r.sale_price : null,
     tax_rate: r.tax_rate,
     category_id: r.category_id,
+    // Needed by tag-bound product_grid sections (EPIC 13.14). Tags are
+    // merchandising labels the merchant already publishes on the product,
+    // so exposing them adds no new information to the public surface.
+    tags: Array.isArray(r.tags) ? r.tags : [],
     image_url: r.image_url,
     images: r.images,
     created_at: r.created_at ?? r.createdAt,
