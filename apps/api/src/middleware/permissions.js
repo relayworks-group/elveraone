@@ -182,6 +182,16 @@ export const PERMISSIONS = {
   'POST /storefront/pages/:id/versions/:id/publish': { workspace_role: 'member' },
   'DELETE /storefront/pages/:id/versions/:id': { workspace_role: 'member' },
 
+  // ─── Saved / reusable storefront sections ───
+  // Explicit entries matter here: routes missing from this table fall back
+  // to "authenticated + viewer", which would let a viewer create and
+  // delete library entries.
+  'GET /storefront/sections': { workspace_role: 'viewer' },
+  'POST /storefront/sections': { workspace_role: 'member' },
+  'POST /storefront/sections/:id/instantiate': { workspace_role: 'member' },
+  'PATCH /storefront/sections/:id': { workspace_role: 'member' },
+  'DELETE /storefront/sections/:id': { workspace_role: 'admin' },
+
   // ─── Inventory ───
   'GET /inventory': { workspace_role: 'viewer' },
 

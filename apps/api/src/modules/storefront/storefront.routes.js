@@ -9,10 +9,14 @@ import {
   ReorderBlocksSchema,
   CreateStorePageVersionSchema,
   UpdateStorePageVersionSchema,
+  SavedSectionCreateSchema,
+  SavedSectionUpdateSchema,
+  SavedSectionQuerySchema,
 } from '@elvera/shared';
 import { validate } from '../../middleware/validate.js';
 import { storeSettingsController } from './store-settings.controller.js';
 import { storePageController } from './store-page.controller.js';
+import { savedSectionController } from './saved-section.controller.js';
 
 const storefrontRoutes = Router();
 
@@ -69,5 +73,27 @@ storefrontRoutes.patch(
 );
 storefrontRoutes.post('/pages/:id/versions/:vid/publish', storePageController.publishVersion);
 storefrontRoutes.delete('/pages/:id/versions/:vid', storePageController.deleteVersion);
+
+// ─── Saved / reusable sections ───
+// A named section the merchant can drop into any page. /instantiate hands
+// back a fresh clone with new ids (clone semantics — the copy on a page is
+// independent of the saved original).
+storefrontRoutes.get(
+  '/sections',
+  validate({ query: SavedSectionQuerySchema }),
+  savedSectionController.list,
+);
+storefrontRoutes.post(
+  '/sections',
+  validate({ body: SavedSectionCreateSchema }),
+  savedSectionController.create,
+);
+storefrontRoutes.post('/sections/:id/instantiate', savedSectionController.instantiate);
+storefrontRoutes.patch(
+  '/sections/:id',
+  validate({ body: SavedSectionUpdateSchema }),
+  savedSectionController.rename,
+);
+storefrontRoutes.delete('/sections/:id', savedSectionController.remove);
 
 export { storefrontRoutes };

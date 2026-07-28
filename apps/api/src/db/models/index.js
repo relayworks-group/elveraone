@@ -26,6 +26,7 @@ import { InvoiceItem } from './InvoiceItem.js';
 import { InvoiceEvent } from './InvoiceEvent.js';
 import { InvoicePayment } from './InvoicePayment.js';
 import { MediaAsset } from './MediaAsset.js';
+import { SavedSection } from './SavedSection.js';
 import { StaffMember } from './StaffMember.js';
 import { Payrun } from './Payrun.js';
 import { PayrunItem } from './PayrunItem.js';
@@ -101,6 +102,10 @@ StorePageVersion.belongsTo(StorePage, { foreignKey: 'page_id' });
 StorePage.belongsTo(StorePageVersion, { foreignKey: 'live_version_id', as: 'liveVersion' });
 Workspace.hasMany(StorePageVersion, { foreignKey: 'workspace_id' });
 StorePageVersion.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+
+// Workspace <-> SavedSection (reusable storefront sections)
+Workspace.hasMany(SavedSection, { foreignKey: 'workspace_id', as: 'savedSections' });
+SavedSection.belongsTo(Workspace, { foreignKey: 'workspace_id' });
 
 // Workspace <-> Order
 Workspace.hasMany(Order, { foreignKey: 'workspace_id', as: 'orders' });
@@ -264,6 +269,7 @@ const db = {
   InvoiceEvent,
   InvoicePayment,
   MediaAsset,
+  SavedSection,
   StaffMember,
   Payrun,
   PayrunItem,

@@ -197,6 +197,11 @@ export {
   validateThemeCatalogue,
 } from './store-themes.js';
 export { MediaAssetCreateSchema, MediaAssetUpdateSchema, MediaAssetQuerySchema } from './media.js';
+export {
+  SavedSectionCreateSchema,
+  SavedSectionUpdateSchema,
+  SavedSectionQuerySchema,
+} from './saved-section.js';
 export { CreateCheckoutSessionSchema, CheckoutFailureReasonEnum, VerifyCheckoutSchema } from './checkout.js';
 export {
   BlockSchema,
