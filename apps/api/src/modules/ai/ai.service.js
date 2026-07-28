@@ -99,7 +99,7 @@ export const aiService = {
    * `blocks` is the editor's current working document; if omitted we fall back
    * to the page's stored blocks.
    */
-  async storefrontEdit(workspaceId, { page_id, instruction, blocks }) {
+  async storefrontEdit(workspaceId, { page_id, instruction, blocks, insert_at: insertAt }) {
     await assertWithinBudget(workspaceId);
     const page = await storePageService.getById(workspaceId, page_id); // 404s if not ours
     const current = Array.isArray(blocks) ? blocks : page.blocks || [];
@@ -112,7 +112,7 @@ export const aiService = {
     });
     await recordUsage(workspaceId, tokens); // the call cost tokens even if the action is rejected
 
-    const result = computeStorefrontSections(current, json);
+    const result = computeStorefrontSections(current, json, { insertAt });
     const summary = typeof json.summary === 'string' ? json.summary.slice(0, 300) : null;
     return { blocks: result.sections, applied: result.applied, summary };
   },
