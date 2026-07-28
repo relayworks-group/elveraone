@@ -172,7 +172,23 @@ export {
   NewsletterSubscribeSchema,
   ContactSubmitSchema,
   SOCIAL_PLATFORMS,
+  COLUMN_BLOCK_TYPES,
+  BREAKPOINTS,
+  VISIBILITY_DEVICES,
+  resolveSection,
+  sectionVisibility,
+  isSectionVisible,
+  hasVisibilityRules,
+  hasResponsiveOverrides,
 } from './store-document.js';
+export {
+  RichTextDocSchema,
+  MAX_RICH_TEXT_NODES,
+  emptyRichDoc,
+  plainToRichDoc,
+  richTextToPlain,
+  isRichDocEmpty,
+} from './rich-text.js';
 export {
   STORE_THEMES,
   THEME_CATEGORIES,
