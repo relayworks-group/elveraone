@@ -12,6 +12,12 @@ import {
   normalizeDocument,
   THEME_PRESETS,
   ThemeSchema,
+  RichTextDocSchema,
+  plainToRichDoc,
+  richTextToPlain,
+  resolveSection,
+  sectionVisibility,
+  isSectionVisible,
 } from '@elvera/shared';
 import { app } from '../src/app.js';
 import { sequelize } from '../src/db/connection.js';
@@ -47,6 +53,175 @@ describe('document schema', () => {
   test('a section rejects inner blocks it does not allow', () => {
     const bad = { ...sectionDefaults('product_grid'), blocks: [{ type: 'heading', text: 'Nope' }] };
     expect(SectionDocumentSchema.safeParse([bad]).success).toBe(false);
+  });
+
+  // ─── EPIC 13 additions ───
+
+  test('a section saved before responsive/visibility existed still parses', () => {
+    // Exactly what a pre-EPIC-13 row looks like: no `responsive`, no
+    // `visibility`. Additive fields must default, not reject.
+    const old = {
+      id: '01HZZ',
+      type: 'hero',
+      scheme: 's1',
+      padTop: 56,
+      padBottom: 56,
+      width: 'boxed',
+      hidden: false,
+      settings: {
+        align: 'center',
+        verticalAlign: 'middle',
+        minH: 440,
+        image: '',
+        overlay: 45,
+        layout: 'center',
+      },
+      blocks: [],
+    };
+    const res = SectionDocumentSchema.safeParse([old]);
+    expect(res.success).toBe(true);
+    expect(res.data[0].responsive).toEqual({});
+    expect(res.data[0].visibility.devices).toEqual(['mobile', 'tablet', 'desktop']);
+    expect(res.data[0].visibility.audience).toBe('all');
+  });
+
+  test('a columns section validates its nested column children', () => {
+    const ok = sectionDefaults('columns');
+    expect(SectionDocumentSchema.safeParse([ok]).success).toBe(true);
+
+    // A slide belongs to a slideshow, not a column.
+    const bad = structuredClone(ok);
+    bad.settings.cols[0].blocks = [{ type: 'slide', heading: 'Nope' }];
+    expect(SectionDocumentSchema.safeParse([bad]).success).toBe(false);
+
+    // The schema requires 2-4 columns.
+    const tooFew = structuredClone(ok);
+    tooFew.settings.cols = [{ blocks: [] }];
+    expect(SectionDocumentSchema.safeParse([tooFew]).success).toBe(false);
+  });
+
+  test('resolveSection layers mobile overrides over the desktop base', () => {
+    const s = {
+      ...sectionDefaults('hero'),
+      scheme: 's1',
+      padTop: 56,
+      responsive: { mobile: { scheme: 's3', padTop: 8, align: 'left' } },
+    };
+    expect(resolveSection(s, 'desktop').scheme).toBe('s1');
+    expect(resolveSection(s, 'desktop').settings.align).toBe('center');
+
+    const mobile = resolveSection(s, 'mobile');
+    expect(mobile.scheme).toBe('s3');
+    expect(mobile.padTop).toBe(8);
+    expect(mobile.settings.align).toBe('left');
+    // Tablet sets nothing, so it falls back to the desktop base.
+    expect(resolveSection(s, 'tablet').scheme).toBe('s1');
+    // The base object is never mutated.
+    expect(s.scheme).toBe('s1');
+    expect(s.settings.align).toBe('center');
+  });
+
+  test('visibility rules report why a section is hidden', () => {
+    const now = new Date('2026-07-28T00:00:00Z');
+    const base = sectionDefaults('hero');
+
+    const expired = {
+      ...base,
+      visibility: { devices: ['mobile', 'tablet', 'desktop'], start: '', end: '2026-01-01T00:00:00Z' },
+    };
+    expect(sectionVisibility(expired, { now })).toEqual({ visible: false, reason: 'schedule' });
+
+    const mobileOnly = { ...base, visibility: { devices: ['mobile'], start: '', end: '' } };
+    expect(sectionVisibility(mobileOnly, { breakpoint: 'desktop', now }).reason).toBe('device');
+    expect(isSectionVisible(mobileOnly, { breakpoint: 'mobile', now })).toBe(true);
+
+    const members = {
+      ...base,
+      visibility: { devices: ['mobile', 'tablet', 'desktop'], start: '', end: '', audience: 'customer' },
+    };
+    expect(sectionVisibility(members, { now }).reason).toBe('audience');
+    expect(isSectionVisible(members, { now, customer: { id: 'c1' } })).toBe(true);
+
+    // A typo in a date must not blank part of a live storefront.
+    const typo = {
+      ...base,
+      visibility: { devices: ['mobile', 'tablet', 'desktop'], start: 'next tuesday', end: '' },
+    };
+    expect(isSectionVisible(typo, { now })).toBe(true);
+  });
+
+  test('rich text accepts formatted copy and rejects anything executable', () => {
+    const ok = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Hi', marks: [{ type: 'bold' }] },
+            { type: 'text', text: ' there', marks: [{ type: 'link', attrs: { href: 'https://x.test' } }] },
+          ],
+        },
+      ],
+    };
+    expect(RichTextDocSchema.safeParse(ok).success).toBe(true);
+
+    const jsHref = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'x', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }] },
+          ],
+        },
+      ],
+    };
+    expect(RichTextDocSchema.safeParse(jsHref).success).toBe(false);
+
+    const dataHref = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'x',
+              marks: [{ type: 'link', attrs: { href: 'data:text/html;base64,PHNjcmlwdD4=' } }],
+            },
+          ],
+        },
+      ],
+    };
+    expect(RichTextDocSchema.safeParse(dataHref).success).toBe(false);
+
+    // An unknown node type is not in the vocabulary, so it cannot be stored.
+    expect(
+      RichTextDocSchema.safeParse({ type: 'doc', content: [{ type: 'script', content: [] }] }).success,
+    ).toBe(false);
+
+    // Nor can arbitrary attributes ride in on a known node.
+    expect(
+      RichTextDocSchema.safeParse({
+        type: 'doc',
+        content: [{ type: 'paragraph', attrs: { onclick: 'steal()' }, content: [] }],
+      }).success,
+    ).toBe(false);
+  });
+
+  test('a text block carries a rich-text doc alongside its plain mirror', () => {
+    const section = sectionDefaults('rich_text');
+    section.blocks = [
+      { id: 'b1', type: 'text', text: 'Hi there', doc: plainToRichDoc('Hi there') },
+    ];
+    const res = SectionDocumentSchema.safeParse([section]);
+    expect(res.success).toBe(true);
+    expect(richTextToPlain(res.data[0].blocks[0].doc)).toBe('Hi there');
+  });
+
+  test('plain text survives a round trip through the rich-text format', () => {
+    const src = 'First line\nsame paragraph\n\nSecond paragraph';
+    expect(richTextToPlain(plainToRichDoc(src))).toBe(src);
   });
 
   test('normalizeDocument upgrades every legacy block type', () => {
@@ -105,6 +280,82 @@ describe('section document through the API', () => {
     const pub = await request(app).get('/v1/public/pages/home').set('X-Storefront-Slug', slug).expect(200);
     expect(pub.body.data.blocks[0].type).toBe('hero');
     expect(pub.body.data.blocks[1].settings.count).toBe(8);
+  });
+
+  test('a columns section round-trips with real ids on its nested children', async () => {
+    const { agent, ws, slug } = await setupStore();
+
+    const created = await agent
+      .post('/v1/storefront/pages')
+      .set('X-Workspace-Id', ws.id)
+      .send({ page_type: 'home', title: 'Home', blocks: [sectionDefaults('columns')] })
+      .expect(201);
+
+    const section = created.body.data.blocks[0];
+    expect(section.type).toBe('columns');
+    expect(section.id).not.toMatch(/^tmp-/);
+    expect(section.settings.cols).toHaveLength(3);
+    // The nested blocks are two levels down; without the columns-aware id
+    // pass they would keep their tmp- ids and the editor's selection would
+    // jump on every save.
+    const nestedIds = section.settings.cols.flatMap((c) => c.blocks.map((b) => b.id));
+    expect(nestedIds.length).toBeGreaterThan(0);
+    expect(nestedIds.every((id) => id && !String(id).startsWith('tmp-'))).toBe(true);
+
+    // Ids are stable across a subsequent save — they are not re-minted.
+    const patched = await agent
+      .patch(`/v1/storefront/pages/${created.body.data.id}`)
+      .set('X-Workspace-Id', ws.id)
+      .send({ blocks: created.body.data.blocks })
+      .expect(200);
+    const again = patched.body.data.blocks[0].settings.cols.flatMap((c) => c.blocks.map((b) => b.id));
+    expect(again).toEqual(nestedIds);
+
+    const pub = await request(app).get('/v1/public/pages/home').set('X-Storefront-Slug', slug).expect(200);
+    expect(pub.body.data.blocks[0].settings.cols).toHaveLength(3);
+  });
+
+  test('per-page SEO overrides persist and reach the public page payload', async () => {
+    const { agent, ws, slug } = await setupStore();
+
+    const created = await agent
+      .post('/v1/storefront/pages')
+      .set('X-Workspace-Id', ws.id)
+      .send({
+        page_type: 'custom',
+        title: 'About',
+        slug: 'about',
+        blocks: [],
+        seo_title: 'About our roastery',
+        seo_description: 'Small-batch coffee roasted in Melbourne.',
+        og_image_url: 'https://cdn.test/og.png',
+      })
+      .expect(201);
+    const pageId = created.body.data.id;
+
+    let pub = await request(app)
+      .get('/v1/public/pages/custom?slug=about')
+      .set('X-Storefront-Slug', slug)
+      .expect(200);
+    expect(pub.body.data.seo_title).toBe('About our roastery');
+    expect(pub.body.data.seo_description).toBe('Small-batch coffee roasted in Melbourne.');
+    expect(pub.body.data.og_image_url).toBe('https://cdn.test/og.png');
+
+    // Clearing an override sends '' — it must come back as null ("no
+    // override"), not as an empty string the storefront has to special-case.
+    await agent
+      .patch(`/v1/storefront/pages/${pageId}`)
+      .set('X-Workspace-Id', ws.id)
+      .send({ seo_title: '' })
+      .expect(200);
+
+    pub = await request(app)
+      .get('/v1/public/pages/custom?slug=about')
+      .set('X-Storefront-Slug', slug)
+      .expect(200);
+    expect(pub.body.data.seo_title).toBeNull();
+    // Untouched overrides survive.
+    expect(pub.body.data.seo_description).toBe('Small-batch coffee roasted in Melbourne.');
   });
 
   test('editing a published page surfaces immediately — the read cache is busted', async () => {
