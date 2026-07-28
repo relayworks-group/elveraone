@@ -136,6 +136,13 @@ function publicPage(page) {
     slug: r.slug,
     title: r.title,
     blocks: r.blocks,
+    // Per-page SEO overrides (EPIC 13.10). NULL here means "no override" —
+    // the storefront falls back to the store-wide values it already has
+    // from GET /public/stores/:slug, so the fallback needs no extra round
+    // trip and stays in one place on the client.
+    seo_title: r.seo_title || null,
+    seo_description: r.seo_description || null,
+    og_image_url: r.og_image_url || null,
   };
 }
 

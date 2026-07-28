@@ -16,6 +16,11 @@ const StorePage = sequelize.define(
     blocks: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
     live_version_id: { type: DataTypes.CHAR(26), allowNull: true, defaultValue: null },
     is_published: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+    // Per-page SEO overrides; NULL/'' falls back to the store-wide values
+    // on store_settings at render time (EPIC 13.10).
+    seo_title: { type: DataTypes.STRING(160), allowNull: true, defaultValue: null },
+    seo_description: { type: DataTypes.STRING(320), allowNull: true, defaultValue: null },
+    og_image_url: { type: DataTypes.STRING(1024), allowNull: true, defaultValue: null },
   },
   {
     tableName: 'store_pages',

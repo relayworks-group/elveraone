@@ -104,6 +104,9 @@ export const storePageService = {
             title: data.title || '',
             blocks: seedBlocks,
             is_published: data.is_published ?? true,
+            seo_title: data.seo_title || null,
+            seo_description: data.seo_description || null,
+            og_image_url: data.og_image_url || null,
           },
           { transaction: t },
         );
@@ -133,6 +136,12 @@ export const storePageService = {
     const next = {};
     if (data.title !== undefined) next.title = data.title;
     if (data.is_published !== undefined) next.is_published = data.is_published;
+    // Per-page SEO overrides. An empty string means "clear this override
+    // and fall back to the store default", so it is stored as NULL rather
+    // than as an empty value the public reader would have to special-case.
+    for (const field of ['seo_title', 'seo_description', 'og_image_url']) {
+      if (data[field] !== undefined) next[field] = data[field] || null;
+    }
     if (data.slug !== undefined) {
       if (SINGLETON_TYPES.has(page.page_type) && data.slug !== '') {
         throw new ValidationError(`Cannot set a slug on a ${page.page_type} page`);

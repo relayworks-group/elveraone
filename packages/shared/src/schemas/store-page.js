@@ -241,6 +241,22 @@ const SlugSchema = z
   .regex(/^[a-z0-9-]*$/, 'Use lowercase letters, digits or dashes only')
   .default('');
 
+// Per-page SEO overrides (EPIC 13.10). Empty string is a meaningful value
+// — it means "clear this override and fall back to the store default" —
+// so these are nullable/optional rather than defaulted. Widths match the
+// store_settings columns the values fall back to.
+const SeoTitle = z.string().trim().max(160).nullable().optional();
+const SeoDescription = z.string().trim().max(320).nullable().optional();
+const OgImageUrl = z
+  .string()
+  .trim()
+  .max(1024)
+  .url()
+  .or(z.string().trim().max(1024).regex(/^\//))
+  .or(z.literal(''))
+  .nullable()
+  .optional();
+
 // A page node is either a SECTION (the current document model) or a
 // legacy flat block (kept readable so old pages stay editable; readers
 // upgrade them via normalizeDocument()).
@@ -253,6 +269,9 @@ export const CreateStorePageSchema = z
     title: z.string().trim().max(255).optional().default(''),
     blocks: z.array(PageNodeSchema).max(200).optional().default([]),
     is_published: z.boolean().optional().default(true),
+    seo_title: SeoTitle,
+    seo_description: SeoDescription,
+    og_image_url: OgImageUrl,
   })
   .strict()
   .superRefine((val, ctx) => {
@@ -274,6 +293,9 @@ export const UpdateStorePageSchema = z
     title: z.string().trim().max(255).optional(),
     blocks: z.array(PageNodeSchema).max(200).optional(),
     is_published: z.boolean().optional(),
+    seo_title: SeoTitle,
+    seo_description: SeoDescription,
+    og_image_url: OgImageUrl,
   })
   .strict();
 
