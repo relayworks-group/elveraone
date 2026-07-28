@@ -34,6 +34,10 @@
   color: var(--sf-fg);
   padding-top: var(--sf-pt);
   padding-bottom: var(--sf-pb);
+  /* Resolved foreground tokens for text that would otherwise burn in the
+     desktop scheme's colours (see .sf-fg / .sf-muted below). */
+  --sf-fg-now: var(--sf-fg);
+  --sf-muted-now: var(--sf-muted);
 }
 
 /* Tablet: below the 60rem desktop step. */
@@ -43,6 +47,8 @@
     color: var(--sf-fg-t, var(--sf-fg));
     padding-top: var(--sf-pt-t, var(--sf-pt));
     padding-bottom: var(--sf-pb-t, var(--sf-pb));
+    --sf-fg-now: var(--sf-fg-t, var(--sf-fg));
+    --sf-muted-now: var(--sf-muted-t, var(--sf-muted));
   }
 }
 
@@ -53,7 +59,24 @@
     color: var(--sf-fg-m, var(--sf-fg));
     padding-top: var(--sf-pt-m, var(--sf-pt));
     padding-bottom: var(--sf-pb-m, var(--sf-pb));
+    --sf-fg-now: var(--sf-fg-m, var(--sf-fg));
+    --sf-muted-now: var(--sf-muted-m, var(--sf-muted));
   }
+}
+
+/* Text that must follow a per-breakpoint scheme override rather than
+   freezing the desktop scheme's ink. Applied to the shared heading and
+   body helpers, which is where a repainted band would otherwise leave
+   dark copy on a dark background.
+
+   --sf-*-now is inherited from the band, so it wins whenever the element
+   sits inside one; --sf-*-local is the element's own fallback for the few
+   places these helpers render outside a section (chrome, mini previews). */
+.sf-fg {
+  color: var(--sf-fg-now, var(--sf-fg-local, inherit));
+}
+.sf-muted {
+  color: var(--sf-muted-now, var(--sf-muted-local, inherit));
 }
 
 /* ── Device visibility rules (EPIC 13.15) ─────────────────────────
@@ -86,12 +109,18 @@
 /* Per-breakpoint alignment (EPIC 13.8). Scoped to .sf-alignable — section
    headings and copy stacks — so "centre this on mobile" doesn't also
    centre every product card's price. Two classes beat a single Tailwind
-   utility on specificity, which is what lets these win. */
+   utility on specificity, which is what lets these win.
+
+   A left-aligned section head lays its title out as a flex row (title
+   beside a "View all" action), and text-align cannot centre flex items —
+   so the centre override also drops it back to block flow. On a narrow
+   screen the action wants its own line anyway. */
 @container (max-width: 59.99rem) {
   .sf-sec.sf-align-t-left .sf-alignable {
     text-align: left;
   }
   .sf-sec.sf-align-t-center .sf-alignable {
+    display: block;
     text-align: center;
   }
 }
@@ -100,6 +129,7 @@
     text-align: left;
   }
   .sf-sec.sf-align-m-center .sf-alignable {
+    display: block;
     text-align: center;
   }
 }

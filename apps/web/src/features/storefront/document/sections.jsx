@@ -73,7 +73,7 @@ export function InnerBlock({ block, section, scheme, ctx, align = 'inherit' }) {
     }
     case 'text': {
       const style = {
-        color: scheme.muted,
+        '--sf-muted-local': scheme.muted,
         textAlign: align,
         ...(align === 'center' ? { marginLeft: 'auto', marginRight: 'auto' } : {}),
       };
@@ -84,7 +84,7 @@ export function InnerBlock({ block, section, scheme, ctx, align = 'inherit' }) {
         return (
           <div
             {...shell}
-            className={cn('text-base max-w-2xl', shell.className)}
+            className={cn('sf-muted text-base max-w-2xl', shell.className)}
             style={style}
             data-block-plain={block.text || ''}
           >
@@ -100,7 +100,7 @@ export function InnerBlock({ block, section, scheme, ctx, align = 'inherit' }) {
           multiline
           value={block.text}
           onCommit={editBlock(ctx, section.id, block.id, 'text')}
-          className={cn('text-base leading-relaxed whitespace-pre-wrap max-w-2xl', shell.className)}
+          className={cn('sf-muted text-base leading-relaxed whitespace-pre-wrap max-w-2xl', shell.className)}
           style={style}
         />
       );
@@ -397,8 +397,10 @@ function Eyebrow({ children, scheme, className = '' }) {
   if (!children) return null;
   return (
     <p
-      className={cn('font-mono uppercase tracking-[0.22em] text-[11px]', className)}
-      style={{ color: scheme.muted, fontFamily: stack(theme.bodyFont) }}
+      // .sf-muted so the colour follows a per-breakpoint scheme override
+      // instead of freezing the desktop scheme's ink (EPIC 13.8).
+      className={cn('sf-muted font-mono uppercase tracking-[0.22em] text-[11px]', className)}
+      style={{ '--sf-muted-local': scheme.muted, fontFamily: stack(theme.bodyFont) }}
     >
       {children}
     </p>
@@ -443,8 +445,12 @@ function SectionHead({ eyebrow, heading, align = 'center', scheme, action, secti
             editable={inline}
             value={heading}
             onCommit={editSetting(ctx, section?.id, 'heading')}
-            className="text-3xl sm:text-[34px] font-bold leading-[1.08]"
-            style={{ fontFamily: stack(theme.headingFont), color: scheme.text, letterSpacing: '-0.025em' }}
+            className="sf-fg text-3xl sm:text-[34px] font-bold leading-[1.08]"
+            style={{
+              fontFamily: stack(theme.headingFont),
+              '--sf-fg-local': scheme.text,
+              letterSpacing: '-0.025em',
+            }}
           />
         ) : null}
       </div>
@@ -2765,6 +2771,7 @@ export function Section({ section, ctx }) {
   const vars = {
     '--sf-bg': scheme.bg,
     '--sf-fg': scheme.text,
+    '--sf-muted': scheme.muted,
     '--sf-pt': `${pad.paddingTop}px`,
     '--sf-pb': `${pad.paddingBottom}px`,
   };
@@ -2775,9 +2782,14 @@ export function Section({ section, ctx }) {
     const layer = section.responsive?.[bp];
     if (!layer) continue;
     if (layer.scheme) {
+      // Foreground colours travel with the background. Without --sf-muted
+      // and the var-based text colours below, a light-on-dark override
+      // would repaint the band and leave the copy in the desktop
+      // scheme's ink — dark text on a dark background.
       const s = schemeOf(theme, layer.scheme);
       vars[`--sf-bg-${suffix}`] = s.bg;
       vars[`--sf-fg-${suffix}`] = s.text;
+      vars[`--sf-muted-${suffix}`] = s.muted;
     }
     const k = Number(theme.space) || 1;
     if (layer.padTop !== undefined) vars[`--sf-pt-${suffix}`] = `${Math.round(layer.padTop * k)}px`;
