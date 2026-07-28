@@ -49,11 +49,29 @@ function nodeId(id) {
 }
 
 function withDocumentIds(nodes) {
-  return (nodes || []).map((node) => ({
-    ...node,
-    id: nodeId(node.id),
-    ...(Array.isArray(node.blocks) ? { blocks: node.blocks.map((b) => ({ ...b, id: nodeId(b.id) })) } : {}),
-  }));
+  return (nodes || []).map((node) => {
+    const next = {
+      ...node,
+      id: nodeId(node.id),
+      ...(Array.isArray(node.blocks)
+        ? { blocks: node.blocks.map((b) => ({ ...b, id: nodeId(b.id) })) }
+        : {}),
+    };
+    // A `columns` section keeps its children one level down, under
+    // settings.cols[].blocks. Without this pass those blocks would keep
+    // their tmp- ids forever and every save would look like a fresh
+    // insert to the editor's selection tracking.
+    if (Array.isArray(node.settings?.cols)) {
+      next.settings = {
+        ...node.settings,
+        cols: node.settings.cols.map((col) => ({
+          ...col,
+          blocks: (col.blocks || []).map((b) => ({ ...b, id: nodeId(b.id) })),
+        })),
+      };
+    }
+    return next;
+  });
 }
 
 function findBlockIndex(blocks, blockId) {
