@@ -4,6 +4,24 @@ import { I } from '@/components/ui/icon';
 import { cn } from '@/lib/cn';
 import { useTheme, schemeOf, stack, sectionPad, shadowCss, buttonStyle, tint } from './theme';
 import { RichText } from './RichText';
+import { Editable } from './Editable';
+
+/**
+ * Inline canvas editing (EPIC 13.1) — `ctx.onEditText` is supplied by the
+ * editor and absent on the public site, so these helpers collapse to
+ * plain rendering there.
+ */
+function canEditInline(ctx) {
+  return Boolean(ctx?.editable && ctx?.onEditText);
+}
+/** Commit handler for a field on an inner block. */
+function editBlock(ctx, sectionId, blockId, field) {
+  return (value) => ctx.onEditText?.({ sectionId, blockId, field, value });
+}
+/** Commit handler for a field in a section's own settings. */
+function editSetting(ctx, sectionId, field) {
+  return (value) => ctx.onEditText?.({ sectionId, field, value });
+}
 
 /**
  * Section renderer — one component per section type, themed via the
@@ -38,17 +56,19 @@ export function InnerBlock({ block, section, scheme, ctx, align = 'inherit' }) {
     case 'heading': {
       const sizes = { sm: 'text-xl', md: 'text-3xl', xl: 'text-4xl md:text-5xl' };
       return (
-        <h2
+        <Editable
+          as="h2"
           {...shell}
+          editable={canEditInline(ctx)}
+          value={block.text}
+          onCommit={editBlock(ctx, section.id, block.id, 'text')}
           className={cn(
             sizes[block.size] || sizes.xl,
             'font-bold tracking-tight leading-tight',
             shell.className,
           )}
           style={{ fontFamily: stack(theme.headingFont), textAlign: align }}
-        >
-          {block.text}
-        </h2>
+        />
       );
     }
     case 'text': {
@@ -73,33 +93,39 @@ export function InnerBlock({ block, section, scheme, ctx, align = 'inherit' }) {
         );
       }
       return (
-        <p
+        <Editable
+          as="p"
           {...shell}
+          editable={canEditInline(ctx)}
+          multiline
+          value={block.text}
+          onCommit={editBlock(ctx, section.id, block.id, 'text')}
           className={cn('text-base leading-relaxed whitespace-pre-wrap max-w-2xl', shell.className)}
           style={style}
-        >
-          {block.text}
-        </p>
+        />
       );
     }
     case 'button': {
       const href = ctx?.editable ? undefined : resolveHref(block.href, ctx);
       return (
-        <a
+        <Editable
+          as="a"
           {...shell}
           href={href}
+          editable={canEditInline(ctx)}
+          value={block.text}
+          onCommit={editBlock(ctx, section.id, block.id, 'text')}
           className={cn(
             'inline-flex items-center justify-center h-11 px-6 text-sm font-semibold hover:opacity-90 transition-opacity',
             shell.className,
           )}
           style={{ ...buttonStyle(theme, scheme, block.style === 'ghost' ? 'ghost' : 'primary') }}
-        >
-          {block.text}
-        </a>
+        />
       );
     }
     case 'icon_item': {
       const Ic = I[block.ic] || I.check;
+      const inline = canEditInline(ctx);
       return (
         <div {...shell} className={cn('text-center', shell.className)}>
           <span
@@ -108,11 +134,23 @@ export function InnerBlock({ block, section, scheme, ctx, align = 'inherit' }) {
           >
             <Ic size={18} />
           </span>
-          <p className="text-base font-bold">{block.text}</p>
-          {block.sub ? (
-            <p className="text-sm mt-1 leading-relaxed" style={{ color: scheme.muted }}>
-              {block.sub}
-            </p>
+          <Editable
+            as="p"
+            editable={inline}
+            value={block.text}
+            onCommit={editBlock(ctx, section.id, block.id, 'text')}
+            className="text-base font-bold"
+          />
+          {block.sub || inline ? (
+            <Editable
+              as="p"
+              editable={inline}
+              multiline
+              value={block.sub}
+              onCommit={editBlock(ctx, section.id, block.id, 'sub')}
+              className="text-sm mt-1 leading-relaxed"
+              style={{ color: scheme.muted }}
+            />
           ) : null}
         </div>
       );
@@ -130,7 +168,16 @@ export function InnerBlock({ block, section, scheme, ctx, align = 'inherit' }) {
           }}
         >
           <Stars scheme={scheme} />
-          <blockquote className="text-[15px] leading-relaxed mt-3 flex-1">“{block.text}”</blockquote>
+          <blockquote className="text-[15px] leading-relaxed mt-3 flex-1">
+            {'“'}
+            <Editable
+              editable={canEditInline(ctx)}
+              multiline
+              value={block.text}
+              onCommit={editBlock(ctx, section.id, block.id, 'text')}
+            />
+            {'”'}
+          </blockquote>
           {(block.name || block.role) && (
             <figcaption
               className="mt-4 pt-4 flex items-center gap-2.5"
@@ -361,10 +408,16 @@ function Eyebrow({ children, scheme, className = '' }) {
 /**
  * Production section header: eyebrow + serif heading (negative tracking),
  * left or centred, with an optional right-aligned action slot.
+ *
+ * Passing `section` + `ctx` makes both fields editable directly on the
+ * canvas (EPIC 13.1) — most section types get inline editing from this
+ * one component.
  */
-function SectionHead({ eyebrow, heading, align = 'center', scheme, action }) {
+function SectionHead({ eyebrow, heading, align = 'center', scheme, action, section, ctx }) {
   const theme = useTheme();
-  if (!eyebrow && !heading && !action) return null;
+  const inline = Boolean(section && canEditInline(ctx));
+  // While editing, empty fields still need somewhere to click.
+  if (!eyebrow && !heading && !action && !inline) return null;
   const centered = align === 'center';
   return (
     <div
@@ -374,18 +427,25 @@ function SectionHead({ eyebrow, heading, align = 'center', scheme, action }) {
       )}
     >
       <div className={centered ? 'max-w-2xl mx-auto' : ''}>
-        {eyebrow ? (
+        {eyebrow || inline ? (
           <Eyebrow scheme={scheme} className="mb-3">
-            {eyebrow}
+            <Editable
+              editable={inline}
+              value={eyebrow}
+              onCommit={editSetting(ctx, section?.id, 'eyebrow')}
+              className={cn(!eyebrow && inline && 'opacity-40')}
+            />
           </Eyebrow>
         ) : null}
-        {heading ? (
-          <h2
+        {heading || inline ? (
+          <Editable
+            as="h2"
+            editable={inline}
+            value={heading}
+            onCommit={editSetting(ctx, section?.id, 'heading')}
             className="text-3xl sm:text-[34px] font-bold leading-[1.08]"
             style={{ fontFamily: stack(theme.headingFont), color: scheme.text, letterSpacing: '-0.025em' }}
-          >
-            {heading}
-          </h2>
+          />
         ) : null}
       </div>
       {action && !centered ? <div className="shrink-0">{action}</div> : null}
@@ -656,14 +716,14 @@ function ImageBannerSection({ section, scheme, ctx }) {
   );
 }
 
-function VideoSection({ section, scheme }) {
+function VideoSection({ section, scheme, ctx }) {
   const theme = useTheme();
   const s = section.settings || {};
   const embed = toEmbedUrl(s.url);
   const [w, h] = (s.aspect || '16/9').split('/').map(Number);
   return (
     <Boxed>
-      <SectionHead heading={s.heading} align="center" scheme={scheme} />
+      <SectionHead heading={s.heading} align="center" scheme={scheme} section={section} ctx={ctx} />
       <div
         className="relative w-full overflow-hidden"
         style={{ aspectRatio: `${w}/${h}`, borderRadius: theme.radius, background: `${scheme.text}0d` }}
@@ -704,7 +764,7 @@ function GallerySection({ section, scheme, ctx }) {
   const images = blocksOf(section, ['image']);
   return (
     <Boxed>
-      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} />
+      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} section={section} ctx={ctx} />
       <div className={`sf-grid sf-cols-${s.columns || 3}`}>
         {images.length === 0 ? (
           <EmptyHint scheme={scheme} label="Add images in the inspector" />
@@ -868,7 +928,7 @@ function ColumnsSection({ section, scheme, ctx }) {
   const valign = { top: 'start', middle: 'center', bottom: 'end' }[s.valign] || 'start';
   return (
     <Boxed>
-      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} />
+      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} section={section} ctx={ctx} />
       <div
         className="sf-columns sf-alignable"
         style={{
@@ -915,7 +975,7 @@ function MulticolumnSection({ section, scheme, ctx }) {
   const s = section.settings || {};
   return (
     <Boxed>
-      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} />
+      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} section={section} ctx={ctx} />
       <div className={`sf-grid sf-cols-${s.columns || 3}`} style={{ gap: '2rem' }}>
         {blocksOf(section, ['icon_item']).map((b) => (
           <InnerBlock key={b.id} block={b} section={section} scheme={scheme} ctx={ctx} />
@@ -939,7 +999,7 @@ function CollectionListSection({ section, scheme, ctx }) {
   const bento = s.layout !== 'uniform' && list.length >= 3;
   return (
     <Boxed>
-      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} />
+      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} section={section} ctx={ctx} />
       <div className={cn('sf-grid', `sf-cols-${s.columns || 3}`, bento && 'sf-bento')}>
         {list.length === 0 ? (
           <EmptyHint scheme={scheme} label="Create categories to fill this section" />
@@ -1010,7 +1070,7 @@ function ProductGridSection({ section, scheme, ctx }) {
   ) : null;
   return (
     <Boxed>
-      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} action={action} />
+      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} action={action} section={section} ctx={ctx} />
       {/* A live-bound grid can legitimately match nothing (a tag nobody
           carries yet, an emptied category). Visitors get the merchant's
           fallback copy; the editor keeps showing placeholders so the
@@ -1176,7 +1236,7 @@ function TestimonialsSection({ section, scheme, ctx }) {
   const quotes = blocksOf(section, ['quote']);
   return (
     <Boxed>
-      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} />
+      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} section={section} ctx={ctx} />
       <div className="sf-grid sf-cols-3 items-stretch">
         {quotes.map((b) => (
           <InnerBlock key={b.id} block={b} section={section} scheme={scheme} ctx={ctx} />
@@ -1298,7 +1358,7 @@ function FaqSection({ section, scheme, ctx }) {
   return (
     <Boxed>
       <div className="max-w-3xl mx-auto">
-        <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} />
+        <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} section={section} ctx={ctx} />
         <div className="divide-y border-y" style={{ borderColor: `${scheme.text}1a` }}>
           {items.map((b, i) => {
             const isOpen = open === i;
@@ -1373,7 +1433,7 @@ function ContactFormSection({ section, scheme, ctx }) {
   return (
     <Boxed>
       <div className="max-w-xl mx-auto">
-        <SectionHead heading={s.heading} align="center" scheme={scheme} />
+        <SectionHead heading={s.heading} align="center" scheme={scheme} section={section} ctx={ctx} />
         {state === 'done' ? (
           <p className="text-sm font-medium text-center inline-flex items-center gap-1.5 w-full justify-center">
             <I.checkCircle size={15} /> Thanks — we&rsquo;ll get back to you shortly.

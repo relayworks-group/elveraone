@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { toast } from 'sonner';
-import { normalizeDocument, sectionDefaults, DEFAULT_THEME } from '@elvera/shared';
+import { normalizeDocument, sectionDefaults, DEFAULT_THEME, sectionVisibility } from '@elvera/shared';
 import { I } from '@/components/ui/icon';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,6 +22,13 @@ import {
   usePublishPageVersion,
   useDeletePageVersion,
 } from '@/lib/queries/storefront';
+import {
+  useSavedSections,
+  useSaveSection,
+  useDeleteSavedSection,
+  useInstantiateSavedSection,
+} from '@/lib/queries/saved-sections';
+import { useStorefrontEdit } from '@/lib/queries/ai';
 import { explainError } from '@/lib/explain-error';
 import { StoreDocument } from './document/StoreDocument';
 import { resolveTheme } from './document/theme';
@@ -39,6 +46,11 @@ import { CreatePageModal } from './tabs/PagesTab';
 import { ConfirmModal } from '@/features/products/ConfirmModal';
 import { UnsavedChangesGuard } from '@/lib/UnsavedChangesGuard';
 import { AiAssistantPanel } from './AiAssistantPanel';
+
+// How long the editor stays quiet before an autosave fires. Long enough
+// that ordinary typing doesn't trigger a write per word, short enough that
+// "it saves itself" is believable.
+const AUTOSAVE_DELAY_MS = 1500;
 
 /**
  * Storefront page editor — the section/theme document model.
@@ -108,6 +120,13 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
   // fills the width and the whole page reads like a real preview, while
   // still being editable. Toggled from the toolbar.
   const [focusMode, setFocusMode] = useState(false);
+  // 'idle' | 'unsaved' | 'saving' | 'saved' | 'error' — drives the status
+  // pill that replaced the old static "Unsaved" badge (EPIC 13.4).
+  const [saveState, setSaveState] = useState('idle');
+  const savingRef = useRef(false);
+  // The section being saved to the reusable library, or null (EPIC 13.11).
+  const [saveSectionFor, setSaveSectionFor] = useState(null);
+  const [aiGenerating, setAiGenerating] = useState(false);
 
   // ── Undo / redo (sections only) ──
   const history = useRef({ past: [], future: [] });
@@ -214,6 +233,7 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
   const updatePage = useUpdateStorePage(workspaceId);
   const deletePage = useDeleteStorePage(workspaceId);
   const updateSettings = useUpdateStoreSettings(workspaceId);
+  const instantiateSection = useInstantiateSavedSection(workspaceId);
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -270,8 +290,55 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
     setSel({ kind: 'section', id: section.id });
     setAddAt(null);
   };
+  // ── Reusable sections (EPIC 13.11) ──
+  // Instantiating server-side means the clone arrives with real ULIDs, so
+  // it survives the next save without the tmp- → ULID re-mint that would
+  // move the merchant's selection.
+  const insertSavedSection = async (savedId, at) => {
+    try {
+      const section = await instantiateSection.mutateAsync(savedId);
+      setSections((cur) => {
+        const next = [...cur];
+        next.splice(at ?? next.length, 0, section);
+        return next;
+      });
+      setSel({ kind: 'section', id: section.id });
+      setAddAt(null);
+      toast.success('Section inserted');
+    } catch (err) {
+      toast.error(explainError(err, 'Failed to insert section'));
+    }
+  };
+
+  // ── AI section generation at the cursor (EPIC 13.16) ──
+  const storefrontEdit = useStorefrontEdit(workspaceId);
+  const generateSection = async (prompt, at) => {
+    setAiGenerating(true);
+    try {
+      const res = await storefrontEdit.mutateAsync({
+        page_id: page.id,
+        instruction: `Add one section: ${prompt}`,
+        blocks: sections,
+        insert_at: at ?? sections.length,
+      });
+      // The server has already validated every section it returns against
+      // the same schema the editor saves through, so this is safe to drop
+      // straight into the working document.
+      setSections(() => normalizeDocument(res?.data?.blocks || sections));
+      setAddAt(null);
+      toast.success(res?.data?.summary || 'Section generated');
+    } catch (err) {
+      toast.error(explainError(err, 'Could not generate that section'));
+    } finally {
+      setAiGenerating(false);
+    }
+  };
+
+  // One handler for both Droppables — the Layers list and the canvas
+  // reorder the same array, so a drag in either is the same operation.
   const onDragEnd = (result) => {
     if (!result.destination) return;
+    if (result.source.droppableId !== result.destination.droppableId) return;
     const from = result.source.index;
     const to = result.destination.index;
     if (from === to) return;
@@ -282,6 +349,41 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
       return next;
     });
   };
+
+  // ── Inline canvas editing (EPIC 13.1) ──
+  // Commits a single text field, either on an inner block or in the
+  // section's own settings. Goes through setSections so the edit joins the
+  // undo history and marks the page dirty exactly like an inspector edit.
+  const editText = useCallback(
+    ({ sectionId, blockId, field, value }) => {
+      setSections((cur) =>
+        cur.map((s) => {
+          if (s.id !== sectionId) return s;
+          if (blockId) {
+            // A block inside a `columns` section lives one level down.
+            if (Array.isArray(s.settings?.cols)) {
+              return {
+                ...s,
+                settings: {
+                  ...s.settings,
+                  cols: s.settings.cols.map((col) => ({
+                    ...col,
+                    blocks: (col.blocks || []).map((b) => (b.id === blockId ? { ...b, [field]: value } : b)),
+                  })),
+                },
+              };
+            }
+            return {
+              ...s,
+              blocks: (s.blocks || []).map((b) => (b.id === blockId ? { ...b, [field]: value } : b)),
+            };
+          }
+          return { ...s, settings: { ...(s.settings || {}), [field]: value } };
+        }),
+      );
+    },
+    [setSections],
+  );
 
   // ── Chrome operations ──
   const patchChrome = (key, value) => {
@@ -348,8 +450,9 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
     });
   };
 
-  const save = async ({ publish } = {}) => {
+  const save = async ({ publish, silent } = {}) => {
     try {
+      if (silent) setSaveState('saving');
       await saveChrome();
       // `is_published` is only ever forced by the explicit Publish button —
       // "Save draft" must never unpublish a live page.
@@ -376,11 +479,46 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
         reselectByIndex(fresh);
       }
       setDirty(false);
-      toast.success(publish === false ? 'Draft saved' : editingLive ? 'Page saved' : 'Working version saved');
+      // Autosave stays quiet — the status pill is the feedback. A toast on
+      // every pause in typing would be noise, not reassurance.
+      if (silent) setSaveState('saved');
+      else
+        toast.success(
+          publish === false ? 'Draft saved' : editingLive ? 'Page saved' : 'Working version saved',
+        );
+      return true;
     } catch (err) {
-      toast.error(explainError(err, 'Failed to save page'));
+      // Autosave surfaces failures in the status pill with a retry; the
+      // explicit buttons keep their toast.
+      if (silent) setSaveState('error');
+      else toast.error(explainError(err, 'Failed to save page'));
+      return false;
     }
   };
+
+  // ── Autosave (EPIC 13.4) ──
+  // Only while editing a WORKING VERSION. On the live version `save()`
+  // writes straight through to the live blocks and busts the public cache,
+  // so autosaving there would push every pause in typing to production —
+  // the merchant keeps the explicit Save/Publish buttons instead.
+  const canAutosave = Boolean(editingVersion && !editingLive);
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  useEffect(() => {
+    if (!canAutosave || !(dirty || chromeDirty)) return undefined;
+    setSaveState('unsaved');
+    const t = setTimeout(() => {
+      // A save already in flight will pick up the newer state on its next
+      // pass; starting a second one races two writes at the same row.
+      if (savingRef.current) return;
+      savingRef.current = true;
+      saveRef.current({ publish: false, silent: true }).finally(() => {
+        savingRef.current = false;
+      });
+    }, AUTOSAVE_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [dirty, chromeDirty, canAutosave]);
 
   const handlePublishDraft = async () => {
     if (!editingVersion || editingLive) return;
@@ -429,6 +567,9 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
     onSelect: (kind) => setSel({ kind }),
     selectedKind: sel?.kind !== 'section' ? sel?.kind : null,
     cartCount: 2,
+    // Presence of this callback is what turns on click-to-edit in the
+    // renderer, so the public site is unaffected (EPIC 13.1).
+    onEditText: editText,
   };
 
   return (
@@ -554,11 +695,12 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
           ) : null}
 
           <div className="flex items-center gap-2 ml-auto">
-            {(dirty || chromeDirty) && (
-              <span className="text-[11px] text-amber-700 bg-amber-50 px-2 py-1 rounded-md font-medium flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Unsaved
-              </span>
-            )}
+            <SaveStatus
+              state={saveState}
+              dirty={dirty || chromeDirty}
+              autosaving={canAutosave}
+              onRetry={() => save({ publish: false, silent: true })}
+            />
             {/* Live preview — the published page in a new tab. For the
                 store-wide category/product templates the live store resolves
                 a real instance to preview on. */}
@@ -613,223 +755,249 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
         ) : null}
       </div>
 
-      <div
-        className={cn(
-          'grid grid-cols-1 gap-5 mt-5 items-start',
-          focusMode ? '' : 'lg:grid-cols-[260px_1fr_340px]',
-        )}
-      >
-        {/* ── LEFT: layers ── */}
-        {!focusMode && (
-          <div className="space-y-3 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto pr-0.5 scrollbar-none">
-            <LayersCard
-              sections={sections}
-              sel={sel}
-              onSelect={setSel}
-              onAdd={() => setAddAt(sections.length)}
-              onDragEnd={onDragEnd}
-              onMove={moveSection}
-              onRemove={removeSection}
-              announcementEnabled={!!chrome.announcement?.enabled}
-            />
-            <PageMetaCard
-              page={page}
-              title={title}
-              slug={slug}
-              isPublished={isPublished}
-              onTitleChange={(v) => {
-                setTitle(v);
-                setDirty(true);
-              }}
-              onSlugChange={(v) => {
-                setSlug(v);
-                setDirty(true);
-              }}
-              onPublishedChange={(v) => {
-                setIsPublished(v);
-                setDirty(true);
-              }}
-              isSingleton={isSingleton}
-            />
-            {!isSingleton && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full text-rose-600 hover:bg-rose-50 hover:text-rose-700 border-rose-100"
-                onClick={() => setConfirmDelete(true)}
-              >
-                <I.trash size={12} /> Delete page
-              </Button>
-            )}
-          </div>
-        )}
-
-        {/* ── MIDDLE: canvas ── */}
+      {/* One DragDropContext over both the Layers list and the canvas, so
+          a section can be dragged in either place (EPIC 13.3). */}
+      <DragDropContext onDragEnd={onDragEnd}>
         <div
           className={cn(
-            'rounded-xl border border-slate-200 overflow-hidden bg-white shadow-sm flex flex-col',
-            // In focus mode the canvas grows with the page and the whole
-            // window scrolls; otherwise it's a sticky, internally-scrolling
-            // pane beside the panels.
-            focusMode ? '' : 'lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]',
+            'grid grid-cols-1 gap-5 mt-5 items-start',
+            focusMode ? '' : 'lg:grid-cols-[260px_1fr_340px]',
           )}
         >
-          <div className="shrink-0 px-3 py-2 border-b border-slate-100 bg-slate-50/60 flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-300" />
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-300" />
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" />
-            <div className="mx-2 flex-1 max-w-md h-5 px-2 rounded text-[10px] font-mono flex items-center gap-1.5 bg-white border border-slate-200 text-slate-600">
-              <I.lock size={9} />
-              {storeHost({ settings, workspace: currentWorkspace })}
-              {pagePathOf(page, slug)}
+          {/* ── LEFT: layers ── */}
+          {!focusMode && (
+            <div className="space-y-3 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto pr-0.5 scrollbar-none">
+              <LayersCard
+                sections={sections}
+                sel={sel}
+                onSelect={setSel}
+                onAdd={() => setAddAt(sections.length)}
+                onMove={moveSection}
+                onRemove={removeSection}
+                announcementEnabled={!!chrome.announcement?.enabled}
+              />
+              <PageMetaCard
+                page={page}
+                title={title}
+                slug={slug}
+                isPublished={isPublished}
+                onTitleChange={(v) => {
+                  setTitle(v);
+                  setDirty(true);
+                }}
+                onSlugChange={(v) => {
+                  setSlug(v);
+                  setDirty(true);
+                }}
+                onPublishedChange={(v) => {
+                  setIsPublished(v);
+                  setDirty(true);
+                }}
+                isSingleton={isSingleton}
+              />
+              {!isSingleton && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full text-rose-600 hover:bg-rose-50 hover:text-rose-700 border-rose-100"
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  <I.trash size={12} /> Delete page
+                </Button>
+              )}
             </div>
-            <span className="text-[10px] font-mono text-slate-400">{viewport}</span>
-          </div>
+          )}
+
+          {/* ── MIDDLE: canvas ── */}
           <div
             className={cn(
-              'flex-1',
-              focusMode ? '' : 'overflow-y-auto',
-              viewport === 'desktop' ? 'bg-slate-50' : 'bg-slate-200/70',
+              'rounded-xl border border-slate-200 overflow-hidden bg-white shadow-sm flex flex-col',
+              // In focus mode the canvas grows with the page and the whole
+              // window scrolls; otherwise it's a sticky, internally-scrolling
+              // pane beside the panels.
+              focusMode ? '' : 'lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)]',
             )}
           >
-            {/* Tablet/mobile get a visible device bezel so the preview reads
-                as a device, not just a narrow page. The frame is h-fit inside
-                the scrollport — long pages scroll the whole device. */}
+            <div className="shrink-0 px-3 py-2 border-b border-slate-100 bg-slate-50/60 flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-300" />
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-300" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-300" />
+              <div className="mx-2 flex-1 max-w-md h-5 px-2 rounded text-[10px] font-mono flex items-center gap-1.5 bg-white border border-slate-200 text-slate-600">
+                <I.lock size={9} />
+                {storeHost({ settings, workspace: currentWorkspace })}
+                {pagePathOf(page, slug)}
+              </div>
+              <span className="text-[10px] font-mono text-slate-400">{viewport}</span>
+            </div>
             <div
               className={cn(
-                'mx-auto bg-white transition-all overflow-hidden',
-                viewport === 'tablet' &&
-                  'my-6 rounded-[28px] ring-8 ring-slate-900 shadow-2xl w-[744px] max-w-[calc(100%-3rem)] h-fit',
-                viewport === 'mobile' &&
-                  'my-6 rounded-[36px] ring-8 ring-slate-900 shadow-2xl w-[390px] max-w-[calc(100%-3rem)] h-fit',
+                'flex-1',
+                focusMode ? '' : 'overflow-y-auto',
+                viewport === 'desktop' ? 'bg-slate-50' : 'bg-slate-200/70',
               )}
-              style={{ maxWidth: viewport === 'desktop' ? '100%' : undefined }}
             >
-              {viewport !== 'desktop' && (
-                <div className="h-7 bg-slate-900 flex items-center justify-center">
-                  <span className="w-16 h-1.5 rounded-full bg-slate-700" />
-                </div>
-              )}
-              <StoreDocument
-                settings={liveSettings}
-                sections={sections}
-                chrome
-                ctx={editorCtx}
-                // System pages show their built-in content INSIDE the page,
-                // exactly where it sits live: detail/cart/checkout above the
-                // merchant sections, the category grid below them.
-                beforeSections={
-                  isSystemPage && systemAtTop ? (
-                    <SystemSectionPreview pageType={page.page_type} products={products} />
-                  ) : null
-                }
-                renderSection={(section, i, rendered) => (
-                  <CanvasShell
-                    key={section.id}
-                    section={section}
-                    index={i}
-                    total={sections.length}
-                    selected={sel?.kind === 'section' && sel.id === section.id}
-                    onSelect={() => setSel({ kind: 'section', id: section.id })}
-                    onMove={moveSection}
-                    onDuplicate={duplicateSection}
-                    onHide={() => updateSection({ ...section, hidden: !section.hidden })}
-                    onRemove={removeSection}
-                    onInsertAt={setAddAt}
-                  >
-                    {rendered}
-                  </CanvasShell>
+              {/* Tablet/mobile get a visible device bezel so the preview reads
+                as a device, not just a narrow page. The frame is h-fit inside
+                the scrollport — long pages scroll the whole device. */}
+              <div
+                className={cn(
+                  'mx-auto bg-white transition-all overflow-hidden',
+                  viewport === 'tablet' &&
+                    'my-6 rounded-[28px] ring-8 ring-slate-900 shadow-2xl w-[744px] max-w-[calc(100%-3rem)] h-fit',
+                  viewport === 'mobile' &&
+                    'my-6 rounded-[36px] ring-8 ring-slate-900 shadow-2xl w-[390px] max-w-[calc(100%-3rem)] h-fit',
                 )}
-                afterSections={
-                  <>
-                    {sections.length === 0 ? (
-                      <div className="py-20 text-center bg-white">
-                        <I.layers size={28} className="mx-auto text-slate-300 mb-3" />
-                        <p className="text-sm text-slate-500">
-                          {isSystemPage
-                            ? 'No extra sections yet — visitors see the built-in section.'
-                            : 'No sections yet.'}
-                        </p>
-                        <Button variant="outline" size="sm" className="mt-3" onClick={() => setAddAt(0)}>
-                          <I.plus size={12} /> Add a section
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="py-3 flex justify-center">
-                        <button
-                          type="button"
-                          onClick={() => setAddAt(sections.length)}
-                          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-dashed border-slate-400/60 bg-white/90 text-xs font-medium text-slate-500 hover:border-slate-900 hover:text-slate-900 transition-colors shadow-sm"
-                        >
-                          <I.plus size={12} /> Add section
-                        </button>
-                      </div>
-                    )}
-                    {isSystemPage && !systemAtTop ? (
+                style={{ maxWidth: viewport === 'desktop' ? '100%' : undefined }}
+              >
+                {viewport !== 'desktop' && (
+                  <div className="h-7 bg-slate-900 flex items-center justify-center">
+                    <span className="w-16 h-1.5 rounded-full bg-slate-700" />
+                  </div>
+                )}
+                <StoreDocument
+                  settings={liveSettings}
+                  sections={sections}
+                  chrome
+                  ctx={editorCtx}
+                  // System pages show their built-in content INSIDE the page,
+                  // exactly where it sits live: detail/cart/checkout above the
+                  // merchant sections, the category grid below them.
+                  beforeSections={
+                    isSystemPage && systemAtTop ? (
                       <SystemSectionPreview pageType={page.page_type} products={products} />
-                    ) : null}
-                  </>
-                }
-              />
+                    ) : null
+                  }
+                  wrapSections={(children) => (
+                    <Droppable droppableId="canvas">
+                      {(provided) => (
+                        <div ref={provided.innerRef} {...provided.droppableProps}>
+                          {children}
+                          {provided.placeholder}
+                        </div>
+                      )}
+                    </Droppable>
+                  )}
+                  renderSection={(section, i, rendered) => (
+                    <CanvasShell
+                      key={section.id}
+                      section={section}
+                      index={i}
+                      total={sections.length}
+                      selected={sel?.kind === 'section' && sel.id === section.id}
+                      onSelect={() => setSel({ kind: 'section', id: section.id })}
+                      onMove={moveSection}
+                      onDuplicate={duplicateSection}
+                      onHide={() => updateSection({ ...section, hidden: !section.hidden })}
+                      onRemove={removeSection}
+                      onInsertAt={setAddAt}
+                      onSaveAsSection={() => setSaveSectionFor(section)}
+                    >
+                      {rendered}
+                    </CanvasShell>
+                  )}
+                  afterSections={
+                    <>
+                      {sections.length === 0 ? (
+                        <div className="py-20 text-center bg-white">
+                          <I.layers size={28} className="mx-auto text-slate-300 mb-3" />
+                          <p className="text-sm text-slate-500">
+                            {isSystemPage
+                              ? 'No extra sections yet — visitors see the built-in section.'
+                              : 'No sections yet.'}
+                          </p>
+                          <Button variant="outline" size="sm" className="mt-3" onClick={() => setAddAt(0)}>
+                            <I.plus size={12} /> Add a section
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="py-3 flex justify-center">
+                          <button
+                            type="button"
+                            onClick={() => setAddAt(sections.length)}
+                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-dashed border-slate-400/60 bg-white/90 text-xs font-medium text-slate-500 hover:border-slate-900 hover:text-slate-900 transition-colors shadow-sm"
+                          >
+                            <I.plus size={12} /> Add section
+                          </button>
+                        </div>
+                      )}
+                      {isSystemPage && !systemAtTop ? (
+                        <SystemSectionPreview pageType={page.page_type} products={products} />
+                      ) : null}
+                    </>
+                  }
+                />
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* ── RIGHT: inspector ── */}
-        {!focusMode && (
-          <aside className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto pl-0.5 scrollbar-none">
-            {selectedSection ? (
-              <SectionInspector
-                section={selectedSection}
-                theme={theme}
-                onUpdate={updateSection}
-                onDelete={() => removeSection(selectedSection.id)}
-                onDuplicate={() => duplicateSection(selectedSection.id)}
-                products={products}
-                categories={categories}
-                workspaceId={workspaceId}
-                selectedBlockId={sel?.blockId || null}
-                onSelectBlock={(blockId) => setSel({ kind: 'section', id: selectedSection.id, blockId })}
-              />
-            ) : sel?.kind === 'theme' ? (
-              <ThemeInspector
-                theme={chrome.theme || structuredClone(DEFAULT_THEME)}
-                onChange={(t) => patchChrome('theme', t)}
-              />
-            ) : sel?.kind === 'announcement' ? (
-              <AnnouncementInspector
-                announcement={chrome.announcement}
-                theme={theme}
-                onChange={(a) => patchChrome('announcement', a)}
-              />
-            ) : sel?.kind === 'header' ? (
-              <HeaderInspector
-                header={chrome.storefront_header}
-                onChange={(h) => patchChrome('storefront_header', h)}
-              />
-            ) : sel?.kind === 'footer' ? (
-              <FooterInspector
-                footer={chrome.storefront_footer}
-                theme={theme}
-                onChange={(f) => patchChrome('storefront_footer', f)}
-              />
-            ) : (
-              <div className="rounded-xl border border-slate-200 bg-white p-6 text-center">
-                <I.layers size={20} className="mx-auto text-slate-300 mb-2" />
-                <p className="text-sm text-slate-500">
-                  Pick a section on the canvas — or the header, footer, announcement bar or theme from the
-                  Layers panel.
-                </p>
-              </div>
-            )}
-          </aside>
-        )}
-      </div>
+          {/* ── RIGHT: inspector ── */}
+          {!focusMode && (
+            <aside className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto pl-0.5 scrollbar-none">
+              {selectedSection ? (
+                <SectionInspector
+                  section={selectedSection}
+                  theme={theme}
+                  onUpdate={updateSection}
+                  onDelete={() => removeSection(selectedSection.id)}
+                  onDuplicate={() => duplicateSection(selectedSection.id)}
+                  products={products}
+                  categories={categories}
+                  workspaceId={workspaceId}
+                  selectedBlockId={sel?.blockId || null}
+                  onSelectBlock={(blockId) => setSel({ kind: 'section', id: selectedSection.id, blockId })}
+                  viewport={viewport}
+                  onSaveAsSection={() => setSaveSectionFor(selectedSection)}
+                />
+              ) : sel?.kind === 'theme' ? (
+                <ThemeInspector
+                  theme={chrome.theme || structuredClone(DEFAULT_THEME)}
+                  onChange={(t) => patchChrome('theme', t)}
+                />
+              ) : sel?.kind === 'announcement' ? (
+                <AnnouncementInspector
+                  announcement={chrome.announcement}
+                  theme={theme}
+                  onChange={(a) => patchChrome('announcement', a)}
+                />
+              ) : sel?.kind === 'header' ? (
+                <HeaderInspector
+                  header={chrome.storefront_header}
+                  onChange={(h) => patchChrome('storefront_header', h)}
+                />
+              ) : sel?.kind === 'footer' ? (
+                <FooterInspector
+                  footer={chrome.storefront_footer}
+                  theme={theme}
+                  onChange={(f) => patchChrome('storefront_footer', f)}
+                />
+              ) : (
+                <div className="rounded-xl border border-slate-200 bg-white p-6 text-center">
+                  <I.layers size={20} className="mx-auto text-slate-300 mb-2" />
+                  <p className="text-sm text-slate-500">
+                    Pick a section on the canvas — or the header, footer, announcement bar or theme from the
+                    Layers panel.
+                  </p>
+                </div>
+              )}
+            </aside>
+          )}
+        </div>
+      </DragDropContext>
 
       <AddSectionModal
         open={addAt !== null}
         onClose={() => setAddAt(null)}
         onPick={(type) => insertSection(type, addAt)}
+        onPickSaved={insertSavedSection}
+        onGenerate={(prompt) => generateSection(prompt, addAt)}
+        workspaceId={workspaceId}
+        generating={aiGenerating}
+      />
+
+      <SaveSectionModal
+        section={saveSectionFor}
+        workspaceId={workspaceId}
+        onClose={() => setSaveSectionFor(null)}
       />
 
       <ConfirmModal
@@ -898,6 +1066,53 @@ export function PageEditor({ page, settings, pages = [], initialVersionId = null
   );
 }
 
+/**
+ * Save-state pill (EPIC 13.4). Replaces the old static "Unsaved" badge.
+ *
+ * On the live version there is no autosave, so the pill only reports that
+ * there are unsaved edits — claiming "Saved" while a merchant has pending
+ * changes on a live page would be a lie in the most expensive place.
+ */
+function SaveStatus({ state, dirty, autosaving, onRetry }) {
+  if (state === 'error') {
+    return (
+      <button
+        type="button"
+        onClick={onRetry}
+        title="Autosave failed — click to try again"
+        className="text-[11px] text-rose-700 bg-rose-50 border border-rose-100 px-2 py-1 rounded-md font-medium flex items-center gap-1 hover:bg-rose-100"
+      >
+        <I.saveFailed size={11} /> Not saved — retry
+      </button>
+    );
+  }
+  if (state === 'saving') {
+    return (
+      <span className="text-[11px] text-slate-600 bg-slate-100 px-2 py-1 rounded-md font-medium flex items-center gap-1">
+        <I.refresh size={11} className="animate-spin" /> Saving…
+      </span>
+    );
+  }
+  if (dirty) {
+    return (
+      <span
+        title={autosaving ? 'Saves automatically in a moment' : 'Click Save draft or Publish to keep these'}
+        className="text-[11px] text-amber-700 bg-amber-50 px-2 py-1 rounded-md font-medium flex items-center gap-1"
+      >
+        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Unsaved
+      </span>
+    );
+  }
+  if (state === 'saved') {
+    return (
+      <span className="text-[11px] text-emerald-700 bg-emerald-50 px-2 py-1 rounded-md font-medium flex items-center gap-1">
+        <I.saved size={11} /> Saved
+      </span>
+    );
+  }
+  return null;
+}
+
 // ─── Canvas section shell: hover toolbar + insert-between ───────────
 function CanvasShell({
   section,
@@ -910,70 +1125,110 @@ function CanvasShell({
   onHide,
   onRemove,
   onInsertAt,
+  onSaveAsSection,
   children,
 }) {
   const meta = sectionMeta(section.type);
+  // Why a rule hides this from visitors, so a merchant isn't left
+  // wondering why a section they can see never appears on the store.
+  const hiddenReason = {
+    device: 'Hidden on some screen sizes',
+    schedule: 'Outside its scheduled dates',
+    audience: 'Limited to a specific audience',
+  };
+  const rule = !section.hidden ? sectionVisibility(section).reason : null;
+
   return (
-    <div className="relative group/canvas">
-      {/* insert-above divider */}
-      <button
-        type="button"
-        onClick={() => onInsertAt(index)}
-        className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 opacity-0 group-hover/canvas:opacity-100 transition-opacity w-7 h-7 rounded-full bg-slate-900 text-white shadow-lg flex items-center justify-center hover:scale-110"
-        title="Insert section here"
-      >
-        <I.plus size={13} />
-      </button>
-
-      <div
-        onClick={(e) => {
-          e.stopPropagation();
-          onSelect();
-        }}
-        className={cn(
-          'relative cursor-pointer outline-2 outline-offset-[-2px] transition-[outline-color]',
-          selected ? 'outline-slate-900' : 'outline-transparent hover:outline-slate-300',
-        )}
-      >
-        {/* toolbar */}
+    <Draggable draggableId={section.id} index={index}>
+      {(draggable, snapshot) => (
         <div
-          className={cn(
-            'absolute top-2 right-2 z-20 flex items-center gap-0.5 rounded-lg bg-slate-900 text-white shadow-lg px-1 py-0.5 transition-opacity',
-            selected ? 'opacity-100' : 'opacity-0 group-hover/canvas:opacity-100',
-          )}
+          ref={draggable.innerRef}
+          {...draggable.draggableProps}
+          className={cn('relative group/canvas', snapshot.isDragging && 'ring-2 ring-slate-900 shadow-2xl')}
         >
-          <span className="text-[10px] font-medium px-1.5 max-w-[120px] truncate">{meta.label}</span>
-          <ToolBtn disabled={index === 0} onClick={() => onMove(section.id, -1)} title="Move up">
-            <I.chevUp size={12} />
-          </ToolBtn>
-          <ToolBtn disabled={index === total - 1} onClick={() => onMove(section.id, 1)} title="Move down">
-            <I.chevDown size={12} />
-          </ToolBtn>
-          <ToolBtn onClick={() => onDuplicate(section.id)} title="Duplicate">
-            <I.copy size={12} />
-          </ToolBtn>
-          <ToolBtn onClick={onHide} title={section.hidden ? 'Show' : 'Hide'}>
-            {section.hidden ? <I.eyeOff size={12} /> : <I.eye size={12} />}
-          </ToolBtn>
-          <ToolBtn onClick={() => onRemove(section.id)} title="Delete">
-            <I.trash size={12} />
-          </ToolBtn>
-        </div>
-        {children}
-      </div>
+          {/* insert-above divider */}
+          <button
+            type="button"
+            onClick={() => onInsertAt(index)}
+            className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 opacity-0 group-hover/canvas:opacity-100 transition-opacity w-7 h-7 rounded-full bg-slate-900 text-white shadow-lg flex items-center justify-center hover:scale-110"
+            title="Insert section here"
+          >
+            <I.plus size={13} />
+          </button>
 
-      {/* insert-below divider on the last section */}
-      {index === total - 1 && (
-        <button
-          type="button"
-          onClick={() => onInsertAt(total)}
-          className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-20 opacity-0 group-hover/canvas:opacity-100 transition-opacity w-7 h-7 rounded-full bg-slate-900 text-white shadow-lg flex items-center justify-center hover:scale-110"
-          title="Add section at the end"
-        >
-          <I.plus size={13} />
-        </button>
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect();
+            }}
+            className={cn(
+              'relative cursor-pointer outline-2 outline-offset-[-2px] transition-[outline-color]',
+              selected ? 'outline-slate-900' : 'outline-transparent hover:outline-slate-300',
+            )}
+          >
+            {/* toolbar */}
+            <div
+              className={cn(
+                'absolute top-2 right-2 z-20 flex items-center gap-0.5 rounded-lg bg-slate-900 text-white shadow-lg px-1 py-0.5 transition-opacity',
+                selected ? 'opacity-100' : 'opacity-0 group-hover/canvas:opacity-100',
+              )}
+            >
+              {/* Drag by the handle, not the body — the section body is
+                  click-to-select and now also click-to-edit-text. */}
+              <span
+                {...draggable.dragHandleProps}
+                title="Drag to reorder"
+                className="px-1 cursor-grab active:cursor-grabbing text-white/60 hover:text-white"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <I.grip size={12} />
+              </span>
+              <span className="text-[10px] font-medium px-1 max-w-[120px] truncate">{meta.label}</span>
+              <ToolBtn disabled={index === 0} onClick={() => onMove(section.id, -1)} title="Move up">
+                <I.chevUp size={12} />
+              </ToolBtn>
+              <ToolBtn disabled={index === total - 1} onClick={() => onMove(section.id, 1)} title="Move down">
+                <I.chevDown size={12} />
+              </ToolBtn>
+              <ToolBtn onClick={() => onDuplicate(section.id)} title="Duplicate">
+                <I.copy size={12} />
+              </ToolBtn>
+              {onSaveAsSection ? (
+                <ToolBtn onClick={onSaveAsSection} title="Save as a reusable section">
+                  <I.bookmark size={12} />
+                </ToolBtn>
+              ) : null}
+              <ToolBtn onClick={onHide} title={section.hidden ? 'Show' : 'Hide'}>
+                {section.hidden ? <I.eyeOff size={12} /> : <I.eye size={12} />}
+              </ToolBtn>
+              <ToolBtn onClick={() => onRemove(section.id)} title="Delete">
+                <I.trash size={12} />
+              </ToolBtn>
+            </div>
+
+            {rule ? (
+              <span className="absolute top-2 left-2 z-20 text-[10px] font-medium px-2 py-1 rounded-md bg-amber-100 text-amber-900 border border-amber-200 inline-flex items-center gap-1">
+                <I.eyeOff size={10} /> {hiddenReason[rule] || 'Hidden by a rule'}
+              </span>
+            ) : null}
+
+            {children}
+          </div>
+
+          {/* insert-below divider on the last section */}
+          {index === total - 1 && (
+            <button
+              type="button"
+              onClick={() => onInsertAt(total)}
+              className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-20 opacity-0 group-hover/canvas:opacity-100 transition-opacity w-7 h-7 rounded-full bg-slate-900 text-white shadow-lg flex items-center justify-center hover:scale-110"
+              title="Add section at the end"
+            >
+              <I.plus size={13} />
+            </button>
+          )}
+        </div>
       )}
-    </div>
+    </Draggable>
   );
 }
 
@@ -1000,7 +1255,6 @@ function LayersCard({
   sel,
   onSelect,
   onAdd,
-  onDragEnd,
   onMove,
   onRemove,
   announcementEnabled,
@@ -1050,86 +1304,85 @@ function LayersCard({
         </div>
       )}
 
-      <DragDropContext onDragEnd={onDragEnd}>
-        <Droppable droppableId="sections">
-          {(provided) => (
-            <div
-              ref={provided.innerRef}
-              {...provided.droppableProps}
-              className="py-1.5 px-1.5 space-y-0.5 min-h-[40px] border-y border-slate-100 my-1.5"
-            >
-              {sections.map((s, i) => {
-                const meta = sectionMeta(s.type);
-                const Ic = I[meta.icon] || I.file;
-                const isSel = sel?.kind === 'section' && sel.id === s.id;
-                return (
-                  <Draggable key={s.id} draggableId={s.id} index={i}>
-                    {(draggable, snapshot) => (
-                      <div
-                        ref={draggable.innerRef}
-                        {...draggable.draggableProps}
-                        onClick={() => onSelect({ kind: 'section', id: s.id })}
-                        className={cn(
-                          'group flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer transition-colors',
-                          isSel ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50',
-                          snapshot.isDragging && 'shadow-lg ring-2 ring-slate-900',
-                          s.hidden && 'opacity-50',
-                        )}
-                      >
-                        <span {...draggable.dragHandleProps} className="cursor-grab active:cursor-grabbing">
-                          <I.grip size={11} className={isSel ? 'text-white/50' : 'text-slate-300'} />
-                        </span>
-                        <Ic size={12} className={isSel ? 'text-white/80' : 'text-slate-500'} />
-                        <span className="text-xs font-medium flex-1 truncate">{meta.label}</span>
-                        {s.hidden && (
-                          <I.eyeOff size={10} className={isSel ? 'text-white/60' : 'text-slate-400'} />
-                        )}
-                        <span className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <SmallBtn
-                            dark={isSel}
-                            disabled={i === 0}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onMove(s.id, -1);
-                            }}
-                          >
-                            <I.chevUp size={11} />
-                          </SmallBtn>
-                          <SmallBtn
-                            dark={isSel}
-                            disabled={i === sections.length - 1}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onMove(s.id, 1);
-                            }}
-                          >
-                            <I.chevDown size={11} />
-                          </SmallBtn>
-                          <SmallBtn
-                            dark={isSel}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onRemove(s.id);
-                            }}
-                          >
-                            <I.trash size={11} />
-                          </SmallBtn>
-                        </span>
-                      </div>
-                    )}
-                  </Draggable>
-                );
-              })}
-              {provided.placeholder}
-              {sections.length === 0 && (
-                <p className="px-3 py-3 text-xs text-slate-400 text-center">
-                  No sections. Click Add to start.
-                </p>
-              )}
-            </div>
-          )}
-        </Droppable>
-      </DragDropContext>
+      {/* The DragDropContext lives in PageEditor so this list and the
+          canvas are two Droppables in one context — dragging in either
+          reorders the same array. */}
+      <Droppable droppableId="layers">
+        {(provided) => (
+          <div
+            ref={provided.innerRef}
+            {...provided.droppableProps}
+            className="py-1.5 px-1.5 space-y-0.5 min-h-[40px] border-y border-slate-100 my-1.5"
+          >
+            {sections.map((s, i) => {
+              const meta = sectionMeta(s.type);
+              const Ic = I[meta.icon] || I.file;
+              const isSel = sel?.kind === 'section' && sel.id === s.id;
+              return (
+                <Draggable key={s.id} draggableId={s.id} index={i}>
+                  {(draggable, snapshot) => (
+                    <div
+                      ref={draggable.innerRef}
+                      {...draggable.draggableProps}
+                      onClick={() => onSelect({ kind: 'section', id: s.id })}
+                      className={cn(
+                        'group flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer transition-colors',
+                        isSel ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50',
+                        snapshot.isDragging && 'shadow-lg ring-2 ring-slate-900',
+                        s.hidden && 'opacity-50',
+                      )}
+                    >
+                      <span {...draggable.dragHandleProps} className="cursor-grab active:cursor-grabbing">
+                        <I.grip size={11} className={isSel ? 'text-white/50' : 'text-slate-300'} />
+                      </span>
+                      <Ic size={12} className={isSel ? 'text-white/80' : 'text-slate-500'} />
+                      <span className="text-xs font-medium flex-1 truncate">{meta.label}</span>
+                      {s.hidden && (
+                        <I.eyeOff size={10} className={isSel ? 'text-white/60' : 'text-slate-400'} />
+                      )}
+                      <span className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <SmallBtn
+                          dark={isSel}
+                          disabled={i === 0}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onMove(s.id, -1);
+                          }}
+                        >
+                          <I.chevUp size={11} />
+                        </SmallBtn>
+                        <SmallBtn
+                          dark={isSel}
+                          disabled={i === sections.length - 1}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onMove(s.id, 1);
+                          }}
+                        >
+                          <I.chevDown size={11} />
+                        </SmallBtn>
+                        <SmallBtn
+                          dark={isSel}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onRemove(s.id);
+                          }}
+                        >
+                          <I.trash size={11} />
+                        </SmallBtn>
+                      </span>
+                    </div>
+                  )}
+                </Draggable>
+              );
+            })}
+            {provided.placeholder}
+            {sections.length === 0 && (
+              <p className="px-3 py-3 text-xs text-slate-400 text-center">No sections. Click Add to start.</p>
+            )}
+          </div>
+        )}
+      </Droppable>
 
       <div className="px-1.5 pb-1.5 space-y-0.5">
         {showChrome && chromeRow('footer', 'list', 'Footer')}
@@ -1155,7 +1408,22 @@ function SmallBtn({ onClick, disabled, dark, children }) {
 }
 
 // ─── Add-section modal (grouped) ─────────────────────────────────────
-function AddSectionModal({ open, onClose, onPick }) {
+function AddSectionModal({ open, onClose, onPick, onPickSaved, onGenerate, workspaceId, generating }) {
+  const [tab, setTab] = useState('new');
+  const [prompt, setPrompt] = useState('');
+  const savedQ = useSavedSections(workspaceId);
+  const deleteSaved = useDeleteSavedSection(workspaceId);
+  const saved = savedQ.data || [];
+
+  // Reset to the default tab whenever the picker reopens, so the "+"
+  // between two sections always lands somewhere predictable.
+  useEffect(() => {
+    if (open) {
+      setTab('new');
+      setPrompt('');
+    }
+  }, [open]);
+
   return (
     <Modal
       open={open}
@@ -1165,32 +1433,223 @@ function AddSectionModal({ open, onClose, onPick }) {
       size="xl"
       icon={<I.plus size={16} />}
     >
-      <div className="space-y-5">
-        {SECTION_GROUPS.map((group) => (
-          <div key={group}>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">{group}</p>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-              {SECTION_REGISTRY.filter((s) => s.group === group).map((s) => {
-                const Ic = I[s.icon] || I.file;
-                return (
-                  <button
-                    key={s.type}
-                    onClick={() => onPick(s.type)}
-                    className="text-left p-3 rounded-lg border border-slate-200 hover:border-slate-900 hover:bg-slate-50 transition-colors"
-                  >
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                        <Ic size={14} />
-                      </div>
-                      <p className="text-sm font-semibold text-slate-900">{s.label}</p>
-                    </div>
-                    <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">{s.desc}</p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+      <div className="flex items-center gap-1 p-0.5 rounded-lg border border-slate-200 bg-slate-50 w-fit mb-4">
+        {[
+          { id: 'new', label: 'Section types', icon: I.layers },
+          { id: 'saved', label: `Saved${saved.length ? ` (${saved.length})` : ''}`, icon: I.bookmark },
+          { id: 'ai', label: 'Generate', icon: I.wand },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            className={cn(
+              'h-8 px-3 rounded-md text-xs font-medium inline-flex items-center gap-1.5',
+              tab === t.id ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500 hover:text-slate-900',
+            )}
+          >
+            <t.icon size={12} /> {t.label}
+          </button>
         ))}
+      </div>
+
+      {tab === 'saved' ? (
+        <SavedSectionsTab
+          saved={saved}
+          loading={savedQ.isLoading}
+          onPick={onPickSaved}
+          onDelete={(id) => deleteSaved.mutate(id)}
+        />
+      ) : tab === 'ai' ? (
+        <GenerateSectionTab
+          prompt={prompt}
+          setPrompt={setPrompt}
+          generating={generating}
+          onGenerate={onGenerate}
+        />
+      ) : (
+        <div className="space-y-5">
+          {SECTION_GROUPS.map((group) => (
+            <div key={group}>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                {group}
+              </p>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                {SECTION_REGISTRY.filter((s) => s.group === group).map((s) => {
+                  const Ic = I[s.icon] || I.file;
+                  return (
+                    <button
+                      key={s.type}
+                      onClick={() => onPick(s.type)}
+                      className="text-left p-3 rounded-lg border border-slate-200 hover:border-slate-900 hover:bg-slate-50 transition-colors"
+                    >
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                          <Ic size={14} />
+                        </div>
+                        <p className="text-sm font-semibold text-slate-900">{s.label}</p>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">{s.desc}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+/** The workspace's reusable sections (EPIC 13.11). */
+function SavedSectionsTab({ saved, loading, onPick, onDelete }) {
+  if (loading) return <p className="py-10 text-center text-sm text-slate-400">Loading…</p>;
+  if (!saved.length) {
+    return (
+      <div className="py-10 text-center">
+        <I.bookmark size={24} className="mx-auto text-slate-300 mb-3" />
+        <p className="text-sm text-slate-600 font-medium">No saved sections yet</p>
+        <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto leading-relaxed">
+          Configure a section on any page, then use the bookmark button on its toolbar to save it here for
+          reuse.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+      {saved.map((s) => {
+        const meta = sectionMeta(s.section_type);
+        const Ic = I[meta.icon] || I.file;
+        return (
+          <div
+            key={s.id}
+            className="group relative text-left p-3 rounded-lg border border-slate-200 hover:border-slate-900 hover:bg-slate-50 transition-colors"
+          >
+            <button onClick={() => onPick(s.id)} className="w-full text-left">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <Ic size={14} />
+                </div>
+                <p className="text-sm font-semibold text-slate-900 truncate">{s.name}</p>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1.5">{meta.label}</p>
+            </button>
+            <button
+              onClick={() => onDelete(s.id)}
+              title="Remove from library"
+              className="absolute top-2 right-2 w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-400 hover:text-rose-600 opacity-0 group-hover:opacity-100 inline-flex items-center justify-center"
+            >
+              <I.trash size={11} />
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Describe a section and let the server-side LLM build it (EPIC 13.16). */
+function GenerateSectionTab({ prompt, setPrompt, generating, onGenerate }) {
+  const examples = [
+    'a hero for a specialty coffee roaster',
+    'three value props: free shipping, easy returns, secure checkout',
+    'an FAQ covering shipping, returns and sizing',
+  ];
+  return (
+    <div>
+      <Label className="mb-1.5 block text-xs font-medium text-slate-700">Describe the section</Label>
+      <Input
+        autoFocus
+        value={prompt}
+        placeholder="e.g. a hero for a coffee roaster"
+        onChange={(e) => setPrompt(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && prompt.trim() && !generating) onGenerate(prompt.trim());
+        }}
+      />
+      <div className="flex flex-wrap gap-1.5 mt-2.5">
+        {examples.map((x) => (
+          <button
+            key={x}
+            type="button"
+            onClick={() => setPrompt(x)}
+            className="px-2 h-7 rounded-full border border-slate-200 text-[11px] text-slate-600 hover:border-slate-900 hover:text-slate-900"
+          >
+            {x}
+          </button>
+        ))}
+      </div>
+      <Button
+        className="mt-4 w-full"
+        disabled={!prompt.trim() || generating}
+        onClick={() => onGenerate(prompt.trim())}
+      >
+        {generating ? (
+          <>
+            <I.refresh size={13} className="animate-spin" /> Generating…
+          </>
+        ) : (
+          <>
+            <I.wand size={13} /> Generate section
+          </>
+        )}
+      </Button>
+      <p className="text-[11px] text-slate-400 mt-3 leading-relaxed">
+        Generated sections are validated against the same schema the editor saves through — anything invalid
+        is rejected rather than inserted.
+      </p>
+    </div>
+  );
+}
+
+/** Name a section and add it to the workspace library (EPIC 13.11). */
+function SaveSectionModal({ section, workspaceId, onClose }) {
+  const [name, setName] = useState('');
+  const saveSection = useSaveSection(workspaceId);
+  const meta = section ? sectionMeta(section.type) : null;
+
+  useEffect(() => {
+    if (section) setName(section.settings?.heading || meta?.label || '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [section]);
+
+  const submit = async () => {
+    try {
+      await saveSection.mutateAsync({ name: name.trim(), section });
+      toast.success('Saved to your section library');
+      onClose();
+    } catch (err) {
+      toast.error(explainError(err, 'Failed to save section'));
+    }
+  };
+
+  return (
+    <Modal
+      open={!!section}
+      onClose={onClose}
+      title="Save as a reusable section"
+      description="Drop this into any page later. Editing a copy on a page won't change the saved original."
+      icon={<I.bookmark size={16} />}
+    >
+      <Label className="mb-1.5 block text-xs font-medium text-slate-700">Name</Label>
+      <Input
+        autoFocus
+        value={name}
+        placeholder={meta?.label || 'Section name'}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && name.trim()) submit();
+        }}
+      />
+      <div className="flex justify-end gap-2 mt-5">
+        <Button variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button disabled={!name.trim() || saveSection.isPending} onClick={submit}>
+          Save section
+        </Button>
       </div>
     </Modal>
   );
