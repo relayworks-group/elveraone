@@ -18,6 +18,8 @@ import {
   resolveSection,
   sectionVisibility,
   isSectionVisible,
+  deviceVisibilityClass,
+  alignOverrideClass,
 } from '@elvera/shared';
 import { app } from '../src/app.js';
 import { sequelize } from '../src/db/connection.js';
@@ -148,6 +150,38 @@ describe('document schema', () => {
       visibility: { devices: ['mobile', 'tablet', 'desktop'], start: 'next tuesday', end: '' },
     };
     expect(isSectionVisible(typo, { now })).toBe(true);
+  });
+
+  test('device rules are deferred to CSS unless a breakpoint is passed', () => {
+    // The renderer calls this WITHOUT a breakpoint: .sf-doc is a CSS
+    // container, so container queries resolve width correctly inside the
+    // editor's device frames, where matchMedia would report the browser
+    // window. Device rules therefore travel as classes, not JS.
+    const mobileOnly = { ...sectionDefaults('hero'), visibility: { devices: ['mobile'] } };
+    expect(isSectionVisible(mobileOnly, {})).toBe(true);
+    expect(deviceVisibilityClass(mobileOnly)).toBe('sf-hide-tablet sf-hide-desktop');
+
+    // ...but schedule and audience have nothing to do with width, so those
+    // are still decided here.
+    const expired = { ...sectionDefaults('hero'), visibility: { end: '2020-01-01T00:00:00Z' } };
+    expect(isSectionVisible(expired, {})).toBe(false);
+
+    // Showing everywhere emits no class at all.
+    expect(deviceVisibilityClass(sectionDefaults('hero'))).toBe('');
+
+    // A per-breakpoint `hidden` override means the same thing at render
+    // time as a device rule, so it lands on the same mechanism.
+    const hiddenOnMobile = { ...sectionDefaults('hero'), responsive: { mobile: { hidden: true } } };
+    expect(deviceVisibilityClass(hiddenOnMobile)).toBe('sf-hide-mobile');
+  });
+
+  test('alignment overrides emit a scoped class per breakpoint', () => {
+    const s = {
+      ...sectionDefaults('product_grid'),
+      responsive: { mobile: { align: 'center' }, tablet: { align: 'left' } },
+    };
+    expect(alignOverrideClass(s)).toBe('sf-align-t-left sf-align-m-center');
+    expect(alignOverrideClass(sectionDefaults('product_grid'))).toBe('');
   });
 
   test('rich text accepts formatted copy and rejects anything executable', () => {

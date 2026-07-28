@@ -904,13 +904,16 @@ export const SECTION_SETTINGS_SCHEMAS = Object.fromEntries(
 // compatible — a section saved before this existed parses to `{}`.
 export const BREAKPOINTS = ['desktop', 'tablet', 'mobile'];
 
+// Only properties the renderer can actually honour per breakpoint. `width`
+// (boxed/full) is deliberately absent: the container max-width is a theme
+// token applied inside each section component, so a per-breakpoint value
+// there would be a field that silently does nothing.
 const ResponsiveOverride = z
   .object({
     scheme: SchemeId.optional(),
     padTop: z.number().int().min(0).max(160).optional(),
     padBottom: z.number().int().min(0).max(160).optional(),
-    width: z.enum(['boxed', 'full']).optional(),
-    align: z.enum(['left', 'center', 'right']).optional(),
+    align: z.enum(['left', 'center']).optional(),
     hidden: z.boolean().optional(),
   })
   .strict();
@@ -977,6 +980,20 @@ export const SectionDocumentSchema = z.array(SectionInputSchema).max(80);
 // Both the editor canvas and the public site call these, so a rule can
 // never mean two different things on the two surfaces. They are pure
 // functions of (section, viewer context) — no React, no DOM.
+//
+// Division of labour with CSS: the storefront document is a CSS container
+// (.sf-doc in storefront.css), so container queries already resolve
+// breakpoints correctly in three places at once — real devices, the
+// editor's device frames, and the scaled theme previews. Anything that
+// depends on the RENDERED WIDTH therefore belongs in CSS, not here:
+//
+//   responsive style overrides → CSS custom properties + @container
+//   device visibility rules    → @container-driven classes
+//   schedule / audience rules  → sectionVisibility() below (width-free)
+//
+// resolveSection() is still the canonical merge — the inspector uses it to
+// show what a breakpoint actually resolves to, and it is what the tests
+// pin the semantics against.
 
 /**
  * Merge the responsive layer for `breakpoint` onto the section's desktop
@@ -1011,17 +1028,26 @@ export function resolveSection(section, breakpoint = 'desktop') {
  * keep a rule-hidden section on the canvas — otherwise scheduling a
  * section would make it uneditable — while the public site just drops it.
  *
+ * `breakpoint` is OPTIONAL and defaults to null, meaning "device rules are
+ * being handled by CSS" — which is how the renderer calls it, since
+ * container queries resolve width correctly in the editor preview where
+ * matchMedia would report the browser window instead. Pass an explicit
+ * breakpoint when you want the device rule evaluated in JS too (the
+ * inspector does this to answer "would this show on mobile?").
+ *
  * Returns { visible, reason } where reason is one of:
  *   'hidden' | 'device' | 'schedule' | 'audience' | null
  */
-export function sectionVisibility(section, { breakpoint = 'desktop', now, customer = null } = {}) {
+export function sectionVisibility(section, { breakpoint = null, now, customer = null } = {}) {
   if (!section) return { visible: false, reason: 'hidden' };
-  const resolved = resolveSection(section, breakpoint);
+  const resolved = resolveSection(section, breakpoint || 'desktop');
   if (resolved.hidden) return { visible: false, reason: 'hidden' };
 
   const v = section.visibility || {};
-  const devices = v.devices?.length ? v.devices : VISIBILITY_DEVICES;
-  if (!devices.includes(breakpoint)) return { visible: false, reason: 'device' };
+  if (breakpoint) {
+    const devices = v.devices?.length ? v.devices : VISIBILITY_DEVICES;
+    if (!devices.includes(breakpoint)) return { visible: false, reason: 'device' };
+  }
 
   if (v.start || v.end) {
     const t = now instanceof Date ? now.getTime() : now ? new Date(now).getTime() : Date.now();
@@ -1042,6 +1068,48 @@ export function sectionVisibility(section, { breakpoint = 'desktop', now, custom
 /** Boolean form of {@link sectionVisibility}. */
 export function isSectionVisible(section, ctx) {
   return sectionVisibility(section, ctx).visible;
+}
+
+/**
+ * The container-query classes that hide a section at particular widths, or
+ * '' when it shows everywhere. Paired with the .sf-hide-* rules in
+ * storefront.css, so the rule is evaluated against the RENDERED width and
+ * is therefore correct inside the editor's device frames too.
+ *
+ * Two features land on the same mechanism because they mean the same
+ * thing at render time: an explicit device rule (visibility.devices) and a
+ * per-breakpoint `hidden` override (responsive.mobile.hidden).
+ */
+export function deviceVisibilityClass(section) {
+  const hide = new Set();
+
+  const devices = section?.visibility?.devices;
+  if (Array.isArray(devices) && devices.length > 0 && devices.length < VISIBILITY_DEVICES.length) {
+    for (const d of VISIBILITY_DEVICES) if (!devices.includes(d)) hide.add(d);
+  }
+  for (const bp of ['tablet', 'mobile']) {
+    if (section?.responsive?.[bp]?.hidden) hide.add(bp);
+  }
+
+  return VISIBILITY_DEVICES.filter((d) => hide.has(d))
+    .map((d) => `sf-hide-${d}`)
+    .join(' ');
+}
+
+/**
+ * The class that applies a per-breakpoint alignment override, or ''. Only
+ * affects elements marked `.sf-alignable` (section headings and copy
+ * stacks) — deliberately not card internals, where a merchant asking to
+ * "centre this section on mobile" does not mean centring every price.
+ */
+export function alignOverrideClass(section) {
+  return ['tablet', 'mobile']
+    .map((bp) => {
+      const align = section?.responsive?.[bp]?.align;
+      return align ? `sf-align-${bp === 'tablet' ? 't' : 'm'}-${align}` : null;
+    })
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** True when any display rule is configured — drives the inspector badge. */

@@ -178,6 +178,8 @@ export {
   resolveSection,
   sectionVisibility,
   isSectionVisible,
+  deviceVisibilityClass,
+  alignOverrideClass,
   hasVisibilityRules,
   hasResponsiveOverrides,
 } from './store-document.js';
