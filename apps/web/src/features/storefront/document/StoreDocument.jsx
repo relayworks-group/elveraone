@@ -33,7 +33,13 @@ export function StoreDocument({
   const doc = normalizeDocument(sections);
   return (
     <ThemeProvider value={theme}>
-      <div className="sf-doc" style={{ fontFamily: stack(theme.bodyFont) }}>
+      {/* sf-doc-editing suppresses the container-query rules that hide
+          sections by device or schedule — on the canvas a rule-hidden
+          section must stay selectable, or it becomes uneditable. */}
+      <div
+        className={ctx?.editable ? 'sf-doc sf-doc-editing' : 'sf-doc'}
+        style={{ fontFamily: stack(theme.bodyFont) }}
+      >
         {chrome ? <AnnouncementBar announcement={settings?.announcement} ctx={ctx} /> : null}
         {chrome ? <StoreHeader settings={settings} header={settings?.storefront_header} ctx={ctx} /> : null}
         {beforeSections}

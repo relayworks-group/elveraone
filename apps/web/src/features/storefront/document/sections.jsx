@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import { sectionVisibility, deviceVisibilityClass, alignOverrideClass } from '@elvera/shared';
 import { I } from '@/components/ui/icon';
 import { cn } from '@/lib/cn';
 import { useTheme, schemeOf, stack, sectionPad, shadowCss, buttonStyle, tint } from './theme';
+import { RichText } from './RichText';
 
 /**
  * Section renderer — one component per section type, themed via the
@@ -49,20 +51,37 @@ export function InnerBlock({ block, section, scheme, ctx, align = 'inherit' }) {
         </h2>
       );
     }
-    case 'text':
+    case 'text': {
+      const style = {
+        color: scheme.muted,
+        textAlign: align,
+        ...(align === 'center' ? { marginLeft: 'auto', marginRight: 'auto' } : {}),
+      };
+      // A block the merchant has formatted carries a `doc`; one that has
+      // never met the rich-text toolbar renders from the plain string
+      // exactly as before, so no existing page changes appearance.
+      if (block.doc) {
+        return (
+          <div
+            {...shell}
+            className={cn('text-base max-w-2xl', shell.className)}
+            style={style}
+            data-block-plain={block.text || ''}
+          >
+            <RichText doc={block.doc} scheme={scheme} />
+          </div>
+        );
+      }
       return (
         <p
           {...shell}
           className={cn('text-base leading-relaxed whitespace-pre-wrap max-w-2xl', shell.className)}
-          style={{
-            color: scheme.muted,
-            textAlign: align,
-            ...(align === 'center' ? { marginLeft: 'auto', marginRight: 'auto' } : {}),
-          }}
+          style={style}
         >
           {block.text}
         </p>
       );
+    }
     case 'button': {
       const href = ctx?.editable ? undefined : resolveHref(block.href, ctx);
       return (
@@ -348,7 +367,12 @@ function SectionHead({ eyebrow, heading, align = 'center', scheme, action }) {
   if (!eyebrow && !heading && !action) return null;
   const centered = align === 'center';
   return (
-    <div className={cn('mb-9 gap-5', centered ? 'text-center' : 'flex items-end justify-between flex-wrap')}>
+    <div
+      className={cn(
+        'sf-alignable mb-9 gap-5',
+        centered ? 'text-center' : 'flex items-end justify-between flex-wrap',
+      )}
+    >
       <div className={centered ? 'max-w-2xl mx-auto' : ''}>
         {eyebrow ? (
           <Eyebrow scheme={scheme} className="mb-3">
@@ -379,6 +403,15 @@ function pickGridProducts(ctx, s) {
   }
   let list = all.filter((p) => p.visible_website !== false);
   if (s.source === 'category' && s.category_id) list = list.filter((p) => p.category_id === s.category_id);
+  // Tag binding (EPIC 13.14) — the grid stays current as products are
+  // tagged and untagged, rather than freezing a hand-picked id list.
+  // Matched case-insensitively: merchants type tags freehand.
+  if (s.source === 'tag' && s.tag) {
+    const want = String(s.tag).trim().toLowerCase();
+    list = list.filter((p) =>
+      (Array.isArray(p.tags) ? p.tags : []).some((t) => String(t).trim().toLowerCase() === want),
+    );
+  }
   switch (s.sort) {
     case 'price_asc':
       list = [...list].sort((a, b) => effectivePrice(a) - effectivePrice(b));
@@ -820,6 +853,62 @@ function RichTextSection({ section, scheme, ctx }) {
   );
 }
 
+/**
+ * Layout container (EPIC 13.5). Children live one level down, under
+ * settings.cols[].blocks, so the page model stays a flat list of sections
+ * and the renderer recurses exactly once.
+ *
+ * Column counts are per-breakpoint CSS variables consumed by .sf-columns
+ * in storefront.css, which means the merchant's mobile choice is honoured
+ * inside the editor's device frame too.
+ */
+function ColumnsSection({ section, scheme, ctx }) {
+  const s = section.settings || {};
+  const cols = Array.isArray(s.cols) ? s.cols : [];
+  const valign = { top: 'start', middle: 'center', bottom: 'end' }[s.valign] || 'start';
+  return (
+    <Boxed>
+      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} />
+      <div
+        className="sf-columns sf-alignable"
+        style={{
+          '--sf-col-d': s.columns || 3,
+          '--sf-col-t': s.columnsTablet || 2,
+          '--sf-col-m': s.columnsMobile || 1,
+          gap: `${s.gap ?? 24}px`,
+          alignItems: valign,
+          textAlign: s.align === 'center' ? 'center' : undefined,
+        }}
+      >
+        {cols.map((col, i) => (
+          <div key={i} className="flex flex-col gap-4" data-column={i}>
+            {(col.blocks || []).map((b) => (
+              <InnerBlock
+                key={b.id}
+                block={b}
+                section={section}
+                scheme={scheme}
+                ctx={ctx}
+                align={s.align === 'center' ? 'center' : 'inherit'}
+              />
+            ))}
+            {/* An empty column would collapse to nothing and become
+                impossible to click, so the canvas keeps a drop target. */}
+            {ctx?.editable && (col.blocks || []).length === 0 ? (
+              <div
+                className="rounded-lg border border-dashed py-8 text-center text-xs"
+                style={{ borderColor: `${scheme.text}33`, color: scheme.muted }}
+              >
+                Empty column
+              </div>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </Boxed>
+  );
+}
+
 function MulticolumnSection({ section, scheme, ctx }) {
   const theme = useTheme();
   if (isLX(theme)) return <LMulticolumn section={section} scheme={scheme} ctx={ctx} />;
@@ -922,13 +1011,23 @@ function ProductGridSection({ section, scheme, ctx }) {
   return (
     <Boxed>
       <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} action={action} />
-      <div className={`sf-grid sf-cols-${s.columns || 4}`} style={{ rowGap: '2.5rem' }}>
-        {list.length === 0
-          ? Array.from({ length: s.columns || 4 }).map((_, i) => (
-              <ProductPlaceholder key={i} scheme={scheme} />
-            ))
-          : list.map((p) => <ProductCard key={p.id} product={p} scheme={scheme} ctx={ctx} />)}
-      </div>
+      {/* A live-bound grid can legitimately match nothing (a tag nobody
+          carries yet, an emptied category). Visitors get the merchant's
+          fallback copy; the editor keeps showing placeholders so the
+          section doesn't look broken while it is being configured. */}
+      {list.length === 0 && !ctx?.editable && s.emptyText ? (
+        <p className="sf-alignable text-sm" style={{ color: scheme.muted }}>
+          {s.emptyText}
+        </p>
+      ) : (
+        <div className={`sf-grid sf-cols-${s.columns || 4}`} style={{ rowGap: '2.5rem' }}>
+          {list.length === 0
+            ? Array.from({ length: s.columns || 4 }).map((_, i) => (
+                <ProductPlaceholder key={i} scheme={scheme} />
+              ))
+            : list.map((p) => <ProductCard key={p.id} product={p} scheme={scheme} ctx={ctx} />)}
+        </div>
+      )}
     </Boxed>
   );
 }
@@ -2563,6 +2662,7 @@ export const SECTION_COMPONENTS = {
   marquee: MarqueeSection,
   rich_text: RichTextSection,
   multicolumn: MulticolumnSection,
+  columns: ColumnsSection,
   collection_list: CollectionListSection,
   product_grid: ProductGridSection,
   featured_product: FeaturedProductSection,
@@ -2577,22 +2677,60 @@ export const SECTION_COMPONENTS = {
 /**
  * One rendered section band: scheme background, theme-scaled padding,
  * boxed/full width handled inside each component via <Boxed>.
+ *
+ * Responsive overrides and device visibility rules (EPIC 13.8 / 13.15)
+ * are emitted as CSS custom properties and classes rather than resolved
+ * here, because .sf-doc is a CSS container — container queries give the
+ * right answer on a real phone AND inside the editor's 390px device
+ * frame, where matchMedia would report the browser window instead.
+ *
+ * Schedule and audience rules have nothing to do with width, so those are
+ * evaluated in JS via the shared sectionVisibility().
  */
 export function Section({ section, ctx }) {
   const theme = useTheme();
-  const scheme = schemeOf(theme, section.scheme || 's1');
   const Comp = SECTION_COMPONENTS[section.type];
   if (!Comp) return null;
-  if (section.hidden && !ctx?.editable) return null;
+
+  // The section the merchant is editing must stay on the canvas whatever
+  // its rules say, otherwise scheduling a section makes it uneditable.
+  const { visible, reason } = sectionVisibility(section, { now: ctx?.now, customer: ctx?.customer });
+  if (!visible && !ctx?.editable) return null;
+
+  const scheme = schemeOf(theme, section.scheme || 's1');
+  const pad = sectionPad(section, theme);
+
+  // Desktop base + per-breakpoint override layers. A layer only emits the
+  // properties it actually sets; the CSS falls back to the base for the rest.
+  const vars = {
+    '--sf-bg': scheme.bg,
+    '--sf-fg': scheme.text,
+    '--sf-pt': `${pad.paddingTop}px`,
+    '--sf-pb': `${pad.paddingBottom}px`,
+  };
+  for (const [bp, suffix] of [
+    ['tablet', 't'],
+    ['mobile', 'm'],
+  ]) {
+    const layer = section.responsive?.[bp];
+    if (!layer) continue;
+    if (layer.scheme) {
+      const s = schemeOf(theme, layer.scheme);
+      vars[`--sf-bg-${suffix}`] = s.bg;
+      vars[`--sf-fg-${suffix}`] = s.text;
+    }
+    const k = Number(theme.space) || 1;
+    if (layer.padTop !== undefined) vars[`--sf-pt-${suffix}`] = `${Math.round(layer.padTop * k)}px`;
+    if (layer.padBottom !== undefined) vars[`--sf-pb-${suffix}`] = `${Math.round(layer.padBottom * k)}px`;
+  }
+
   return (
     <section
-      style={{
-        background: scheme.bg,
-        color: scheme.text,
-        fontFamily: stack(theme.bodyFont),
-        ...sectionPad(section, theme),
-        ...(section.hidden && ctx?.editable ? { opacity: 0.45 } : {}),
-      }}
+      className={cn('sf-sec', deviceVisibilityClass(section), alignOverrideClass(section))}
+      style={{ ...vars, fontFamily: stack(theme.bodyFont) }}
+      // Dimmed on the canvas so the merchant can see at a glance that
+      // visitors won't get this one; the toolbar badge says why.
+      data-hidden={!visible ? reason : undefined}
     >
       <Comp section={section} scheme={scheme} ctx={ctx} />
     </section>

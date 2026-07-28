@@ -17,10 +17,114 @@
   overflow-x: clip;
 }
 
+/* ── Per-section responsive overrides (EPIC 13.8) ─────────────────
+ *
+ * The renderer writes the desktop base and any tablet/mobile overrides as
+ * custom properties on the section element; these rules pick the right
+ * layer by CONTAINER width. Doing it here rather than in JS is what makes
+ * the editor's device frames show the true result — matchMedia would
+ * report the browser window, not the 390px frame.
+ *
+ * Desktop is the base and tablet/mobile override it independently: each
+ * layer falls back to --sf-*, never to the layer above, matching
+ * resolveSection() in @elvera/shared.
+ */
+.sf-sec {
+  background: var(--sf-bg);
+  color: var(--sf-fg);
+  padding-top: var(--sf-pt);
+  padding-bottom: var(--sf-pb);
+}
+
+/* Tablet: below the 60rem desktop step. */
+@container (max-width: 59.99rem) {
+  .sf-sec {
+    background: var(--sf-bg-t, var(--sf-bg));
+    color: var(--sf-fg-t, var(--sf-fg));
+    padding-top: var(--sf-pt-t, var(--sf-pt));
+    padding-bottom: var(--sf-pb-t, var(--sf-pb));
+  }
+}
+
+/* Mobile: below the 40rem step the grids already use. */
+@container (max-width: 39.99rem) {
+  .sf-sec {
+    background: var(--sf-bg-m, var(--sf-bg));
+    color: var(--sf-fg-m, var(--sf-fg));
+    padding-top: var(--sf-pt-m, var(--sf-pt));
+    padding-bottom: var(--sf-pb-m, var(--sf-pb));
+  }
+}
+
+/* ── Device visibility rules (EPIC 13.15) ─────────────────────────
+ * Same container-query breakpoints as above, so "hidden on mobile" means
+ * the same thing in the editor preview and on a real phone. The editor
+ * opts out via .sf-doc-editing — a section hidden by a rule must stay
+ * selectable on the canvas or it becomes uneditable. */
+@container (max-width: 39.99rem) {
+  .sf-doc:not(.sf-doc-editing) .sf-hide-mobile {
+    display: none;
+  }
+}
+@container (min-width: 40rem) and (max-width: 59.99rem) {
+  .sf-doc:not(.sf-doc-editing) .sf-hide-tablet {
+    display: none;
+  }
+}
+@container (min-width: 60rem) {
+  .sf-doc:not(.sf-doc-editing) .sf-hide-desktop {
+    display: none;
+  }
+}
+
+/* On the canvas a rule-hidden section stays visible but reads as inactive,
+   so the merchant can still select and edit it. */
+.sf-doc-editing .sf-sec[data-hidden] {
+  opacity: 0.45;
+}
+
+/* Per-breakpoint alignment (EPIC 13.8). Scoped to .sf-alignable — section
+   headings and copy stacks — so "centre this on mobile" doesn't also
+   centre every product card's price. Two classes beat a single Tailwind
+   utility on specificity, which is what lets these win. */
+@container (max-width: 59.99rem) {
+  .sf-sec.sf-align-t-left .sf-alignable {
+    text-align: left;
+  }
+  .sf-sec.sf-align-t-center .sf-alignable {
+    text-align: center;
+  }
+}
+@container (max-width: 39.99rem) {
+  .sf-sec.sf-align-m-left .sf-alignable {
+    text-align: left;
+  }
+  .sf-sec.sf-align-m-center .sf-alignable {
+    text-align: center;
+  }
+}
+
 /* ── Grids ───────────────────────────────────────────────────────── */
 .sf-grid {
   display: grid;
   gap: 1.25rem;
+}
+
+/* Columns section (EPIC 13.5) — an explicit per-breakpoint count rather
+   than the shared .sf-cols-* ramp, because the merchant chooses each one. */
+.sf-columns {
+  display: grid;
+  grid-template-columns: repeat(var(--sf-col-m, 1), minmax(0, 1fr));
+}
+@container (min-width: 40rem) {
+  .sf-columns {
+    grid-template-columns: repeat(var(--sf-col-t, 2), minmax(0, 1fr));
+  }
+}
+@container (min-width: 60rem) {
+  .sf-columns {
+    grid-template-columns: repeat(var(--sf-col-d, 3), minmax(0, 1fr));
+  }
 }
 
 /* Mobile-first: content columns stack, product-style grids show 2-up. */
