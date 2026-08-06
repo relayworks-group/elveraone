@@ -454,12 +454,30 @@ export const invoiceService = {
     return this.getById(workspaceId, invoiceId);
   },
 
-  // POST /v1/invoices/:id/mark-paid — Jira 5.3.
-  // Records a payment + posts the journal + flips status. All inside
-  // ONE transaction so a posting failure rolls back the payment row.
-  async markPaid(workspaceId, invoiceId, body, ctx = {}) {
+  /**
+   * Record a payment against an invoice — the transactional core of mark-paid.
+   *
+   * Split out from markPaid (Jira 6.8) so bank reconciliation can settle an
+   * invoice inside ITS transaction: matching a statement line to an invoice must
+   * be all-or-nothing with the imported_transaction status flip, and markPaid
+   * owns its own transaction so it cannot be composed.
+   *
+   * Reconciliation deliberately reuses this rather than writing its own journal.
+   * Cash-vs-accrual and the GST split already live in postInvoiceSale /
+   * postInvoicePayment; a second revenue-recognition path would drift from this
+   * one the first time either changed.
+   *
+   * Returns plain data rather than re-reading the invoice: getById() outside the
+   * caller's uncommitted transaction would return stale values.
+   *
+   * @param {object} [ctx]
+   * @param {string} [ctx.userId]
+   * @param {object} [ctx.transaction]  join the caller's transaction if given
+   */
+  async recordPayment(workspaceId, invoiceId, body, ctx = {}) {
     const invoice = await Invoice.findOne({
       where: { id: invoiceId, workspace_id: workspaceId },
+      transaction: ctx.transaction,
     });
     if (!invoice) throw new NotFoundError('Invoice');
     if (invoice.status === 'void') {
@@ -484,7 +502,7 @@ export const invoiceService = {
     const fullyPaid = newPaid >= total - 0.005;
     const nextStatus = fullyPaid ? 'paid' : 'partial';
 
-    await sequelize.transaction(async (t) => {
+    const run = async (t) => {
       const payment = await InvoicePayment.create(
         {
           workspace_id: workspaceId,
@@ -542,10 +560,33 @@ export const invoiceService = {
         },
         { transaction: t },
       );
-    });
 
-    logger.info({ workspaceId, invoiceId, status: nextStatus, paid_amount: newPaid }, 'invoice mark-paid');
+      return {
+        invoice_id: invoice.id,
+        payment_id: payment.id,
+        journal_id: journal.id,
+        status: nextStatus,
+        paid_amount: newPaid,
+        fully_paid: fullyPaid,
+      };
+    };
 
+    // Join the caller's transaction when composed; open our own otherwise.
+    // Same idiom as postingService.postInTransaction.
+    const result = ctx.transaction
+      ? await run(ctx.transaction)
+      : await sequelize.transaction(run);
+
+    logger.info({ workspaceId, invoiceId, status: nextStatus, paid_amount: newPaid }, 'invoice payment recorded');
+
+    return result;
+  },
+
+  // POST /v1/invoices/:id/mark-paid — Jira 5.3.
+  // Records a payment + posts the journal + flips status. All inside
+  // ONE transaction so a posting failure rolls back the payment row.
+  async markPaid(workspaceId, invoiceId, body, ctx = {}) {
+    await this.recordPayment(workspaceId, invoiceId, body, ctx);
     return this.getById(workspaceId, invoiceId);
   },
 

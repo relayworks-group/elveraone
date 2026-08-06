@@ -13,6 +13,8 @@ import { sequelize } from './db/connection.js';
 import { redis } from './lib/redis.js';
 import { createCampaignWorker } from './queues/campaign.worker.js';
 import { createOnboardingWorker } from './queues/onboarding.worker.js';
+import { createBankSyncWorker } from './queues/bank-sync.worker.js';
+import { scheduleBankSyncSweep } from './queues/bank-sync.queue.js';
 
 initSentry();
 
@@ -22,8 +24,10 @@ const start = async () => {
   await redis.ping();
   logger.info('Worker: Redis connected');
 
-  const workers = [createCampaignWorker(), createOnboardingWorker()];
-  logger.info({ queues: ['campaigns', 'onboarding'] }, 'Elvera worker started');
+  const workers = [createCampaignWorker(), createOnboardingWorker(), createBankSyncWorker()];
+  // Idempotent — re-installing the same scheduler on every boot is a no-op.
+  await scheduleBankSyncSweep();
+  logger.info({ queues: ['campaigns', 'onboarding', 'bank-sync'] }, 'Elvera worker started');
 
   const shutdown = async () => {
     logger.info('Worker shutting down');

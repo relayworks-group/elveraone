@@ -65,15 +65,38 @@ Rotating invalidates all signed cookies — same effect as JWT rotation (forces 
 
 ## Master encryption key (`MASTER_ENCRYPTION_KEY`)
 
-⚠️ **High risk.** This key derives per-workspace data-encryption keys. Rotating it without re-encrypting existing ciphertext makes encrypted columns (bank tokens, TFNs) unreadable.
+⚠️ **High risk.** This key derives the per-workspace data-encryption keys protecting `staff_members.tfn_encrypted`, `staff_members.bank_*_encrypted`, `basiq_connections.token_encrypted` and `plaid_connections.access_token_encrypted`. Get it wrong and those columns become unreadable.
 
-Procedure:
+Take a verified database backup first. Do not rotate casually — open an ADR.
 
-1. Add a migration that introduces `MASTER_ENCRYPTION_KEY_NEXT` and dual-decrypts: try new key, fall back to old.
-2. Backfill: re-encrypt all rows with the new key.
-3. Drop the old key after a verified backup.
+The code supports zero-downtime rotation: writes always use `MASTER_ENCRYPTION_KEY`, reads try it and fall back to `MASTER_ENCRYPTION_KEY_PREVIOUS`. Because GCM authenticates, a wrong key can only fail — it can never return plausible garbage.
 
-Do **not** rotate this casually. Open an ADR and a backup-restore drill before doing it.
+1. **Generate** the new key: `openssl rand -hex 32`.
+2. **Dual-key window.** In the env file set `MASTER_ENCRYPTION_KEY=<new>` and `MASTER_ENCRYPTION_KEY_PREVIOUS=<old>`. Restart **both** the API and the worker (`elvera-api-*`, `elvera-worker-*`) — the worker decrypts bank tokens on the sync path and will fail on its own if you forget it.
+3. **Verify reads still work** before touching any data. Load a staff member with a TFN hint and a bank connection in the admin UI; both should render their masked values.
+4. **Backfill:**
+   ```bash
+   cd apps/api && NODE_ENV=<env> node scripts/reencrypt-columns.mjs
+   ```
+   It prints `N rows migrated` and exits non-zero if any row was unreadable under *both* keys. Investigate before continuing — those rows will be lost at step 5.
+5. **Close the window.** Unset `MASTER_ENCRYPTION_KEY_PREVIOUS`, restart the API and worker again, and re-run the step-3 spot check. The old key can now be destroyed.
+
+If step 4 reports failures, put the old key back in `MASTER_ENCRYPTION_KEY` and remove `MASTER_ENCRYPTION_KEY_PREVIOUS` to return to the pre-rotation state; the backfill is idempotent, so nothing is half-migrated in a way a re-run cannot fix.
+
+Adding a new encrypted column? Add it to `TARGETS` in `apps/api/scripts/reencrypt-columns.mjs`, or the next rotation will strand it.
+
+## Basiq / Plaid access tokens
+
+These are provider credentials for a merchant's real bank connection, so a leak is a customer-notifiable event, not just an ops chore.
+
+1. Revoke at the provider — Basiq: delete the user via the dashboard or `DELETE /users/:id`; Plaid: `/item/remove`.
+2. Mark the connection dead so the sync worker stops trying and the UI prompts a reconnect:
+   ```sql
+   UPDATE basiq_connections SET status = 'revoked', token_encrypted = NULL WHERE workspace_id = '<ws>';
+   ```
+3. The merchant re-consents through Settings → Banking → Connect. Imported transactions and their journals are untouched by this — only the feed stops.
+
+Rotating `BASIQ_API_KEY` itself (the platform credential, not a merchant token) is covered below and does **not** require merchants to re-consent.
 
 ## Stripe + SendGrid + Basiq API keys
 

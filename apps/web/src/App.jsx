@@ -49,6 +49,7 @@ const PurchaseOrders = lazy(() =>
   import('@/features/purchase-orders/PurchaseOrders').then((m) => ({ default: m.PurchaseOrders })),
 );
 const Accounts = lazy(() => import('@/features/accounts/Accounts').then((m) => ({ default: m.Accounts })));
+const Banking = lazy(() => import('@/features/banking/Banking').then((m) => ({ default: m.Banking })));
 const Payroll = lazy(() => import('@/features/payroll/Payroll').then((m) => ({ default: m.Payroll })));
 const Customers = lazy(() =>
   import('@/features/customers/Customers').then((m) => ({ default: m.Customers })),
@@ -331,7 +332,14 @@ function AppRoutes() {
               </Suspense>
             }
           />
-          <Route path="/banking" element={<Placeholder title="Banking" />} />
+          <Route
+            path="/banking"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <Banking />
+              </Suspense>
+            }
+          />
           <Route
             path="/accounts"
             element={
@@ -470,14 +478,5 @@ function AppRoutes() {
       {/* 404 */}
       <Route path="*" element={<NotFound />} />
     </Routes>
-  );
-}
-
-function Placeholder({ title }) {
-  return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-      <p className="text-slate-500 mt-1">This page is under development.</p>
-    </div>
   );
 }

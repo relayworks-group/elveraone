@@ -237,11 +237,47 @@ export const PERMISSIONS = {
   'POST /journals': { workspace_role: 'member' },
   'GET /journals/:id': { workspace_role: 'viewer' },
 
-  // ─── Banking ───
+  // ─── Banking — bank accounts (Jira 6.1) ───
+  // Connecting a feed and pointing it at a GL account is configuration, not
+  // data entry, so writes are admin-tier — matching /accounts.
+  'GET /bank-accounts': { workspace_role: 'viewer' },
+  'POST /bank-accounts': { workspace_role: 'admin' },
+  'GET /bank-accounts/:id': { workspace_role: 'viewer' },
+  'PATCH /bank-accounts/:id': { workspace_role: 'admin' },
+  'DELETE /bank-accounts/:id': { workspace_role: 'admin' },
+
+  // ─── Banking — provider connections (Jira 6.3 / 6.4 / 6.6) ───
+  // These hold OAuth-equivalent consent for the merchant's real bank account.
+  // Admin only, including the reads: the overview exposes institution names and
+  // consent expiry, which is not viewer-grade information.
   'GET /banking': { workspace_role: 'viewer' },
-  'POST /banking/basiq/connect': { workspace_role: 'admin' },
-  'POST /banking/plaid/connect': { workspace_role: 'admin' },
+  'GET /banking/connections': { workspace_role: 'admin' },
+  'POST /banking/basiq/connect-init': { workspace_role: 'admin' },
+  'POST /banking/basiq/connect-finalise': { workspace_role: 'admin' },
+  'POST /banking/plaid/connect-init': { workspace_role: 'admin' },
+  'POST /banking/plaid/connect-finalise': { workspace_role: 'admin' },
+  'POST /banking/sync': { workspace_role: 'admin' },
+  'DELETE /banking/connections/:id': { workspace_role: 'admin' },
+
+  // ─── Banking — imported transactions (Jira 6.7) ───
+  // Read-only feed data; ignoring a line posts nothing, so it's member-tier.
+  'GET /imported-transactions': { workspace_role: 'viewer' },
+  'GET /imported-transactions/:id': { workspace_role: 'viewer' },
+  'PATCH /imported-transactions/:id/ignore': { workspace_role: 'member' },
+  'PATCH /imported-transactions/:id/unignore': { workspace_role: 'member' },
+  'POST /imported-transactions/bulk-ignore': { workspace_role: 'member' },
+
+  // ─── Reconciliation (Jira 6.8 / 6.9) ───
+  // Matching posts a journal — the same authority as recording an expense.
+  // Deleting a rule is admin-tier because an auto-apply rule posts unattended.
   'POST /reconciliation/match': { workspace_role: 'member' },
+  'POST /reconciliation/unmatch': { workspace_role: 'member' },
+  'GET /reconciliation-rules': { workspace_role: 'viewer' },
+  'POST /reconciliation-rules': { workspace_role: 'member' },
+  'POST /reconciliation-rules/apply': { workspace_role: 'member' },
+  'GET /reconciliation-rules/:id': { workspace_role: 'viewer' },
+  'PATCH /reconciliation-rules/:id': { workspace_role: 'member' },
+  'DELETE /reconciliation-rules/:id': { workspace_role: 'admin' },
 
   // ─── CRM ───
   'GET /customers': { workspace_role: 'viewer' },

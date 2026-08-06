@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { cn } from '@/lib/cn';
+import { fmt } from '@/lib/fmt';
 import { statusOf } from '@/lib/queries/discount-code';
 import { PageShell } from '@/components/ui/page-shell';
 import { Card } from '@/components/ui/card';
@@ -8,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { I } from '@/components/ui/icon';
-import { ConfirmModal } from '../products/ConfirmModal';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { DiscountActionsMenu } from './DiscountActionsMenu';
 
 export const DISCOUNT_TYPES = {
@@ -26,13 +27,9 @@ export const STATUS_TONES = {
   draft: { tone: 'amber', label: 'Draft', dot: 'bg-amber-500' },
 };
 
-function fmtDate(d) {
-  if (!d) return null;
-  // DATEONLY → 'YYYY-MM-DD'. Parse as local-midnight to avoid TZ drift.
-  const dt = typeof d === 'string' ? new Date(`${d}T00:00:00`) : new Date(d);
-  if (Number.isNaN(dt.getTime())) return null;
-  return new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short' }).format(dt);
-}
+// fmt.date handles the DATEONLY local-midnight parse; null keeps the callers'
+// existing "no date set" branch working.
+const fmtDate = (d) => fmt.date(d, null);
 
 export function DiscountsList({ discounts, query, onCreate, onOpen, onBulkDelete }) {
   const [search, setSearch] = useState('');

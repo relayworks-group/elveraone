@@ -3,7 +3,8 @@
  * round-trip, per-workspace key isolation, tamper detection, non-determinism.
  * Pure unit test (no DB); MASTER_ENCRYPTION_KEY is set by global-setup.
  */
-import { encryptField, decryptField, maskTail } from '../src/lib/crypto.js';
+import { encryptField, decryptField, reencryptField, maskTail } from '../src/lib/crypto.js';
+import { config } from '../src/lib/config.js';
 
 const WS_A = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
 const WS_B = '01BX5ZZKBKACTAV9WEVGEMMVRZ';
@@ -49,6 +50,79 @@ describe('encryptField / decryptField', () => {
   test('malformed payloads are rejected', () => {
     expect(() => decryptField('not-a-ciphertext', WS_A)).toThrow(/malformed|unsupported/);
     expect(() => decryptField('v2.a.b.c', WS_A)).toThrow(/malformed|unsupported/);
+  });
+});
+
+/**
+ * Master-key rotation (Jira 6.2). The runbook promises zero downtime: during
+ * the window both keys are configured, writes use the new one, reads fall back
+ * to the old one. These tests are the contract that promise rests on.
+ */
+describe('master key rotation', () => {
+  const OLD_KEY = config.masterEncryptionKey;
+  const NEW_KEY = 'rotated-master-key-for-tests';
+
+  afterEach(() => {
+    config.masterEncryptionKey = OLD_KEY;
+    config.previousMasterEncryptionKey = '';
+  });
+
+  test('a value written under the old key still decrypts during the window', () => {
+    const enc = encryptField('123456782', WS_A);
+
+    config.masterEncryptionKey = NEW_KEY;
+    config.previousMasterEncryptionKey = OLD_KEY;
+
+    expect(decryptField(enc, WS_A)).toBe('123456782');
+  });
+
+  test('new writes use the new key and are unreadable once the window closes', () => {
+    config.masterEncryptionKey = NEW_KEY;
+    config.previousMasterEncryptionKey = OLD_KEY;
+    const enc = encryptField('987654321', WS_A);
+
+    // Roll back to the old key alone, as if the rotation were abandoned.
+    config.masterEncryptionKey = OLD_KEY;
+    config.previousMasterEncryptionKey = '';
+    expect(() => decryptField(enc, WS_A)).toThrow();
+  });
+
+  test('without a previous key configured, old ciphertext fails loudly', () => {
+    const enc = encryptField('sensitive', WS_A);
+
+    config.masterEncryptionKey = NEW_KEY;
+    config.previousMasterEncryptionKey = '';
+
+    expect(() => decryptField(enc, WS_A)).toThrow();
+  });
+
+  test('the fallback is still workspace-scoped — it is not a master skeleton key', () => {
+    const enc = encryptField('secret', WS_A);
+
+    config.masterEncryptionKey = NEW_KEY;
+    config.previousMasterEncryptionKey = OLD_KEY;
+
+    expect(() => decryptField(enc, WS_B)).toThrow();
+  });
+
+  test('reencryptField migrates a row onto the current key', () => {
+    const enc = encryptField('123456782', WS_A);
+
+    config.masterEncryptionKey = NEW_KEY;
+    config.previousMasterEncryptionKey = OLD_KEY;
+    const migrated = reencryptField(enc, WS_A);
+
+    // Now readable with the new key alone — the window can close.
+    config.previousMasterEncryptionKey = '';
+    expect(decryptField(migrated, WS_A)).toBe('123456782');
+  });
+
+  test('a previous key equal to the current one is ignored, not retried', () => {
+    config.previousMasterEncryptionKey = config.masterEncryptionKey;
+    const enc = encryptField('round-trip', WS_A);
+    expect(decryptField(enc, WS_A)).toBe('round-trip');
+    // Wrong workspace still fails — the no-op fallback grants nothing.
+    expect(() => decryptField(enc, WS_B)).toThrow();
   });
 });
 

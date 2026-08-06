@@ -176,4 +176,39 @@ export const expenseService = {
     });
     return { id, deleted: true };
   },
+
+  /**
+   * Re-point an expense at the bank account the money actually left, and return
+   * the id of its (single) journal. Used by bank reconciliation (Jira 6.8).
+   *
+   * Why re-point rather than post a correcting journal: an expense fully OWNS
+   * its journal — update() already drops and re-derives it whenever a financial
+   * field changes. Reusing that keeps exactly one journal per expense, correctly
+   * funded, instead of leaving a reclassification pair for an accountant to
+   * puzzle over. Critically it does NOT re-split GST: the input credit was
+   * claimed when the expense was recorded, and claiming it again here would
+   * overstate the BAS.
+   *
+   * The expense DATE is deliberately untouched — the source document's date is
+   * authoritative; the bank line's date is settlement, which is a different fact.
+   *
+   * @returns {Promise<string|null>} the expense's journal id
+   */
+  async reconcileToBankAccount(workspaceId, expenseId, { chartAccountId, userId, transaction }) {
+    const expense = await expenseRepository.findById(expenseId, workspaceId);
+    if (!expense) throw new NotFoundError('Expense');
+
+    if (expense.paid_from_account_id !== chartAccountId) {
+      await expense.update({ paid_from_account_id: chartAccountId }, { transaction });
+      await deleteExpenseJournal(workspaceId, expenseId, transaction);
+      await postingService.post(toPostingEvent(expense), { transaction, userId });
+    }
+
+    const journal = await Journal.findOne({
+      where: { workspace_id: workspaceId, source_type: 'expense', source_id: expenseId },
+      attributes: ['id'],
+      transaction,
+    });
+    return journal?.id ?? null;
+  },
 };

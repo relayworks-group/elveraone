@@ -26,6 +26,11 @@ import { expenseRoutes } from './modules/expense/expense.routes.js';
 import { purchaseOrderRoutes } from './modules/purchase-order/purchase-order.routes.js';
 import { campaignRoutes } from './modules/campaign/campaign.routes.js';
 import { smsRoutes } from './modules/sms/sms.routes.js';
+import { bankAccountRoutes } from './modules/bank-account/bank-account.routes.js';
+import { bankingRoutes } from './modules/banking/banking.routes.js';
+import { importedTransactionRoutes } from './modules/imported-transaction/imported-transaction.routes.js';
+import { reconciliationRoutes } from './modules/reconciliation/reconciliation.routes.js';
+import { reconciliationRuleRoutes } from './modules/reconciliation/reconciliation-rule.routes.js';
 
 const router = Router();
 
@@ -62,6 +67,11 @@ router.use('/expenses', expenseRoutes);
 router.use('/purchase-orders', purchaseOrderRoutes);
 router.use('/campaigns', campaignRoutes);
 router.use('/sms', smsRoutes);
+router.use('/bank-accounts', bankAccountRoutes);
+router.use('/banking', bankingRoutes);
+router.use('/imported-transactions', importedTransactionRoutes);
+router.use('/reconciliation', reconciliationRoutes);
+router.use('/reconciliation-rules', reconciliationRuleRoutes);
 // router.use('/products', productRoutes);
 // router.use('/orders', orderRoutes);
 // router.use('/accounts', accountRoutes);

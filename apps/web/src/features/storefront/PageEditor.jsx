@@ -45,7 +45,7 @@ import { SystemSectionPreview } from './blocks/SystemSectionPreview';
 import { storeHost } from './lib/view-store-url';
 import { templatesFor } from './lib/page-templates';
 import { CreatePageModal } from './tabs/PagesTab';
-import { ConfirmModal } from '@/features/products/ConfirmModal';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { UnsavedChangesGuard } from '@/lib/UnsavedChangesGuard';
 import { AiAssistantPanel } from './AiAssistantPanel';
 

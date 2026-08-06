@@ -1,3 +1,5 @@
+import { fmt } from '@/lib/fmt';
+
 // Derived totals over a list of line items. The server is authoritative
 // — these helpers just power the live preview while the user edits.
 const GST_RATE = 0.1;
@@ -55,18 +57,15 @@ export function daysOverdue(invoice) {
   return d > 0 ? d : 0;
 }
 
+// Thin wrappers over lib/fmt so there is one date implementation. Kept here,
+// with the em-dash fallback these pages expect, so the invoice call sites don't
+// all have to change.
 export function formatShortDate(iso) {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+  return fmt.date(iso, '—');
 }
 
 export function formatLongDate(iso) {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+  return fmt.dateLong(iso, '—');
 }
 
 export function todayIso() {

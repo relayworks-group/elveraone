@@ -21,6 +21,10 @@ const Journal = sequelize.define(
         'manual',
         'invoice_payment',
         'invoice',
+        // Reconciling a bank line to a chart account (Jira 6.8). source_id is
+        // the imported_transaction id, so the (workspace, source_type,
+        // source_id) unique index makes a replayed match a no-op.
+        'bank_reconciliation',
       ),
       allowNull: false,
     },

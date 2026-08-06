@@ -510,6 +510,7 @@ export const reportService = {
       payroll: 'Wages paid',
       refund: 'Refunds issued',
       inventory_adjustment: 'Inventory cash adjustments',
+      bank_reconciliation: 'Bank reconciliation',
       manual: 'Other (manual journals)',
     };
     const CATEGORY_ORDER = [
@@ -519,6 +520,7 @@ export const reportService = {
       'expense',
       'payroll',
       'inventory_adjustment',
+      'bank_reconciliation',
       'manual',
     ];
 

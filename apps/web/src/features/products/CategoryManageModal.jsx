@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { I } from '@/components/ui/icon';
 import { cn } from '@/lib/cn';
-import { ConfirmModal } from './ConfirmModal';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 
 /**
  * Manage categories — list, add, rename, delete.

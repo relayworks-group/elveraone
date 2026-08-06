@@ -109,6 +109,28 @@ Use `apps/api/.env.example` as the template. Required keys per env:
 - `CORS_ALLOWLIST=https://app.elveraone.com,https://elveraone.com` (prod) / `https://staging.elveraone.com` (staging)
 - `EMAIL_API_KEY=<SendGrid key, mail-send scope only>`, `EMAIL_PROVIDER=sendgrid`, `EMAIL_FROM=noreply@elveraone.com`
 - `SENTRY_DSN`, `SENTRY_ENVIRONMENT=production` / `staging`
+- `BASIQ_API_KEY=<production key>`, `BASIQ_API_URL=https://au-api.basiq.io` — bank feeds (EPIC 6). Omit and the connect endpoints return `503 basiq_not_configured`; nothing else breaks.
+
+⚠️ **`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `COOKIE_SECRET` and `DB_PASSWORD` all fall back to hard-coded development values if unset** (`dev-access-secret`, and so on — see `apps/api/src/lib/config.js`). A production host missing them will boot happily and serve traffic with forgeable sessions. Verify after every env change:
+
+```bash
+sudo grep -cE '^(JWT_ACCESS_SECRET|JWT_REFRESH_SECRET|COOKIE_SECRET|MASTER_ENCRYPTION_KEY|DB_PASSWORD)=.+' /etc/elvera/prod.env
+# must print 5
+```
+
+`MASTER_ENCRYPTION_KEY` is the safe one — it has no fallback and throws `encryption_key_missing` on first use rather than degrading silently.
+
+**The API and the worker read the same `/etc/elvera/<env>.env`, which is what makes bank feeds work.** The worker decrypts provider tokens on the sync path, so if the two ever diverge on `MASTER_ENCRYPTION_KEY` every sync fails GCM authentication. Keep them on one file — never duplicate it per unit.
+
+Optional, all with working defaults — set only to override:
+
+| Key | Default | Set it when |
+|---|---|---|
+| `PLAID_ENABLED` | `false` | Onboarding non-AU merchants. Then `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV=production`, `PLAID_API_URL=https://production.plaid.com` become required too |
+| `BANK_INITIAL_SYNC_DAYS` | `90` | A different first-import window |
+| `BANK_SYNC_OVERLAP_DAYS` | `3` | Your institutions post settlement later than 3 days |
+| `BANK_SYNC_CRON` | `0 */6 * * *` | Re-pacing the sweep, or `off` to disable it |
+| `MASTER_ENCRYPTION_KEY_PREVIOUS` | empty | **Only** during a key rotation — see `rotate-secrets.md` |
 
 ## 7. systemd units
 

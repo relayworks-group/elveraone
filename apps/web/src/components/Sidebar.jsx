@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useUnpaidInvoiceCount } from '@/lib/queries/invoice';
+import { useUnmatchedCount } from '@/lib/queries/banking';
 import { useBusinessSettings } from '@/lib/queries/workspace';
 import { Logo } from '@/components/ui/logo';
 import { Avatar } from '@/components/ui/avatar';
@@ -265,17 +266,18 @@ export function Sidebar({ collapsed = false, onClose, onItemSelect }) {
     has_staff: settingsQ.data?.has_staff ?? true,
   };
 
-  // Real unpaid-invoice count from the API (sent + partial + overdue).
-  // Polls every 60s so a freshly-paid invoice updates the badge.
-  // getStarted + bankingUnreconciled stay placeholder until their
-  // backends ship.
+  // Real counts from the API, both polling every 60s so a freshly-paid invoice
+  // or a completed sync updates the badge without a reload. `getStarted` stays
+  // a placeholder until its backend ships.
   const unpaidInvoicesQ = useUnpaidInvoiceCount(currentWorkspace?.id);
   const invoicesUnpaid = unpaidInvoicesQ.data ?? null;
+  const unmatchedQ = useUnmatchedCount(currentWorkspace?.id);
+  const unmatched = unmatchedQ.data ?? null;
   const badges = {
     getStarted: 3,
     // Hide the badge when zero so we don't show "0" next to Invoices.
     invoicesUnpaid: invoicesUnpaid && invoicesUnpaid > 0 ? invoicesUnpaid : null,
-    bankingUnreconciled: 47,
+    bankingUnreconciled: unmatched > 0 ? (unmatched > 99 ? '99+' : unmatched) : null,
   };
 
   return (

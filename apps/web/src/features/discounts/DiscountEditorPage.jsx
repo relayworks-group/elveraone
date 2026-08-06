@@ -16,7 +16,7 @@ import { useAuth } from '@/lib/auth';
 import { useProducts, flattenProducts } from '@/lib/queries/product';
 import { useCategories } from '@/lib/queries/category';
 import { useDiscountCodes, flattenDiscountCodes } from '@/lib/queries/discount-code';
-import { ConfirmModal } from '../products/ConfirmModal';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { DISCOUNT_TYPES } from './DiscountsList';
 import { TagInput } from '../products/TagInput';
 import { SUGGESTED_TAGS } from '../products/constants';

@@ -206,6 +206,39 @@ export {
 } from './saved-section.js';
 export { CreateCheckoutSessionSchema, CheckoutFailureReasonEnum, VerifyCheckoutSchema } from './checkout.js';
 export {
+  BankProviderEnum,
+  BankAccountCreateSchema,
+  BankAccountUpdateSchema,
+  BankAccountQuerySchema,
+} from './bank-account.js';
+export {
+  ConnectionStatusEnum,
+  BankSyncModeEnum,
+  BasiqConnectInitSchema,
+  BasiqConnectFinaliseSchema,
+  PlaidConnectInitSchema,
+  PlaidConnectFinaliseSchema,
+  BankSyncRequestSchema,
+  BankSyncJobSchema,
+} from './banking.js';
+export {
+  ImportedTransactionStatusEnum,
+  ImportedTransactionQuerySchema,
+  ImportedTransactionBulkIgnoreSchema,
+} from './imported-transaction.js';
+export {
+  ReconciliationReferenceTypeEnum,
+  GstTreatmentEnum,
+  RuleDirectionEnum,
+  ReconciliationMatchSchema,
+  ReconciliationUnmatchSchema,
+  ReconciliationRuleCreateSchema,
+  ReconciliationRuleUpdateSchema,
+  ReconciliationRuleQuerySchema,
+  ruleMatches,
+  evaluateRules,
+} from './reconciliation.js';
+export {
   BlockSchema,
   BlockInputSchema,
   BlockTypeEnum,
