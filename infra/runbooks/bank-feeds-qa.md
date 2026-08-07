@@ -18,6 +18,20 @@ BASIQ_API_KEY=<sandbox key from the Basiq dashboard>
 MASTER_ENCRYPTION_KEY=<openssl rand -hex 32>
 ```
 
+Validate the key before going further — a mangled paste is the most common failure, and Basiq reports it as a **404**, not a 401:
+
+```bash
+cd apps/api && node scripts/check-basiq-key.mjs
+```
+
+Then, in the **Basiq dashboard → Applications → your application**, set the redirect to:
+
+```
+http://localhost:5173/banking?tab=accounts&connect=return
+```
+
+This is configured per application, **not** sent per request. Miss it and consent succeeds but the merchant never comes back, leaving the connection stuck on `pending`.
+
 Then two processes — **both are required**. The API enqueues syncs; only the worker runs them.
 
 ```bash

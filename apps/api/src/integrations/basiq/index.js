@@ -47,7 +47,11 @@ export function getBasiqClient() {
   }
   assertBasiqConfigured();
   if (!cached) {
-    cached = createBasiqClient({ apiKey: config.basiq.apiKey, apiUrl: config.basiq.apiUrl });
+    cached = createBasiqClient({
+      apiKey: config.basiq.apiKey,
+      apiUrl: config.basiq.apiUrl,
+      consentUrl: config.basiq.consentUrl,
+    });
   }
   return cached;
 }

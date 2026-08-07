@@ -85,6 +85,11 @@ export function bankingErrorMessage(err, fallback = 'Something went wrong.') {
   if (code === 'plaid_disabled') {
     return "Plaid connections aren't enabled on your workspace yet.";
   }
+  // A platform credential problem, not the merchant's. Telling them to
+  // reconnect would send them round a loop that cannot succeed.
+  if (code === 'basiq_auth_failed') {
+    return 'Bank feeds are misconfigured on this server — the Basiq API key was rejected. Contact support.';
+  }
   if (code === 'basiq_consent_revoked' || code === 'basiq_connection_missing') {
     return 'Your bank connection has expired. Reconnect to keep importing transactions.';
   }

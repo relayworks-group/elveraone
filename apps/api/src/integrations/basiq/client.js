@@ -40,18 +40,26 @@ function mapHttpError(status, path, body) {
   const suffix = detail ? `: ${detail}` : '';
   const isTokenCall = path.startsWith('/token');
 
+  // A failure on /token is ALWAYS a platform credential problem, whatever the
+  // status. Basiq answers a bad API key with 404 + "Unable to authenticate",
+  // not the 401 you would expect — and misreading that as a missing resource
+  // tells the merchant their bank consent expired when the real fix is an ops
+  // one (correct BASIQ_API_KEY). Check the call before the status.
+  if (isTokenCall) {
+    return new BasiqError(`Basiq rejected the API key${suffix}`, {
+      status,
+      code: 'basiq_auth_failed',
+      // 5xx and 429 are still worth another attempt; a rejected key is not.
+      retryable: status === 429 || status >= 500,
+    });
+  }
+
   if (status === 401 || status === 403) {
-    return isTokenCall
-      ? new BasiqError(`Basiq rejected the API key${suffix}`, {
-          status,
-          code: 'basiq_auth_failed',
-          retryable: false,
-        })
-      : new BasiqError(`Basiq consent is no longer valid${suffix}`, {
-          status,
-          code: 'basiq_consent_revoked',
-          retryable: false,
-        });
+    return new BasiqError(`Basiq consent is no longer valid${suffix}`, {
+      status,
+      code: 'basiq_consent_revoked',
+      retryable: false,
+    });
   }
   if (status === 404) {
     return new BasiqError(`Basiq resource no longer exists${suffix}`, {
@@ -87,10 +95,17 @@ function mapHttpError(status, path, body) {
  * @param {object} opts
  * @param {string} opts.apiKey   BASIQ_API_KEY (already base64 in Basiq's console)
  * @param {string} opts.apiUrl   e.g. https://au-api.basiq.io
+ * @param {string} [opts.consentUrl]   hosted Consent UI host
  * @param {Function} [opts.fetchImpl]  injected for tests
  * @param {() => number} [opts.now]    injected clock, for token-expiry tests
  */
-export function createBasiqClient({ apiKey, apiUrl, fetchImpl = fetch, now = () => Date.now() }) {
+export function createBasiqClient({
+  apiKey,
+  apiUrl,
+  consentUrl = 'https://consent.basiq.io',
+  fetchImpl = fetch,
+  now = () => Date.now(),
+}) {
   const base = String(apiUrl || '').replace(/\/$/, '');
   // Cached SERVER_ACCESS token. Held in the closure, never persisted here — the
   // connect service encrypts its own copy for the at-rest requirement.
@@ -129,13 +144,15 @@ export function createBasiqClient({ apiKey, apiUrl, fetchImpl = fetch, now = () 
   }
 
   /**
-   * Fetch (and cache) a SERVER_ACCESS token. Basiq's token endpoint is form
-   * encoded and Basic-authed with the API key; everything else is Bearer-authed
-   * with the result.
+   * Mint a token. Basiq's token endpoint is form-encoded and Basic-authed with
+   * the API key; every other call is Bearer-authed with the result.
+   *
+   * Two scopes matter:
+   *   SERVER_ACCESS  — our own back-end calls (users, accounts, transactions)
+   *   CLIENT_ACCESS  — bound to one userId, and the ONLY thing that authorises
+   *                    the hosted consent UI
    */
-  async function getServerToken() {
-    if (cached && cached.expiresAt > now() + TOKEN_SKEW_MS) return cached.token;
-
+  async function requestToken(params) {
     const res = await withTimeout(`${base}/token`, {
       method: 'POST',
       headers: {
@@ -143,7 +160,7 @@ export function createBasiqClient({ apiKey, apiUrl, fetchImpl = fetch, now = () 
         'Content-Type': 'application/x-www-form-urlencoded',
         'basiq-version': API_VERSION,
       },
-      body: 'scope=SERVER_ACCESS',
+      body: params,
     });
     const body = await readBody(res);
     if (!res.ok) throw mapHttpError(res.status, '/token', body);
@@ -156,8 +173,15 @@ export function createBasiqClient({ apiKey, apiUrl, fetchImpl = fetch, now = () 
         retryable: false,
       });
     }
-    const ttlMs = (Number(body.expires_in) || 3600) * 1000;
-    cached = { token, expiresAt: now() + ttlMs };
+    return { token, expiresIn: Number(body.expires_in) || 3600 };
+  }
+
+  /** Cached SERVER_ACCESS token — reused across calls until it nears expiry. */
+  async function getServerToken() {
+    if (cached && cached.expiresAt > now() + TOKEN_SKEW_MS) return cached.token;
+
+    const { token, expiresIn } = await requestToken('scope=SERVER_ACCESS');
+    cached = { token, expiresAt: now() + expiresIn * 1000 };
     return token;
   }
 
@@ -218,23 +242,35 @@ export function createBasiqClient({ apiKey, apiUrl, fetchImpl = fetch, now = () 
     },
 
     /**
-     * Mint the single-use consent URL the merchant is redirected to. Short-lived
-     * — never cache it, never log it.
+     * Mint the consent URL the merchant is redirected to.
+     *
+     * Basiq has no auth-link resource: the hosted Consent UI is authorised by a
+     * CLIENT_ACCESS token bound to one user, passed as a query parameter. So
+     * the "link" is simply that token on the consent host.
+     *
+     * The token carries the merchant's authority for an hour — treat the URL as
+     * a credential. It is returned once, never cached, and `consent_url` is on
+     * the logger's redact list.
+     *
+     * NOTE: where Basiq sends the merchant afterwards is configured per
+     * application in the Basiq dashboard, not per request. `redirectUrl` is
+     * accepted so callers can express intent (and so the app's own return URL
+     * stays in one place), but the dashboard setting is what actually governs
+     * it — they must agree or the merchant lands somewhere unexpected.
      */
     async createAuthLink(userId, { redirectUrl } = {}) {
-      const body = redirectUrl ? { mobile: undefined, redirect: redirectUrl } : {};
-      const res = await request(`/users/${encodeURIComponent(userId)}/auth_links`, {
-        method: 'POST',
-        body,
-      });
-      const url = res?.links?.public || res?.url || res?.data?.url || null;
-      if (!url) {
-        throw new BasiqError('Basiq returned no consent URL', {
-          code: 'basiq_bad_request',
-          retryable: false,
-        });
-      }
-      return { url, id: res?.id ?? null, expires_at: res?.expiresAt ?? null };
+      const { token, expiresIn } = await requestToken(
+        `scope=CLIENT_ACCESS&userId=${encodeURIComponent(userId)}`,
+      );
+      const url = new URL('/home', consentUrl);
+      url.searchParams.set('token', token);
+      url.searchParams.set('action', 'connect');
+      return {
+        url: url.toString(),
+        id: null,
+        expires_at: new Date(now() + expiresIn * 1000).toISOString(),
+        redirect_url: redirectUrl ?? null,
+      };
     },
 
     /** Institutions the merchant has consented to. */

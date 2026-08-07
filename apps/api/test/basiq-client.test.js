@@ -6,7 +6,7 @@
  * and — most importantly — the status → { code, retryable } mapping that decides
  * whether the sync worker retries a job or gives up and revokes the connection.
  */
-import { createBasiqClient, BasiqError } from '../src/integrations/basiq/client.js';
+import { createBasiqClient } from '../src/integrations/basiq/client.js';
 import { mapBasiqTransaction, basiqExternalId } from '../src/integrations/basiq/mappers.js';
 
 const API = 'https://au-api.test';
@@ -108,24 +108,57 @@ describe('requests', () => {
     expect(accountsCall.options.headers.Authorization).toBe('Bearer tok-1');
   });
 
-  test('createAuthLink returns the public consent URL', async () => {
-    const fetchImpl = stubFetch([
-      tokenHandler,
-      (url) =>
-        url.includes('/auth_links')
-          ? jsonResponse({ id: 'l1', links: { public: 'https://consent.basiq.io/x' } })
-          : null,
-    ]);
-    const link = await client(fetchImpl).createAuthLink('u1');
-    expect(link).toMatchObject({ url: 'https://consent.basiq.io/x', id: 'l1' });
+  /**
+   * Basiq has NO auth-link resource — an early implementation invented a
+   * POST /users/:id/auth_links endpoint and every consent attempt 403'd. The
+   * hosted Consent UI is authorised by a CLIENT_ACCESS token bound to one user,
+   * passed as a query parameter. These tests pin that shape.
+   */
+  test('createAuthLink mints a CLIENT_ACCESS token scoped to the user', async () => {
+    const fetchImpl = stubFetch([tokenHandler]);
+    await client(fetchImpl).createAuthLink('user-123');
+
+    const tokenCalls = fetchImpl.calls.filter((c) => c.url.endsWith('/token'));
+    expect(tokenCalls).toHaveLength(1);
+    expect(tokenCalls[0].options.body).toBe('scope=CLIENT_ACCESS&userId=user-123');
   });
 
-  test('createAuthLink without a URL fails rather than returning a dead link', async () => {
+  test('createAuthLink builds a consent URL carrying that token', async () => {
+    const fetchImpl = stubFetch([tokenHandler]);
+    const link = await client(fetchImpl).createAuthLink('u1');
+
+    const url = new URL(link.url);
+    expect(url.origin).toBe('https://consent.basiq.io');
+    expect(url.pathname).toBe('/home');
+    expect(url.searchParams.get('token')).toBe('tok-1');
+    expect(url.searchParams.get('action')).toBe('connect');
+    expect(link.expires_at).toBeTruthy();
+  });
+
+  test('createAuthLink never hits an auth_links endpoint', async () => {
+    const fetchImpl = stubFetch([tokenHandler]);
+    await client(fetchImpl).createAuthLink('u1');
+    expect(fetchImpl.calls.some((c) => c.url.includes('auth_links'))).toBe(false);
+  });
+
+  test('the consent host is configurable for a sandbox override', async () => {
+    const fetchImpl = stubFetch([tokenHandler]);
+    const c = createBasiqClient({
+      apiKey: 'key',
+      apiUrl: API,
+      consentUrl: 'https://consent.sandbox.test',
+      fetchImpl,
+    });
+    expect(new URL((await c.createAuthLink('u1')).url).origin).toBe('https://consent.sandbox.test');
+  });
+
+  test('a rejected CLIENT_ACCESS token surfaces as an auth failure', async () => {
     const fetchImpl = stubFetch([
-      tokenHandler,
-      (url) => (url.includes('/auth_links') ? jsonResponse({ id: 'l1' }) : null),
+      (url) => (url.endsWith('/token') ? jsonResponse({ detail: 'nope' }, 403) : null),
     ]);
-    await expect(client(fetchImpl).createAuthLink('u1')).rejects.toBeInstanceOf(BasiqError);
+    await expect(client(fetchImpl).createAuthLink('u1')).rejects.toMatchObject({
+      code: 'basiq_auth_failed',
+    });
   });
 
   test('listTransactions filters on postDate', async () => {
@@ -183,6 +216,13 @@ describe('pagination', () => {
 describe('error mapping', () => {
   const cases = [
     { status: 401, path: 'token', code: 'basiq_auth_failed', retryable: false },
+    // Basiq answers a bad API key with 404 + "Unable to authenticate", not 401.
+    // Observed against the live sandbox. Mapping this to the generic 404 branch
+    // told merchants their bank consent had expired when the actual fix was a
+    // corrected BASIQ_API_KEY.
+    { status: 404, path: 'token', code: 'basiq_auth_failed', retryable: false },
+    { status: 403, path: 'token', code: 'basiq_auth_failed', retryable: false },
+    { status: 400, path: 'token', code: 'basiq_auth_failed', retryable: false },
     { status: 401, path: 'accounts', code: 'basiq_consent_revoked', retryable: false },
     { status: 403, path: 'accounts', code: 'basiq_consent_revoked', retryable: false },
     { status: 404, path: 'accounts', code: 'basiq_connection_missing', retryable: false },
@@ -210,6 +250,20 @@ describe('error mapping', () => {
       retryable: c.retryable,
       status: c.status,
     });
+  });
+
+  test('a transient failure on /token still retries', async () => {
+    // The key may be fine and Basiq merely down — those must not be written off
+    // as a bad credential and marked unrecoverable.
+    for (const status of [429, 500, 503]) {
+      const fetchImpl = stubFetch([
+        (url) => (url.endsWith('/token') ? jsonResponse({ detail: 'later' }, status) : null),
+      ]);
+      await expect(client(fetchImpl).listAccounts('u1')).rejects.toMatchObject({
+        code: 'basiq_auth_failed',
+        retryable: true,
+      });
+    }
   });
 
   test('a network failure is retryable', async () => {

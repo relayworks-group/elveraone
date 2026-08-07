@@ -12,7 +12,13 @@
 
 const DEFAULTS = {
   user: { id: 'basiq-user-1' },
-  authLink: { url: 'https://consent.basiq.io/session/abc123', id: 'link-1', expires_at: null },
+  // Same shape the real client returns: the hosted Consent UI with a
+  // CLIENT_ACCESS token on the query string.
+  authLink: {
+    url: 'https://consent.basiq.io/home?token=fake-client-token&action=connect',
+    id: null,
+    expires_at: null,
+  },
   serverToken: 'server-token-fixture',
   connections: [{ id: 'conn-1', institution: { name: 'Hooli Bank' } }],
   accounts: [],

@@ -66,6 +66,9 @@ const config = {
   basiq: {
     apiKey: process.env.BASIQ_API_KEY || '',
     apiUrl: process.env.BASIQ_API_URL || 'https://au-api.basiq.io',
+    // Hosted Consent UI. Separate host from the API — the merchant is
+    // redirected here with a CLIENT_ACCESS token to authorise their bank.
+    consentUrl: process.env.BASIQ_CONSENT_URL || 'https://consent.basiq.io',
   },
 
   // Plaid (non-AU bank feeds) — off by default; the product is AU-first.
