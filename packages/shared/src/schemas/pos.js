@@ -33,6 +33,9 @@ export const PosSaleCreateSchema = z
     tip_amount: Money.optional().default(0),
     // Optional CRM linkage — attaches the sale to an existing customer.
     customer_id: Id.optional().nullable(),
+    // Where to email the "payment approved" receipt. Falls back to the linked
+    // customer's address when omitted; a walk-in with neither gets no email.
+    receipt_email: z.string().trim().toLowerCase().email().max(255).optional().nullable(),
     // Free-text terminal/register label for the receipt + reporting.
     terminal: z.string().trim().max(64).optional().nullable(),
     note: z.string().trim().max(500).optional().nullable(),

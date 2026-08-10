@@ -212,6 +212,50 @@ describe('POS sale — tips', () => {
   });
 });
 
+describe('POS sale — receipt email', () => {
+  test('emails the receipt to the supplied address and reports it back', async () => {
+    const { agent, ws } = await setup();
+    const product = await makeProduct(ws, { price: 22.0 });
+    const res = await agent
+      .post('/v1/pos/sales')
+      .set(h(ws, idemKey()))
+      .send({
+        lines: [{ product_id: product.id, quantity: 1 }],
+        payment_method: 'card',
+        receipt_email: 'Buyer@Example.com',
+      })
+      .expect(201);
+    expect(res.body.data.receipt_email).toBe('buyer@example.com'); // normalised by the schema
+  });
+
+  test('a walk-in with no address gets no receipt, and the sale still completes', async () => {
+    const { agent, ws } = await setup();
+    const product = await makeProduct(ws, { price: 22.0 });
+    const res = await agent
+      .post('/v1/pos/sales')
+      .set(h(ws, idemKey()))
+      .send({ lines: [{ product_id: product.id, quantity: 1 }], payment_method: 'cash' })
+      .expect(201);
+    expect(res.body.data.receipt_email).toBeNull();
+    expect(res.body.data.order.status).toBe('paid');
+  });
+
+  test('a malformed address is rejected before any money moves', async () => {
+    const { agent, ws } = await setup();
+    const product = await makeProduct(ws, { price: 22.0 });
+    await agent
+      .post('/v1/pos/sales')
+      .set(h(ws, idemKey()))
+      .send({
+        lines: [{ product_id: product.id, quantity: 1 }],
+        payment_method: 'card',
+        receipt_email: 'not-an-email',
+      })
+      .expect(422);
+    expect(await Order.count({ where: { workspace_id: ws.id } })).toBe(0);
+  });
+});
+
 describe('POS sales history', () => {
   test('lists POS sales with lines, receipt number, method and totals', async () => {
     const { agent, ws } = await setup();

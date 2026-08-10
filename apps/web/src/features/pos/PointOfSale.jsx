@@ -195,11 +195,14 @@ function CustomItemModal({ open, onClose, onAdd }) {
   );
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function ChargeModal({ open, onClose, total, gst, subtotal, count, submitting, onCharge }) {
   const [stage, setStage] = useState('method'); // method | cash | processing | done
   const [method, setMethod] = useState('card');
   const [tip, setTip] = useState(0);
   const [tender, setTender] = useState('');
+  const [email, setEmail] = useState('');
   const [receipt, setReceipt] = useState(null);
 
   const [wasOpen, setWasOpen] = useState(false);
@@ -209,6 +212,7 @@ function ChargeModal({ open, onClose, total, gst, subtotal, count, submitting, o
     setMethod('card');
     setTip(0);
     setTender('');
+    setEmail('');
     setReceipt(null);
   }
   if (!open && wasOpen) setWasOpen(false);
@@ -218,10 +222,13 @@ function ChargeModal({ open, onClose, total, gst, subtotal, count, submitting, o
   const tenderNum = parseFloat(tender) || 0;
   const change = Math.max(0, tenderNum - grand);
   const tipPresets = [5, 10, 15];
+  // Empty is fine (walk-in, no receipt); a half-typed address is not — the
+  // server would reject the whole sale on it.
+  const emailValid = !email.trim() || EMAIL_RE.test(email.trim());
 
   const doCharge = async (m) => {
     setStage('processing');
-    const data = await onCharge({ method: m, tip });
+    const data = await onCharge({ method: m, tip, email: email.trim() || null });
     if (data) {
       setReceipt(data);
       setStage('done');
@@ -230,6 +237,7 @@ function ChargeModal({ open, onClose, total, gst, subtotal, count, submitting, o
     }
   };
   const pick = (m) => {
+    if (!emailValid) return;
     setMethod(m);
     if (m === 'cash') setStage('cash');
     else doCharge(m);
@@ -294,6 +302,26 @@ function ChargeModal({ open, onClose, total, gst, subtotal, count, submitting, o
               </div>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                  Email receipt to <span className="normal-case tracking-normal font-normal">(optional)</span>
+                </p>
+                <Input
+                  type="email"
+                  inputMode="email"
+                  autoComplete="off"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="customer@example.com"
+                  aria-invalid={!emailValid}
+                  className={cn(!emailValid && 'border-red-300 focus:border-red-400')}
+                />
+                <p className={cn('text-[11px] mt-1', emailValid ? 'text-slate-400' : 'text-red-600')}>
+                  {emailValid
+                    ? 'We’ll email the tax receipt as soon as the payment is approved.'
+                    : 'That doesn’t look like a valid email address.'}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
                   Payment method
                 </p>
                 <div className="space-y-2">
@@ -317,7 +345,8 @@ function ChargeModal({ open, onClose, total, gst, subtotal, count, submitting, o
                       key={m}
                       type="button"
                       onClick={() => pick(m)}
-                      className="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-white hover:border-slate-900 hover:shadow-sm transition-all text-left group"
+                      disabled={!emailValid}
+                      className="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-white hover:border-slate-900 hover:shadow-sm transition-all text-left group disabled:opacity-50 disabled:pointer-events-none"
                     >
                       <div className={cn('w-10 h-10 rounded-lg flex items-center justify-center', tone)}>
                         <Ic size={19} />
@@ -415,6 +444,17 @@ function ChargeModal({ open, onClose, total, gst, subtotal, count, submitting, o
                   Receipt {receipt.invoice.invoice_number} · {fmt.moneyFull(grand)}
                   {method === 'cash' && change > 0 && ` · ${fmt.moneyFull(change)} change`}
                 </p>
+                {receipt.receipt_email ? (
+                  <p className="mt-2 inline-flex items-center gap-1.5 text-[12px] text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-full px-2.5 py-1">
+                    <I.mail size={12} /> Receipt emailed to {receipt.receipt_email}
+                  </p>
+                ) : (
+                  email.trim() && (
+                    <p className="mt-2 inline-flex items-center gap-1.5 text-[12px] text-amber-700 bg-amber-50 border border-amber-100 rounded-full px-2.5 py-1">
+                      <I.info size={12} /> Sale completed, but the receipt email couldn’t be sent
+                    </p>
+                  )
+                )}
               </div>
               <Button className="w-full" size="lg" onClick={onClose}>
                 <I.plus size={16} className="mr-1.5" /> New sale
@@ -493,10 +533,11 @@ function Register({ workspaceId }) {
     setHeld((list) => list.filter((x) => x.id !== h.id));
   };
 
-  const onCharge = async ({ method, tip }) => {
+  const onCharge = async ({ method, tip, email }) => {
     const body = {
       payment_method: method,
       tip_amount: tip || 0,
+      ...(email ? { receipt_email: email } : {}),
       lines: cart.map((l) =>
         l.product_id
           ? { product_id: l.product_id, quantity: l.qty }
