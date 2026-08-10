@@ -35,8 +35,6 @@ export function AiAssistantPanel({ workspaceId, pageId, blocks, onApply }) {
     try {
       const res = await edit.mutateAsync({ page_id: pageId, instruction: text, blocks });
       const next = res?.data?.blocks;
-      // eslint-disable-next-line no-console -- temporary diagnostic
-      console.log('[AI assistant] response:', res?.data);
       // Guard: only apply a non-empty section list, so an unexpected response
       // can never blank the canvas.
       if (!Array.isArray(next) || next.length === 0) {

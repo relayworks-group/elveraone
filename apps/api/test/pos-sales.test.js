@@ -212,6 +212,50 @@ describe('POS sale — tips', () => {
   });
 });
 
+describe('POS sale — receipt email', () => {
+  test('emails the receipt to the supplied address and reports it back', async () => {
+    const { agent, ws } = await setup();
+    const product = await makeProduct(ws, { price: 22.0 });
+    const res = await agent
+      .post('/v1/pos/sales')
+      .set(h(ws, idemKey()))
+      .send({
+        lines: [{ product_id: product.id, quantity: 1 }],
+        payment_method: 'card',
+        receipt_email: 'Buyer@Example.com',
+      })
+      .expect(201);
+    expect(res.body.data.receipt_email).toBe('buyer@example.com'); // normalised by the schema
+  });
+
+  test('a walk-in with no address gets no receipt, and the sale still completes', async () => {
+    const { agent, ws } = await setup();
+    const product = await makeProduct(ws, { price: 22.0 });
+    const res = await agent
+      .post('/v1/pos/sales')
+      .set(h(ws, idemKey()))
+      .send({ lines: [{ product_id: product.id, quantity: 1 }], payment_method: 'cash' })
+      .expect(201);
+    expect(res.body.data.receipt_email).toBeNull();
+    expect(res.body.data.order.status).toBe('paid');
+  });
+
+  test('a malformed address is rejected before any money moves', async () => {
+    const { agent, ws } = await setup();
+    const product = await makeProduct(ws, { price: 22.0 });
+    await agent
+      .post('/v1/pos/sales')
+      .set(h(ws, idemKey()))
+      .send({
+        lines: [{ product_id: product.id, quantity: 1 }],
+        payment_method: 'card',
+        receipt_email: 'not-an-email',
+      })
+      .expect(422);
+    expect(await Order.count({ where: { workspace_id: ws.id } })).toBe(0);
+  });
+});
+
 describe('POS sales history', () => {
   test('lists POS sales with lines, receipt number, method and totals', async () => {
     const { agent, ws } = await setup();
@@ -305,6 +349,41 @@ describe('POS sale — safety', () => {
       .set({ 'X-Workspace-Id': ws.id })
       .send({ lines: [{ product_id: product.id, quantity: 1 }], payment_method: 'cash' })
       .expect(400);
+  });
+
+  test('customer-attached sale refreshes cached lifetime stats (total_spent, orders_count)', async () => {
+    const { agent, ws } = await setup();
+    const product = await makeProduct(ws, { price: 22.0 });
+
+    const customerRes = await agent
+      .post('/v1/customers')
+      .set({ 'X-Workspace-Id': ws.id })
+      .send({ name: 'Regular Rita', email: 'rita@example.com' })
+      .expect(201);
+    const customerId = customerRes.body.data.id;
+
+    await agent
+      .post('/v1/pos/sales')
+      .set(h(ws, idemKey()))
+      .send({ lines: [{ product_id: product.id, quantity: 2 }], payment_method: 'cash', customer_id: customerId })
+      .expect(201);
+
+    // A POS order is born `paid`, so it must count toward the cached stats
+    // immediately (same behaviour as the Stripe order-paid webhook).
+    const after = await agent.get(`/v1/customers/${customerId}`).set({ 'X-Workspace-Id': ws.id }).expect(200);
+    expect(after.body.data.orders_count).toBe(1);
+    expect(Number(after.body.data.total_spent)).toBe(44);
+    expect(after.body.data.last_order_at).toBeTruthy();
+
+    // Second sale accumulates.
+    await agent
+      .post('/v1/pos/sales')
+      .set(h(ws, idemKey()))
+      .send({ lines: [{ product_id: product.id, quantity: 1 }], payment_method: 'card', customer_id: customerId })
+      .expect(201);
+    const again = await agent.get(`/v1/customers/${customerId}`).set({ 'X-Workspace-Id': ws.id }).expect(200);
+    expect(again.body.data.orders_count).toBe(2);
+    expect(Number(again.body.data.total_spent)).toBe(66);
   });
 
   test('getSale reads a POS sale back; another workspace gets 404', async () => {

@@ -12,6 +12,7 @@ const Campaign = sequelize.define(
     trigger: {
       type: DataTypes.ENUM(
         'manual',
+        'all_customers',
         'new_customer',
         'first_order',
         'order_confirmation',

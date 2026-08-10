@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RichTextDocSchema } from './rich-text.js';
 
 /**
  * Storefront document model — the section/theme system from the design
@@ -531,7 +532,18 @@ const BLOCK_DEFS = {
       size: z.enum(['sm', 'md', 'xl']).default('xl'),
     })
     .strict(),
-  text: z.object({ ...blockBase, type: z.literal('text'), text: Long }).strict(),
+  // `doc` is the rich-text source of truth once the merchant has used the
+  // formatting toolbar; `text` is kept as a plain mirror so AI prompts, SEO
+  // fallbacks and search don't have to understand the node tree. Blocks
+  // authored before EPIC 13.6 simply have no `doc` and render as before.
+  text: z
+    .object({
+      ...blockBase,
+      type: z.literal('text'),
+      text: Long,
+      doc: RichTextDocSchema.nullable().optional(),
+    })
+    .strict(),
   button: z
     .object({
       ...blockBase,
@@ -627,6 +639,29 @@ const Hotspot = z
     product_id: z.string().trim().max(26),
   })
   .strict();
+
+// ─── Columns (EPIC 13.5) ────────────────────────────────────────────
+// Which inner blocks may sit inside a column. Layout-ish blocks (slide,
+// faq_item, the contact-form fields) belong to their own sections and are
+// deliberately excluded — a column is for copy and media.
+export const COLUMN_BLOCK_TYPES = ['heading', 'text', 'button', 'image', 'icon_item', 'quote'];
+
+const ColumnSchema = z
+  .object({
+    blocks: z
+      .array(SectionBlockSchema)
+      .max(10)
+      .default([])
+      .refine((blocks) => blocks.every((b) => COLUMN_BLOCK_TYPES.includes(b.type)), {
+        message: `Columns only accept: ${COLUMN_BLOCK_TYPES.join(', ')}`,
+      }),
+  })
+  .strict();
+
+/** Fresh 3-column row — the shape `cols` falls back to when absent. */
+function defaultColumns() {
+  return [{ blocks: [] }, { blocks: [] }, { blocks: [] }];
+}
 
 /**
  * Per-type settings schemas + which inner block types each section allows.
@@ -736,6 +771,28 @@ const SECTION_DEFS = {
       .strict(),
     allowed: ['icon_item'],
   },
+  // EPIC 13.5 — a genuine layout container. Children live under
+  // `settings.cols[].blocks` rather than the flat `blocks` array so the
+  // page model stays linear (one section = one entry) and the renderer and
+  // inspector each recurse exactly one level, as the ticket requires.
+  columns: {
+    settings: z
+      .object({
+        eyebrow: Short.optional().default(''),
+        heading: Short.optional().default(''),
+        cols: z.array(ColumnSchema).min(2).max(4).default(defaultColumns),
+        // Per-breakpoint column count — pairs with the responsive layer
+        // below so a 3-up desktop row can stack on a phone.
+        columns: z.number().int().min(2).max(4).default(3),
+        columnsTablet: z.number().int().min(1).max(4).default(2),
+        columnsMobile: z.number().int().min(1).max(2).default(1),
+        gap: z.number().int().min(0).max(64).default(24),
+        align: z.enum(['left', 'center']).default('left'),
+        valign: z.enum(['top', 'middle', 'bottom']).default('top'),
+      })
+      .strict(),
+    allowed: [],
+  },
   collection_list: {
     settings: z
       .object({
@@ -756,12 +813,18 @@ const SECTION_DEFS = {
         eyebrow: Short.optional().default(''),
         heading: Short.optional().default('Featured products'),
         align: z.enum(['left', 'center']).default('left'),
-        source: z.enum(['all', 'category', 'manual']).default('all'),
+        // 'all' | 'category' | 'tag' bind to a live query and stay current
+        // as the catalogue changes; 'manual' pins hand-picked ids (EPIC 13.14).
+        source: z.enum(['all', 'category', 'tag', 'manual']).default('all'),
         category_id: z.string().trim().max(26).optional().default(''),
+        tag: z.string().trim().max(60).optional().default(''),
         product_ids: z.array(Ulid).max(60).default([]),
         count: z.number().int().min(1).max(24).default(8),
         columns: z.number().int().min(2).max(6).default(4),
         sort: z.enum(['newest', 'price_asc', 'price_desc']).default('newest'),
+        // Shown instead of an empty grid when the bound query matches
+        // nothing, so a live-bound section degrades gracefully.
+        emptyText: Short.optional().default('Nothing here just yet — check back soon.'),
       })
       .strict(),
     allowed: [],
@@ -835,6 +898,50 @@ export const SECTION_SETTINGS_SCHEMAS = Object.fromEntries(
   Object.entries(SECTION_DEFS).map(([k, v]) => [k, v.settings]),
 );
 
+// ─── Responsive overrides (EPIC 13.8) ───────────────────────────────
+// Desktop values on the section itself are the base; tablet and mobile
+// layers override only the keys they set. Additive and backward
+// compatible — a section saved before this existed parses to `{}`.
+export const BREAKPOINTS = ['desktop', 'tablet', 'mobile'];
+
+// Only properties the renderer can actually honour per breakpoint. `width`
+// (boxed/full) is deliberately absent: the container max-width is a theme
+// token applied inside each section component, so a per-breakpoint value
+// there would be a field that silently does nothing.
+const ResponsiveOverride = z
+  .object({
+    scheme: SchemeId.optional(),
+    padTop: z.number().int().min(0).max(160).optional(),
+    padBottom: z.number().int().min(0).max(160).optional(),
+    align: z.enum(['left', 'center']).optional(),
+    hidden: z.boolean().optional(),
+  })
+  .strict();
+
+const ResponsiveSchema = z
+  .object({ tablet: ResponsiveOverride.optional(), mobile: ResponsiveOverride.optional() })
+  .strict()
+  .default({});
+
+// ─── Visibility conditions (EPIC 13.15) ─────────────────────────────
+// Display rules evaluated at render time by isSectionVisible(). Distinct
+// from `hidden`, which is the merchant's manual on/off switch.
+export const VISIBILITY_DEVICES = ['mobile', 'tablet', 'desktop'];
+
+const VisibilitySchema = z
+  .object({
+    devices: z
+      .array(z.enum(['mobile', 'tablet', 'desktop']))
+      .max(3)
+      .default(VISIBILITY_DEVICES),
+    // ISO instants; '' means unbounded on that side.
+    start: z.string().trim().max(40).default(''),
+    end: z.string().trim().max(40).default(''),
+    audience: z.enum(['all', 'guest', 'customer']).default('all'),
+  })
+  .strict()
+  .default({});
+
 function sectionSchemaFor(type, def) {
   const allowedBlocks = def.allowed.length
     ? z
@@ -854,6 +961,8 @@ function sectionSchemaFor(type, def) {
       padBottom: z.number().int().min(0).max(160).default(56),
       width: z.enum(['boxed', 'full']).default('boxed'),
       hidden: z.boolean().default(false),
+      responsive: ResponsiveSchema,
+      visibility: VisibilitySchema,
       settings: def.settings.default({}),
       blocks: allowedBlocks,
     })
@@ -866,6 +975,160 @@ export const SectionInputSchema = z.discriminatedUnion(
 );
 
 export const SectionDocumentSchema = z.array(SectionInputSchema).max(80);
+
+// ─── Render-time resolution ─────────────────────────────────────────
+// Both the editor canvas and the public site call these, so a rule can
+// never mean two different things on the two surfaces. They are pure
+// functions of (section, viewer context) — no React, no DOM.
+//
+// Division of labour with CSS: the storefront document is a CSS container
+// (.sf-doc in storefront.css), so container queries already resolve
+// breakpoints correctly in three places at once — real devices, the
+// editor's device frames, and the scaled theme previews. Anything that
+// depends on the RENDERED WIDTH therefore belongs in CSS, not here:
+//
+//   responsive style overrides → CSS custom properties + @container
+//   device visibility rules    → @container-driven classes
+//   schedule / audience rules  → sectionVisibility() below (width-free)
+//
+// resolveSection() is still the canonical merge — the inspector uses it to
+// show what a breakpoint actually resolves to, and it is what the tests
+// pin the semantics against.
+
+/**
+ * Merge the responsive layer for `breakpoint` onto the section's desktop
+ * base and return a NEW section. Every downstream section component keeps
+ * reading `section.scheme` / `.padTop` / `.settings.align` as before, so
+ * the override costs exactly one call site in the renderer.
+ *
+ * Desktop values are the base; tablet and mobile override where set (they
+ * do not cascade through one another).
+ */
+export function resolveSection(section, breakpoint = 'desktop') {
+  if (!section || typeof section !== 'object') return section;
+  const layer = breakpoint === 'desktop' ? null : section.responsive?.[breakpoint];
+  if (!layer || Object.keys(layer).length === 0) return section;
+
+  const { align, ...band } = layer;
+  const next = { ...section };
+  for (const [key, value] of Object.entries(band)) {
+    if (value !== undefined) next[key] = value;
+  }
+  // `align` lives in per-type settings rather than on the band, but reads
+  // as a layout property to merchants — so it is offered as an override
+  // and folded back into settings here.
+  if (align !== undefined && section.settings && 'align' in section.settings) {
+    next.settings = { ...section.settings, align };
+  }
+  return next;
+}
+
+/**
+ * Why a section is (not) rendered. The editor needs the reason so it can
+ * keep a rule-hidden section on the canvas — otherwise scheduling a
+ * section would make it uneditable — while the public site just drops it.
+ *
+ * `breakpoint` is OPTIONAL and defaults to null, meaning "device rules are
+ * being handled by CSS" — which is how the renderer calls it, since
+ * container queries resolve width correctly in the editor preview where
+ * matchMedia would report the browser window instead. Pass an explicit
+ * breakpoint when you want the device rule evaluated in JS too (the
+ * inspector does this to answer "would this show on mobile?").
+ *
+ * Returns { visible, reason } where reason is one of:
+ *   'hidden' | 'device' | 'schedule' | 'audience' | null
+ */
+export function sectionVisibility(section, { breakpoint = null, now, customer = null } = {}) {
+  if (!section) return { visible: false, reason: 'hidden' };
+  const resolved = resolveSection(section, breakpoint || 'desktop');
+  if (resolved.hidden) return { visible: false, reason: 'hidden' };
+
+  const v = section.visibility || {};
+  if (breakpoint) {
+    const devices = v.devices?.length ? v.devices : VISIBILITY_DEVICES;
+    if (!devices.includes(breakpoint)) return { visible: false, reason: 'device' };
+  }
+
+  if (v.start || v.end) {
+    const t = now instanceof Date ? now.getTime() : now ? new Date(now).getTime() : Date.now();
+    const start = v.start ? Date.parse(v.start) : NaN;
+    const end = v.end ? Date.parse(v.end) : NaN;
+    // An unparseable bound is treated as "no bound" rather than hiding the
+    // section — a typo in a date shouldn't blank part of a live storefront.
+    if (Number.isFinite(start) && t < start) return { visible: false, reason: 'schedule' };
+    if (Number.isFinite(end) && t > end) return { visible: false, reason: 'schedule' };
+  }
+
+  if (v.audience === 'customer' && !customer) return { visible: false, reason: 'audience' };
+  if (v.audience === 'guest' && customer) return { visible: false, reason: 'audience' };
+
+  return { visible: true, reason: null };
+}
+
+/** Boolean form of {@link sectionVisibility}. */
+export function isSectionVisible(section, ctx) {
+  return sectionVisibility(section, ctx).visible;
+}
+
+/**
+ * The container-query classes that hide a section at particular widths, or
+ * '' when it shows everywhere. Paired with the .sf-hide-* rules in
+ * storefront.css, so the rule is evaluated against the RENDERED width and
+ * is therefore correct inside the editor's device frames too.
+ *
+ * Two features land on the same mechanism because they mean the same
+ * thing at render time: an explicit device rule (visibility.devices) and a
+ * per-breakpoint `hidden` override (responsive.mobile.hidden).
+ */
+export function deviceVisibilityClass(section) {
+  const hide = new Set();
+
+  const devices = section?.visibility?.devices;
+  if (Array.isArray(devices) && devices.length > 0 && devices.length < VISIBILITY_DEVICES.length) {
+    for (const d of VISIBILITY_DEVICES) if (!devices.includes(d)) hide.add(d);
+  }
+  for (const bp of ['tablet', 'mobile']) {
+    if (section?.responsive?.[bp]?.hidden) hide.add(bp);
+  }
+
+  return VISIBILITY_DEVICES.filter((d) => hide.has(d))
+    .map((d) => `sf-hide-${d}`)
+    .join(' ');
+}
+
+/**
+ * The class that applies a per-breakpoint alignment override, or ''. Only
+ * affects elements marked `.sf-alignable` (section headings and copy
+ * stacks) — deliberately not card internals, where a merchant asking to
+ * "centre this section on mobile" does not mean centring every price.
+ */
+export function alignOverrideClass(section) {
+  return ['tablet', 'mobile']
+    .map((bp) => {
+      const align = section?.responsive?.[bp]?.align;
+      return align ? `sf-align-${bp === 'tablet' ? 't' : 'm'}-${align}` : null;
+    })
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** True when any display rule is configured — drives the inspector badge. */
+export function hasVisibilityRules(section) {
+  const v = section?.visibility;
+  if (!v) return false;
+  return Boolean(
+    v.start ||
+    v.end ||
+    (v.audience && v.audience !== 'all') ||
+    (v.devices && v.devices.length > 0 && v.devices.length < VISIBILITY_DEVICES.length),
+  );
+}
+
+/** True when a breakpoint layer sets at least one override. */
+export function hasResponsiveOverrides(section, breakpoint) {
+  const layer = section?.responsive?.[breakpoint];
+  return Boolean(layer && Object.keys(layer).length > 0);
+}
 
 // ─── Legacy block → section conversion ──────────────────────────────
 const LEGACY_TYPES = new Set([
@@ -1036,6 +1299,8 @@ export function normalizeDocument(nodes) {
         padBottom: 56,
         width: 'boxed',
         hidden: false,
+        responsive: {},
+        visibility: {},
         settings: {},
         blocks: [],
         ...node,
@@ -1056,6 +1321,8 @@ export function sectionDefaults(type) {
     padBottom: 56,
     width: 'boxed',
     hidden: false,
+    responsive: {},
+    visibility: {},
     settings,
     blocks,
     ...extra,
@@ -1166,6 +1433,37 @@ export function sectionDefaults(type) {
         ],
         { scheme: 's2' },
       );
+    case 'columns':
+      return mk({
+        eyebrow: '',
+        heading: '',
+        cols: [
+          {
+            blocks: [
+              { id: tempId('h'), type: 'heading', text: 'Column one', size: 'sm' },
+              { id: tempId('t'), type: 'text', text: 'Drop copy, an image or a button in here.' },
+            ],
+          },
+          {
+            blocks: [
+              { id: tempId('h'), type: 'heading', text: 'Column two', size: 'sm' },
+              { id: tempId('t'), type: 'text', text: 'Each column holds its own stack of blocks.' },
+            ],
+          },
+          {
+            blocks: [
+              { id: tempId('h'), type: 'heading', text: 'Column three', size: 'sm' },
+              { id: tempId('t'), type: 'text', text: 'Columns stack on smaller screens.' },
+            ],
+          },
+        ],
+        columns: 3,
+        columnsTablet: 2,
+        columnsMobile: 1,
+        gap: 24,
+        align: 'left',
+        valign: 'top',
+      });
     case 'collection_list':
       return mk({
         eyebrow: 'Shop by category',
@@ -1180,10 +1478,12 @@ export function sectionDefaults(type) {
         heading: 'This week’s bestsellers',
         source: 'all',
         category_id: '',
+        tag: '',
         product_ids: [],
         count: 8,
         columns: 4,
         sort: 'newest',
+        emptyText: 'Nothing here just yet — check back soon.',
       });
     case 'featured_product':
       return mk({ product_id: '', layout: 'split' }, [], { scheme: 's2' });

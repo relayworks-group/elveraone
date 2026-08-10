@@ -26,6 +26,7 @@ import { InvoiceItem } from './InvoiceItem.js';
 import { InvoiceEvent } from './InvoiceEvent.js';
 import { InvoicePayment } from './InvoicePayment.js';
 import { MediaAsset } from './MediaAsset.js';
+import { SavedSection } from './SavedSection.js';
 import { StaffMember } from './StaffMember.js';
 import { Payrun } from './Payrun.js';
 import { PayrunItem } from './PayrunItem.js';
@@ -36,6 +37,11 @@ import { PurchaseOrderItem } from './PurchaseOrderItem.js';
 import { Campaign } from './Campaign.js';
 import { CampaignSend } from './CampaignSend.js';
 import { AiUsage } from './AiUsage.js';
+import { BankAccount } from './BankAccount.js';
+import { BasiqConnection } from './BasiqConnection.js';
+import { PlaidConnection } from './PlaidConnection.js';
+import { ImportedTransaction } from './ImportedTransaction.js';
+import { ReconciliationRule } from './ReconciliationRule.js';
 
 // User <-> Workspace (through WorkspaceMember)
 User.belongsToMany(Workspace, {
@@ -101,6 +107,10 @@ StorePageVersion.belongsTo(StorePage, { foreignKey: 'page_id' });
 StorePage.belongsTo(StorePageVersion, { foreignKey: 'live_version_id', as: 'liveVersion' });
 Workspace.hasMany(StorePageVersion, { foreignKey: 'workspace_id' });
 StorePageVersion.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+
+// Workspace <-> SavedSection (reusable storefront sections)
+Workspace.hasMany(SavedSection, { foreignKey: 'workspace_id', as: 'savedSections' });
+SavedSection.belongsTo(Workspace, { foreignKey: 'workspace_id' });
 
 // Workspace <-> Order
 Workspace.hasMany(Order, { foreignKey: 'workspace_id', as: 'orders' });
@@ -235,6 +245,48 @@ PayrunItem.belongsTo(Workspace, { foreignKey: 'workspace_id' });
 Workspace.hasMany(SuperContribution, { foreignKey: 'workspace_id', as: 'superContributions' });
 SuperContribution.belongsTo(Workspace, { foreignKey: 'workspace_id' });
 
+// Bank feeds (Jira 6.1). A bank account is the merchant-facing feed; its
+// chart_account_id is the asset account reconciliation posts the bank leg into.
+Workspace.hasMany(BankAccount, { foreignKey: 'workspace_id', as: 'bankAccounts' });
+BankAccount.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+BankAccount.belongsTo(Account, { foreignKey: 'chart_account_id', as: 'chartAccount' });
+Account.hasMany(BankAccount, { foreignKey: 'chart_account_id', as: 'bankFeeds' });
+
+// Provider connections (Jira 6.3 / 6.4 / 6.6). These are the polymorphic
+// parents of bank_accounts.connection_id — no association, since one column
+// cannot reference two tables; `provider` disambiguates at the service layer.
+Workspace.hasMany(BasiqConnection, { foreignKey: 'workspace_id', as: 'basiqConnections' });
+BasiqConnection.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+Workspace.hasMany(PlaidConnection, { foreignKey: 'workspace_id', as: 'plaidConnections' });
+PlaidConnection.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+
+// Imported transactions (Jira 6.5 / 6.7) — raw feed rows, cascading with their
+// bank account. suggestedAccount/suggestedRule carry the rules-engine hint;
+// matchedJournal is the GL row a completed match produced (or, for an already
+// correctly funded expense, that expense's own journal).
+Workspace.hasMany(ImportedTransaction, { foreignKey: 'workspace_id', as: 'importedTransactions' });
+ImportedTransaction.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+BankAccount.hasMany(ImportedTransaction, { foreignKey: 'bank_account_id', as: 'transactions' });
+ImportedTransaction.belongsTo(BankAccount, { foreignKey: 'bank_account_id', as: 'bankAccount' });
+ImportedTransaction.belongsTo(Account, {
+  foreignKey: 'suggested_account_id',
+  as: 'suggestedAccount',
+});
+ImportedTransaction.belongsTo(Journal, { foreignKey: 'matched_journal_id', as: 'matchedJournal' });
+ImportedTransaction.belongsTo(ReconciliationRule, {
+  foreignKey: 'suggested_rule_id',
+  as: 'suggestedRule',
+});
+
+// Reconciliation rules (Jira 6.9). bank_account_id null = applies to all feeds.
+Workspace.hasMany(ReconciliationRule, {
+  foreignKey: 'workspace_id',
+  as: 'reconciliationRules',
+});
+ReconciliationRule.belongsTo(Workspace, { foreignKey: 'workspace_id' });
+ReconciliationRule.belongsTo(BankAccount, { foreignKey: 'bank_account_id', as: 'bankAccount' });
+ReconciliationRule.belongsTo(Account, { foreignKey: 'action_account_id', as: 'actionAccount' });
+
 const db = {
   sequelize,
   User,
@@ -264,6 +316,7 @@ const db = {
   InvoiceEvent,
   InvoicePayment,
   MediaAsset,
+  SavedSection,
   StaffMember,
   Payrun,
   PayrunItem,
@@ -274,6 +327,11 @@ const db = {
   Campaign,
   CampaignSend,
   AiUsage,
+  BankAccount,
+  BasiqConnection,
+  PlaidConnection,
+  ImportedTransaction,
+  ReconciliationRule,
 };
 
 export { db };

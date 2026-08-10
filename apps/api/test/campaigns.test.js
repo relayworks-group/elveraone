@@ -194,6 +194,71 @@ describe('campaign send pipeline (inline)', () => {
     expect(sends[0].recipient).toBe('in@x.com');
   });
 
+  test('a customer opted in via the CRM API receives an all_customers broadcast', async () => {
+    const { agent } = await createUser();
+    const ws = await createWorkspace(agent);
+    // Create through the real HTTP CRM path with marketing consent set.
+    const created = await agent
+      .post('/v1/customers')
+      .set('X-Workspace-Id', ws.id)
+      .send({ name: 'Opted In', email: 'optin@x.com', marketing_consent: true })
+      .expect(201);
+    expect(created.body.data.marketing_consent).toBe(true);
+    // A second customer created without consent must be excluded.
+    await agent
+      .post('/v1/customers')
+      .set('X-Workspace-Id', ws.id)
+      .send({ name: 'No Consent', email: 'noconsent@x.com' })
+      .expect(201);
+
+    const c = await Campaign.create({
+      workspace_id: ws.id,
+      name: 'Everyone',
+      channel: 'email',
+      trigger: 'all_customers',
+      subject: 'Hi',
+      body: 'Body',
+      status: 'draft',
+    });
+    const summary = await campaignSendService.runInline(ws.id, c.id);
+    expect(summary.recipients_count).toBe(1); // only the consented customer
+    expect(summary.sent_count).toBe(1);
+  });
+
+  test('all_customers trigger broadcasts to everyone, ignoring any segment', async () => {
+    const { agent } = await createUser();
+    const ws = await createWorkspace(agent);
+    const inSeg = await makeCustomer(ws.id, { email: 'seg@x.com' });
+    await makeCustomer(ws.id, { email: 'other1@x.com' });
+    await makeCustomer(ws.id, { email: 'other2@x.com' });
+    await makeCustomer(ws.id, { email: 'noconsent@x.com', marketing_consent: false });
+
+    // A stale segment_id is present, but the all_customers trigger must ignore it.
+    const seg = await CustomerSegment.create({ workspace_id: ws.id, name: 'VIPs', type: 'static' });
+    await CustomerSegmentMember.create({
+      segment_id: seg.id,
+      customer_id: inSeg.id,
+      workspace_id: ws.id,
+      added_at: new Date(),
+    });
+
+    const c = await Campaign.create({
+      workspace_id: ws.id,
+      name: 'Everyone',
+      channel: 'email',
+      trigger: 'all_customers',
+      subject: 'Hi',
+      body: 'Body',
+      segment_id: seg.id,
+      status: 'draft',
+    });
+
+    const summary = await campaignSendService.runInline(ws.id, c.id);
+    expect(summary.status).toBe('sent');
+    expect(summary.recipients_count).toBe(3); // all 3 consented; segment + no-consent ignored
+    expect(summary.sent_count).toBe(3);
+  });
+
   test('SMS campaign uses phone and skips customers without one', async () => {
     const { agent } = await createUser();
     const ws = await createWorkspace(agent);
@@ -240,6 +305,18 @@ describe('send endpoint + helpers', () => {
       .set('X-Workspace-Id', ws.id)
       .send({ name: 'Go', channel: 'email', subject: 'Hi', body: 'Body' })
       .expect(201);
+    await agent.post(`/v1/campaigns/${created.body.data.id}/send`).set('X-Workspace-Id', ws.id).expect(202);
+  });
+
+  test('all_customers campaign can be created and sent', async () => {
+    const { agent } = await createUser();
+    const ws = await createWorkspace(agent);
+    const created = await agent
+      .post('/v1/campaigns')
+      .set('X-Workspace-Id', ws.id)
+      .send({ name: 'Everyone', channel: 'email', trigger: 'all_customers', subject: 'Hi', body: 'Body' })
+      .expect(201);
+    expect(created.body.data.trigger).toBe('all_customers');
     await agent.post(`/v1/campaigns/${created.body.data.id}/send`).set('X-Workspace-Id', ws.id).expect(202);
   });
 

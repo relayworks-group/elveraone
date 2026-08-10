@@ -43,10 +43,14 @@ Return ONLY a JSON object with this exact shape:
   "seo_tagline": "..."
 }`;
 
-function buildUserPrompt({ name, category, sku, current_description }) {
+function buildUserPrompt({ name, category, sku, current_description, bullet_points }) {
   const lines = [`Product name: ${name}`];
   if (category) lines.push(`Category: ${category}`);
   if (sku) lines.push(`SKU: ${sku}`);
+  if (bullet_points?.length) {
+    lines.push('Key features / selling points to work into the copy:');
+    for (const b of bullet_points) lines.push(`- ${b}`);
+  }
   if (current_description) lines.push(`Existing description (improve on it): ${current_description}`);
   return lines.join('\n');
 }
@@ -75,11 +79,11 @@ function normaliseTagline(parsed) {
 }
 
 export const aiService = {
-  async generateProductCopy(workspaceId, { name, category, sku, current_description }) {
+  async generateProductCopy(workspaceId, { name, category, sku, current_description, bullet_points }) {
     await assertWithinBudget(workspaceId);
     const { json, tokens } = await generateJson({
       system: SYSTEM_PROMPT,
-      user: buildUserPrompt({ name, category, sku, current_description }),
+      user: buildUserPrompt({ name, category, sku, current_description, bullet_points }),
       temperature: 0.7,
     });
     await recordUsage(workspaceId, tokens);
@@ -95,7 +99,7 @@ export const aiService = {
    * `blocks` is the editor's current working document; if omitted we fall back
    * to the page's stored blocks.
    */
-  async storefrontEdit(workspaceId, { page_id, instruction, blocks }) {
+  async storefrontEdit(workspaceId, { page_id, instruction, blocks, insert_at: insertAt }) {
     await assertWithinBudget(workspaceId);
     const page = await storePageService.getById(workspaceId, page_id); // 404s if not ours
     const current = Array.isArray(blocks) ? blocks : page.blocks || [];
@@ -108,7 +112,7 @@ export const aiService = {
     });
     await recordUsage(workspaceId, tokens); // the call cost tokens even if the action is rejected
 
-    const result = computeStorefrontSections(current, json);
+    const result = computeStorefrontSections(current, json, { insertAt });
     const summary = typeof json.summary === 'string' ? json.summary.slice(0, 300) : null;
     return { blocks: result.sections, applied: result.applied, summary };
   },

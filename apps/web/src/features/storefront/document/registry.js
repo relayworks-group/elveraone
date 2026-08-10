@@ -70,6 +70,13 @@ export const SECTION_REGISTRY = [
     desc: 'Icon + title + text columns (value props).',
   },
   {
+    type: 'columns',
+    label: 'Columns',
+    icon: 'layoutGrid',
+    group: 'Content',
+    desc: '2–4 columns, each with its own stack of blocks.',
+  },
+  {
     type: 'faq',
     label: 'FAQ',
     icon: 'helpCircle',

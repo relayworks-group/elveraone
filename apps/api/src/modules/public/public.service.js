@@ -93,6 +93,10 @@ function publicProduct(p) {
     sale_price: Number(r.sale_price) > 0 ? r.sale_price : null,
     tax_rate: r.tax_rate,
     category_id: r.category_id,
+    // Needed by tag-bound product_grid sections (EPIC 13.14). Tags are
+    // merchandising labels the merchant already publishes on the product,
+    // so exposing them adds no new information to the public surface.
+    tags: Array.isArray(r.tags) ? r.tags : [],
     image_url: r.image_url,
     images: r.images,
     created_at: r.created_at ?? r.createdAt,
@@ -136,6 +140,13 @@ function publicPage(page) {
     slug: r.slug,
     title: r.title,
     blocks: r.blocks,
+    // Per-page SEO overrides (EPIC 13.10). NULL here means "no override" —
+    // the storefront falls back to the store-wide values it already has
+    // from GET /public/stores/:slug, so the fallback needs no extra round
+    // trip and stays in one place on the client.
+    seo_title: r.seo_title || null,
+    seo_description: r.seo_description || null,
+    og_image_url: r.og_image_url || null,
   };
 }
 

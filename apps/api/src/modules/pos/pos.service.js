@@ -5,9 +5,12 @@ import { db } from '../../db/models/index.js';
 import { logger } from '../../lib/logger.js';
 import { generateId } from '../../lib/ids.js';
 import { computeLine, computeTotals, mintInvoiceNumber } from '../invoice/invoice.service.js';
+import { customerService } from '../customer/customer.service.js';
 import { postInvoiceSale, postInvoicePayment } from '../accounting/invoice-payment-posting.js';
 import { ensureDefaultChart } from '../accounting/chart.js';
 import { writeJournal } from '../accounting/posting/index.js';
+import { sendEmail } from '../../integrations/email/index.js';
+import { buildPosReceiptEmail } from '../../emails/pos-receipt.js';
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
@@ -21,6 +24,7 @@ const {
   InvoicePayment,
   Customer,
   BusinessSettings,
+  Workspace,
 } = db;
 
 // Card takings clear through the Stripe/Tyro clearing account; cash lands
@@ -33,10 +37,13 @@ const BANK_BY_METHOD = { cash: 'cash_at_bank', card: 'stripe_clearing' };
 const WALKIN_EMAIL = 'walk-in@pos.local';
 const WALKIN_NAME = 'Walk-in customer';
 
-function project(order, invoice, payment) {
+function project(order, invoice, payment, receipt = null) {
   const o = order.toJSON ? order.toJSON() : order;
   const inv = invoice.toJSON ? invoice.toJSON() : invoice;
   return {
+    // Where the "payment approved" receipt went, so the register can confirm
+    // it on screen. null when there was no address to send to.
+    receipt_email: receipt,
     order: {
       id: o.id,
       channel: o.channel,
@@ -356,11 +363,77 @@ export const posService = {
       return { order, invoice, payment };
     });
 
+    // Post-commit: refresh the customer's cached lifetime stats (total_spent,
+    // orders_count, last_order_at) — a POS order is born `paid`, so it counts
+    // immediately. Mirrors the Stripe order-paid webhook. Own try/catch: a
+    // stats-cache miss must never fail a completed sale. Walk-ins have no
+    // customer, so there is nothing to refresh.
+    if (customer?.email) {
+      try {
+        await customerService.recomputeStatsByEmail(workspaceId, customer.email);
+      } catch (err) {
+        logger.error(
+          { err, workspaceId, orderId: result.order.id },
+          'POS sale completed but customer stats recompute failed',
+        );
+      }
+    }
+
+    // Post-commit: "payment approved" receipt. Outside the transaction because
+    // it's external I/O — the money has changed hands and a mail glitch must
+    // never roll back or fail a completed sale. Skipped for walk-ins with no
+    // address, and for idempotent replays (which return above, already sent).
+    let receiptSentTo = null;
+    const receiptTo = body.receipt_email || customer?.email || null;
+    if (receiptTo && receiptTo !== WALKIN_EMAIL) {
+      try {
+        // A workspace that hasn't filled in its business profile still has a
+        // name — better on a receipt than a generic placeholder.
+        const storeName =
+          settings?.business_name || (await Workspace.findByPk(workspaceId))?.name || null;
+        const email = buildPosReceiptEmail({
+          sale: {
+            invoice_number: result.invoice.invoice_number,
+            date: result.order.paid_at,
+            subtotal: totals.subtotal,
+            gst_total: totals.gst_total,
+            tip,
+            total: totals.total,
+            payment_method: body.payment_method,
+            terminal: body.terminal || null,
+            customer_name: customer?.name || null,
+          },
+          items: resolved.map((ln) => ({
+            name: ln.product_name,
+            sku: ln.product_sku,
+            qty: ln.qty,
+            line_total: ln.line_total,
+          })),
+          store: { name: storeName, email: settings?.business_email || null, abn: settings?.abn || null },
+        });
+        await sendEmail({
+          to: receiptTo,
+          subject: email.subject,
+          html: email.html,
+          text: email.text,
+          // Receipts skip click-tracking proxies — keeps bounce paths simple
+          // and avoids breaking if the branded link domain misprovisions.
+          trackClicks: false,
+        });
+        receiptSentTo = receiptTo;
+      } catch (err) {
+        logger.error(
+          { err, workspaceId, orderId: result.order.id, to: receiptTo },
+          'POS sale completed but the receipt email failed',
+        );
+      }
+    }
+
     logger.info(
       { workspaceId, orderId: result.order.id, invoiceId: result.invoice.id, method: body.payment_method },
       'POS sale completed',
     );
-    return project(result.order, result.invoice, result.payment);
+    return project(result.order, result.invoice, result.payment, receiptSentTo);
   },
 
   // Read-back for the receipt view / tests.

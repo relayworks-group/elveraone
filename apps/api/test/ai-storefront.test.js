@@ -76,6 +76,58 @@ describe('AI storefront edit (sections)', () => {
     expect(res.body.data.blocks[1].settings.heading).toBe('Join us');
   });
 
+  test('add_section honours the editor cursor and clamps a stale index', async () => {
+    const { agent, ws, pageId } = await setup();
+
+    mock({ action: 'add_section', section: { type: 'newsletter', heading: 'Join us' } });
+    let res = await edit(agent, ws, pageId, { blocks: [HERO, FAQ], insert_at: 1 }).expect(200);
+    expect(res.body.data.blocks.map((s) => s.type)).toEqual(['hero', 'newsletter', 'faq']);
+
+    // An index made stale by an edit that raced the LLM call appends
+    // rather than throwing — losing the position beats losing the section.
+    mock({ action: 'add_section', section: { type: 'newsletter' } });
+    res = await edit(agent, ws, pageId, { blocks: [HERO, FAQ], insert_at: 99 }).expect(200);
+    expect(res.body.data.blocks.map((s) => s.type)).toEqual(['hero', 'faq', 'newsletter']);
+  });
+
+  test('generates a columns section with one column per item', async () => {
+    const { agent, ws, pageId } = await setup();
+    mock({
+      action: 'add_section',
+      section: {
+        type: 'columns',
+        heading: 'Why us',
+        items: [
+          { title: 'Fast', body: 'Ships in 24h' },
+          { title: 'Safe', body: 'Stripe checkout' },
+          { title: 'Loved', body: '4.9 stars' },
+        ],
+      },
+    });
+
+    const res = await edit(agent, ws, pageId, { blocks: [HERO], insert_at: 0 }).expect(200);
+    const cols = res.body.data.blocks[0];
+    expect(cols.type).toBe('columns');
+    expect(cols.settings.cols).toHaveLength(3);
+    expect(cols.settings.columns).toBe(3);
+    expect(cols.settings.cols[0].blocks.map((b) => b.text)).toEqual(['Fast', 'Ships in 24h']);
+  });
+
+  test('a malformed action with insert_at still changes nothing', async () => {
+    const { agent, ws, pageId } = await setup();
+
+    mock({ action: 'nuke_everything', insert_at: 0 });
+    await edit(agent, ws, pageId, { blocks: [HERO, FAQ], insert_at: 0 }).expect(422);
+
+    mock({ action: 'add_section', section: { type: 'malware' } });
+    await edit(agent, ws, pageId, { blocks: [HERO, FAQ], insert_at: 1 }).expect(422);
+
+    // The stored page never had the working document written to it anyway,
+    // and nothing partial leaked through.
+    const page = await agent.get(`/v1/storefront/pages/${pageId}`).set(h(ws)).expect(200);
+    expect(page.body.data.blocks.every((s) => s.type !== 'malware')).toBe(true);
+  });
+
   test('update_section edits the targeted section in place', async () => {
     const { agent, ws, pageId } = await setup();
     mock({ action: 'update_section', section_id: HERO.id, heading: 'New headline' });

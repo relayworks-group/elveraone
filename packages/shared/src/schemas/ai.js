@@ -5,6 +5,9 @@ export const ProductCopySchema = z.object({
   category: z.string().trim().max(120).optional(),
   sku: z.string().trim().max(64).optional(),
   current_description: z.string().trim().max(2000).optional(),
+  // Key features/selling points the copy should work in (Jira 10.3
+  // "name + bullet points").
+  bullet_points: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
 });
 
 // AI storefront edit request. The server loads the page, asks the LLM for a
@@ -17,6 +20,10 @@ export const AiStorefrontEditSchema = z.object({
   // the page's stored blocks. Loosely typed (the server only reads id/type/data
   // and re-validates any block the AI produces).
   blocks: z.array(z.record(z.any())).max(200).optional(),
+  // Where an added section should land (EPIC 13.16 — "generate at the
+  // cursor"). Index into the section list; omitted means append. Clamped
+  // server-side, so a stale index from a racing edit can't throw.
+  insert_at: z.number().int().min(0).max(200).optional(),
 });
 
 // The section actions the LLM is allowed to emit. Anything else is rejected

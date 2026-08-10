@@ -1,7 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
+import { sectionVisibility, deviceVisibilityClass, alignOverrideClass } from '@elvera/shared';
 import { I } from '@/components/ui/icon';
 import { cn } from '@/lib/cn';
 import { useTheme, schemeOf, stack, sectionPad, shadowCss, buttonStyle, tint } from './theme';
+import { RichText } from './RichText';
+import { Editable } from './Editable';
+
+/**
+ * Inline canvas editing (EPIC 13.1) — `ctx.onEditText` is supplied by the
+ * editor and absent on the public site, so these helpers collapse to
+ * plain rendering there.
+ */
+function canEditInline(ctx) {
+  return Boolean(ctx?.editable && ctx?.onEditText);
+}
+/** Commit handler for a field on an inner block. */
+function editBlock(ctx, sectionId, blockId, field) {
+  return (value) => ctx.onEditText?.({ sectionId, blockId, field, value });
+}
+/** Commit handler for a field in a section's own settings. */
+function editSetting(ctx, sectionId, field) {
+  return (value) => ctx.onEditText?.({ sectionId, field, value });
+}
 
 /**
  * Section renderer — one component per section type, themed via the
@@ -36,51 +56,76 @@ export function InnerBlock({ block, section, scheme, ctx, align = 'inherit' }) {
     case 'heading': {
       const sizes = { sm: 'text-xl', md: 'text-3xl', xl: 'text-4xl md:text-5xl' };
       return (
-        <h2
+        <Editable
+          as="h2"
           {...shell}
+          editable={canEditInline(ctx)}
+          value={block.text}
+          onCommit={editBlock(ctx, section.id, block.id, 'text')}
           className={cn(
             sizes[block.size] || sizes.xl,
             'font-bold tracking-tight leading-tight',
             shell.className,
           )}
           style={{ fontFamily: stack(theme.headingFont), textAlign: align }}
-        >
-          {block.text}
-        </h2>
+        />
       );
     }
-    case 'text':
+    case 'text': {
+      const style = {
+        '--sf-muted-local': scheme.muted,
+        textAlign: align,
+        ...(align === 'center' ? { marginLeft: 'auto', marginRight: 'auto' } : {}),
+      };
+      // A block the merchant has formatted carries a `doc`; one that has
+      // never met the rich-text toolbar renders from the plain string
+      // exactly as before, so no existing page changes appearance.
+      if (block.doc) {
+        return (
+          <div
+            {...shell}
+            className={cn('sf-muted text-base max-w-2xl', shell.className)}
+            style={style}
+            data-block-plain={block.text || ''}
+          >
+            <RichText doc={block.doc} scheme={scheme} />
+          </div>
+        );
+      }
       return (
-        <p
+        <Editable
+          as="p"
           {...shell}
-          className={cn('text-base leading-relaxed whitespace-pre-wrap max-w-2xl', shell.className)}
-          style={{
-            color: scheme.muted,
-            textAlign: align,
-            ...(align === 'center' ? { marginLeft: 'auto', marginRight: 'auto' } : {}),
-          }}
-        >
-          {block.text}
-        </p>
+          editable={canEditInline(ctx)}
+          multiline
+          value={block.text}
+          onCommit={editBlock(ctx, section.id, block.id, 'text')}
+          className={cn('sf-muted text-base leading-relaxed whitespace-pre-wrap max-w-2xl', shell.className)}
+          style={style}
+        />
       );
+    }
     case 'button': {
       const href = ctx?.editable ? undefined : resolveHref(block.href, ctx);
       return (
-        <a
+        <Editable
+          as="a"
           {...shell}
           href={href}
+          editable={canEditInline(ctx)}
+          value={block.text}
+          onCommit={editBlock(ctx, section.id, block.id, 'text')}
           className={cn(
             'inline-flex items-center justify-center h-11 px-6 text-sm font-semibold hover:opacity-90 transition-opacity',
             shell.className,
           )}
           style={{ ...buttonStyle(theme, scheme, block.style === 'ghost' ? 'ghost' : 'primary') }}
-        >
-          {block.text}
-        </a>
+        />
       );
     }
     case 'icon_item': {
       const Ic = I[block.ic] || I.check;
+      const inline = canEditInline(ctx);
       return (
         <div {...shell} className={cn('text-center', shell.className)}>
           <span
@@ -89,11 +134,23 @@ export function InnerBlock({ block, section, scheme, ctx, align = 'inherit' }) {
           >
             <Ic size={18} />
           </span>
-          <p className="text-base font-bold">{block.text}</p>
-          {block.sub ? (
-            <p className="text-sm mt-1 leading-relaxed" style={{ color: scheme.muted }}>
-              {block.sub}
-            </p>
+          <Editable
+            as="p"
+            editable={inline}
+            value={block.text}
+            onCommit={editBlock(ctx, section.id, block.id, 'text')}
+            className="text-base font-bold"
+          />
+          {block.sub || inline ? (
+            <Editable
+              as="p"
+              editable={inline}
+              multiline
+              value={block.sub}
+              onCommit={editBlock(ctx, section.id, block.id, 'sub')}
+              className="text-sm mt-1 leading-relaxed"
+              style={{ color: scheme.muted }}
+            />
           ) : null}
         </div>
       );
@@ -111,7 +168,16 @@ export function InnerBlock({ block, section, scheme, ctx, align = 'inherit' }) {
           }}
         >
           <Stars scheme={scheme} />
-          <blockquote className="text-[15px] leading-relaxed mt-3 flex-1">“{block.text}”</blockquote>
+          <blockquote className="text-[15px] leading-relaxed mt-3 flex-1">
+            {'“'}
+            <Editable
+              editable={canEditInline(ctx)}
+              multiline
+              value={block.text}
+              onCommit={editBlock(ctx, section.id, block.id, 'text')}
+            />
+            {'”'}
+          </blockquote>
           {(block.name || block.role) && (
             <figcaption
               className="mt-4 pt-4 flex items-center gap-2.5"
@@ -331,8 +397,10 @@ function Eyebrow({ children, scheme, className = '' }) {
   if (!children) return null;
   return (
     <p
-      className={cn('font-mono uppercase tracking-[0.22em] text-[11px]', className)}
-      style={{ color: scheme.muted, fontFamily: stack(theme.bodyFont) }}
+      // .sf-muted so the colour follows a per-breakpoint scheme override
+      // instead of freezing the desktop scheme's ink (EPIC 13.8).
+      className={cn('sf-muted font-mono uppercase tracking-[0.22em] text-[11px]', className)}
+      style={{ '--sf-muted-local': scheme.muted, fontFamily: stack(theme.bodyFont) }}
     >
       {children}
     </p>
@@ -342,26 +410,48 @@ function Eyebrow({ children, scheme, className = '' }) {
 /**
  * Production section header: eyebrow + serif heading (negative tracking),
  * left or centred, with an optional right-aligned action slot.
+ *
+ * Passing `section` + `ctx` makes both fields editable directly on the
+ * canvas (EPIC 13.1) — most section types get inline editing from this
+ * one component.
  */
-function SectionHead({ eyebrow, heading, align = 'center', scheme, action }) {
+function SectionHead({ eyebrow, heading, align = 'center', scheme, action, section, ctx }) {
   const theme = useTheme();
-  if (!eyebrow && !heading && !action) return null;
+  const inline = Boolean(section && canEditInline(ctx));
+  // While editing, empty fields still need somewhere to click.
+  if (!eyebrow && !heading && !action && !inline) return null;
   const centered = align === 'center';
   return (
-    <div className={cn('mb-9 gap-5', centered ? 'text-center' : 'flex items-end justify-between flex-wrap')}>
+    <div
+      className={cn(
+        'sf-alignable mb-9 gap-5',
+        centered ? 'text-center' : 'flex items-end justify-between flex-wrap',
+      )}
+    >
       <div className={centered ? 'max-w-2xl mx-auto' : ''}>
-        {eyebrow ? (
+        {eyebrow || inline ? (
           <Eyebrow scheme={scheme} className="mb-3">
-            {eyebrow}
+            <Editable
+              editable={inline}
+              value={eyebrow}
+              onCommit={editSetting(ctx, section?.id, 'eyebrow')}
+              className={cn(!eyebrow && inline && 'opacity-40')}
+            />
           </Eyebrow>
         ) : null}
-        {heading ? (
-          <h2
-            className="text-3xl sm:text-[34px] font-bold leading-[1.08]"
-            style={{ fontFamily: stack(theme.headingFont), color: scheme.text, letterSpacing: '-0.025em' }}
-          >
-            {heading}
-          </h2>
+        {heading || inline ? (
+          <Editable
+            as="h2"
+            editable={inline}
+            value={heading}
+            onCommit={editSetting(ctx, section?.id, 'heading')}
+            className="sf-fg text-3xl sm:text-[34px] font-bold leading-[1.08]"
+            style={{
+              fontFamily: stack(theme.headingFont),
+              '--sf-fg-local': scheme.text,
+              letterSpacing: '-0.025em',
+            }}
+          />
         ) : null}
       </div>
       {action && !centered ? <div className="shrink-0">{action}</div> : null}
@@ -379,6 +469,15 @@ function pickGridProducts(ctx, s) {
   }
   let list = all.filter((p) => p.visible_website !== false);
   if (s.source === 'category' && s.category_id) list = list.filter((p) => p.category_id === s.category_id);
+  // Tag binding (EPIC 13.14) — the grid stays current as products are
+  // tagged and untagged, rather than freezing a hand-picked id list.
+  // Matched case-insensitively: merchants type tags freehand.
+  if (s.source === 'tag' && s.tag) {
+    const want = String(s.tag).trim().toLowerCase();
+    list = list.filter((p) =>
+      (Array.isArray(p.tags) ? p.tags : []).some((t) => String(t).trim().toLowerCase() === want),
+    );
+  }
   switch (s.sort) {
     case 'price_asc':
       list = [...list].sort((a, b) => effectivePrice(a) - effectivePrice(b));
@@ -623,14 +722,14 @@ function ImageBannerSection({ section, scheme, ctx }) {
   );
 }
 
-function VideoSection({ section, scheme }) {
+function VideoSection({ section, scheme, ctx }) {
   const theme = useTheme();
   const s = section.settings || {};
   const embed = toEmbedUrl(s.url);
   const [w, h] = (s.aspect || '16/9').split('/').map(Number);
   return (
     <Boxed>
-      <SectionHead heading={s.heading} align="center" scheme={scheme} />
+      <SectionHead heading={s.heading} align="center" scheme={scheme} section={section} ctx={ctx} />
       <div
         className="relative w-full overflow-hidden"
         style={{ aspectRatio: `${w}/${h}`, borderRadius: theme.radius, background: `${scheme.text}0d` }}
@@ -671,7 +770,7 @@ function GallerySection({ section, scheme, ctx }) {
   const images = blocksOf(section, ['image']);
   return (
     <Boxed>
-      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} />
+      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} section={section} ctx={ctx} />
       <div className={`sf-grid sf-cols-${s.columns || 3}`}>
         {images.length === 0 ? (
           <EmptyHint scheme={scheme} label="Add images in the inspector" />
@@ -820,13 +919,69 @@ function RichTextSection({ section, scheme, ctx }) {
   );
 }
 
+/**
+ * Layout container (EPIC 13.5). Children live one level down, under
+ * settings.cols[].blocks, so the page model stays a flat list of sections
+ * and the renderer recurses exactly once.
+ *
+ * Column counts are per-breakpoint CSS variables consumed by .sf-columns
+ * in storefront.css, which means the merchant's mobile choice is honoured
+ * inside the editor's device frame too.
+ */
+function ColumnsSection({ section, scheme, ctx }) {
+  const s = section.settings || {};
+  const cols = Array.isArray(s.cols) ? s.cols : [];
+  const valign = { top: 'start', middle: 'center', bottom: 'end' }[s.valign] || 'start';
+  return (
+    <Boxed>
+      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} section={section} ctx={ctx} />
+      <div
+        className="sf-columns sf-alignable"
+        style={{
+          '--sf-col-d': s.columns || 3,
+          '--sf-col-t': s.columnsTablet || 2,
+          '--sf-col-m': s.columnsMobile || 1,
+          gap: `${s.gap ?? 24}px`,
+          alignItems: valign,
+          textAlign: s.align === 'center' ? 'center' : undefined,
+        }}
+      >
+        {cols.map((col, i) => (
+          <div key={i} className="flex flex-col gap-4" data-column={i}>
+            {(col.blocks || []).map((b) => (
+              <InnerBlock
+                key={b.id}
+                block={b}
+                section={section}
+                scheme={scheme}
+                ctx={ctx}
+                align={s.align === 'center' ? 'center' : 'inherit'}
+              />
+            ))}
+            {/* An empty column would collapse to nothing and become
+                impossible to click, so the canvas keeps a drop target. */}
+            {ctx?.editable && (col.blocks || []).length === 0 ? (
+              <div
+                className="rounded-lg border border-dashed py-8 text-center text-xs"
+                style={{ borderColor: `${scheme.text}33`, color: scheme.muted }}
+              >
+                Empty column
+              </div>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </Boxed>
+  );
+}
+
 function MulticolumnSection({ section, scheme, ctx }) {
   const theme = useTheme();
   if (isLX(theme)) return <LMulticolumn section={section} scheme={scheme} ctx={ctx} />;
   const s = section.settings || {};
   return (
     <Boxed>
-      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} />
+      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} section={section} ctx={ctx} />
       <div className={`sf-grid sf-cols-${s.columns || 3}`} style={{ gap: '2rem' }}>
         {blocksOf(section, ['icon_item']).map((b) => (
           <InnerBlock key={b.id} block={b} section={section} scheme={scheme} ctx={ctx} />
@@ -850,7 +1005,7 @@ function CollectionListSection({ section, scheme, ctx }) {
   const bento = s.layout !== 'uniform' && list.length >= 3;
   return (
     <Boxed>
-      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} />
+      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} section={section} ctx={ctx} />
       <div className={cn('sf-grid', `sf-cols-${s.columns || 3}`, bento && 'sf-bento')}>
         {list.length === 0 ? (
           <EmptyHint scheme={scheme} label="Create categories to fill this section" />
@@ -921,14 +1076,24 @@ function ProductGridSection({ section, scheme, ctx }) {
   ) : null;
   return (
     <Boxed>
-      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} action={action} />
-      <div className={`sf-grid sf-cols-${s.columns || 4}`} style={{ rowGap: '2.5rem' }}>
-        {list.length === 0
-          ? Array.from({ length: s.columns || 4 }).map((_, i) => (
-              <ProductPlaceholder key={i} scheme={scheme} />
-            ))
-          : list.map((p) => <ProductCard key={p.id} product={p} scheme={scheme} ctx={ctx} />)}
-      </div>
+      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} action={action} section={section} ctx={ctx} />
+      {/* A live-bound grid can legitimately match nothing (a tag nobody
+          carries yet, an emptied category). Visitors get the merchant's
+          fallback copy; the editor keeps showing placeholders so the
+          section doesn't look broken while it is being configured. */}
+      {list.length === 0 && !ctx?.editable && s.emptyText ? (
+        <p className="sf-alignable text-sm" style={{ color: scheme.muted }}>
+          {s.emptyText}
+        </p>
+      ) : (
+        <div className={`sf-grid sf-cols-${s.columns || 4}`} style={{ rowGap: '2.5rem' }}>
+          {list.length === 0
+            ? Array.from({ length: s.columns || 4 }).map((_, i) => (
+                <ProductPlaceholder key={i} scheme={scheme} />
+              ))
+            : list.map((p) => <ProductCard key={p.id} product={p} scheme={scheme} ctx={ctx} />)}
+        </div>
+      )}
     </Boxed>
   );
 }
@@ -1077,7 +1242,7 @@ function TestimonialsSection({ section, scheme, ctx }) {
   const quotes = blocksOf(section, ['quote']);
   return (
     <Boxed>
-      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} />
+      <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} section={section} ctx={ctx} />
       <div className="sf-grid sf-cols-3 items-stretch">
         {quotes.map((b) => (
           <InnerBlock key={b.id} block={b} section={section} scheme={scheme} ctx={ctx} />
@@ -1199,7 +1364,7 @@ function FaqSection({ section, scheme, ctx }) {
   return (
     <Boxed>
       <div className="max-w-3xl mx-auto">
-        <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} />
+        <SectionHead eyebrow={s.eyebrow} heading={s.heading} align={s.align} scheme={scheme} section={section} ctx={ctx} />
         <div className="divide-y border-y" style={{ borderColor: `${scheme.text}1a` }}>
           {items.map((b, i) => {
             const isOpen = open === i;
@@ -1274,7 +1439,7 @@ function ContactFormSection({ section, scheme, ctx }) {
   return (
     <Boxed>
       <div className="max-w-xl mx-auto">
-        <SectionHead heading={s.heading} align="center" scheme={scheme} />
+        <SectionHead heading={s.heading} align="center" scheme={scheme} section={section} ctx={ctx} />
         {state === 'done' ? (
           <p className="text-sm font-medium text-center inline-flex items-center gap-1.5 w-full justify-center">
             <I.checkCircle size={15} /> Thanks — we&rsquo;ll get back to you shortly.
@@ -2563,6 +2728,7 @@ export const SECTION_COMPONENTS = {
   marquee: MarqueeSection,
   rich_text: RichTextSection,
   multicolumn: MulticolumnSection,
+  columns: ColumnsSection,
   collection_list: CollectionListSection,
   product_grid: ProductGridSection,
   featured_product: FeaturedProductSection,
@@ -2577,22 +2743,66 @@ export const SECTION_COMPONENTS = {
 /**
  * One rendered section band: scheme background, theme-scaled padding,
  * boxed/full width handled inside each component via <Boxed>.
+ *
+ * Responsive overrides and device visibility rules (EPIC 13.8 / 13.15)
+ * are emitted as CSS custom properties and classes rather than resolved
+ * here, because .sf-doc is a CSS container — container queries give the
+ * right answer on a real phone AND inside the editor's 390px device
+ * frame, where matchMedia would report the browser window instead.
+ *
+ * Schedule and audience rules have nothing to do with width, so those are
+ * evaluated in JS via the shared sectionVisibility().
  */
 export function Section({ section, ctx }) {
   const theme = useTheme();
-  const scheme = schemeOf(theme, section.scheme || 's1');
   const Comp = SECTION_COMPONENTS[section.type];
   if (!Comp) return null;
-  if (section.hidden && !ctx?.editable) return null;
+
+  // The section the merchant is editing must stay on the canvas whatever
+  // its rules say, otherwise scheduling a section makes it uneditable.
+  const { visible, reason } = sectionVisibility(section, { now: ctx?.now, customer: ctx?.customer });
+  if (!visible && !ctx?.editable) return null;
+
+  const scheme = schemeOf(theme, section.scheme || 's1');
+  const pad = sectionPad(section, theme);
+
+  // Desktop base + per-breakpoint override layers. A layer only emits the
+  // properties it actually sets; the CSS falls back to the base for the rest.
+  const vars = {
+    '--sf-bg': scheme.bg,
+    '--sf-fg': scheme.text,
+    '--sf-muted': scheme.muted,
+    '--sf-pt': `${pad.paddingTop}px`,
+    '--sf-pb': `${pad.paddingBottom}px`,
+  };
+  for (const [bp, suffix] of [
+    ['tablet', 't'],
+    ['mobile', 'm'],
+  ]) {
+    const layer = section.responsive?.[bp];
+    if (!layer) continue;
+    if (layer.scheme) {
+      // Foreground colours travel with the background. Without --sf-muted
+      // and the var-based text colours below, a light-on-dark override
+      // would repaint the band and leave the copy in the desktop
+      // scheme's ink — dark text on a dark background.
+      const s = schemeOf(theme, layer.scheme);
+      vars[`--sf-bg-${suffix}`] = s.bg;
+      vars[`--sf-fg-${suffix}`] = s.text;
+      vars[`--sf-muted-${suffix}`] = s.muted;
+    }
+    const k = Number(theme.space) || 1;
+    if (layer.padTop !== undefined) vars[`--sf-pt-${suffix}`] = `${Math.round(layer.padTop * k)}px`;
+    if (layer.padBottom !== undefined) vars[`--sf-pb-${suffix}`] = `${Math.round(layer.padBottom * k)}px`;
+  }
+
   return (
     <section
-      style={{
-        background: scheme.bg,
-        color: scheme.text,
-        fontFamily: stack(theme.bodyFont),
-        ...sectionPad(section, theme),
-        ...(section.hidden && ctx?.editable ? { opacity: 0.45 } : {}),
-      }}
+      className={cn('sf-sec', deviceVisibilityClass(section), alignOverrideClass(section))}
+      style={{ ...vars, fontFamily: stack(theme.bodyFont) }}
+      // Dimmed on the canvas so the merchant can see at a glance that
+      // visitors won't get this one; the toolbar badge says why.
+      data-hidden={!visible ? reason : undefined}
     >
       <Comp section={section} scheme={scheme} ctx={ctx} />
     </section>

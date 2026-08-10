@@ -59,6 +59,7 @@ export {
   InteractionTypeEnum,
   InteractionDirectionEnum,
 } from './customer-interaction.js';
+export { SmsSendSchema } from './sms.js';
 export {
   CustomerSegmentCreateSchema,
   CustomerSegmentUpdateSchema,
@@ -171,7 +172,25 @@ export {
   NewsletterSubscribeSchema,
   ContactSubmitSchema,
   SOCIAL_PLATFORMS,
+  COLUMN_BLOCK_TYPES,
+  BREAKPOINTS,
+  VISIBILITY_DEVICES,
+  resolveSection,
+  sectionVisibility,
+  isSectionVisible,
+  deviceVisibilityClass,
+  alignOverrideClass,
+  hasVisibilityRules,
+  hasResponsiveOverrides,
 } from './store-document.js';
+export {
+  RichTextDocSchema,
+  MAX_RICH_TEXT_NODES,
+  emptyRichDoc,
+  plainToRichDoc,
+  richTextToPlain,
+  isRichDocEmpty,
+} from './rich-text.js';
 export {
   STORE_THEMES,
   THEME_CATEGORIES,
@@ -180,7 +199,45 @@ export {
   validateThemeCatalogue,
 } from './store-themes.js';
 export { MediaAssetCreateSchema, MediaAssetUpdateSchema, MediaAssetQuerySchema } from './media.js';
+export {
+  SavedSectionCreateSchema,
+  SavedSectionUpdateSchema,
+  SavedSectionQuerySchema,
+} from './saved-section.js';
 export { CreateCheckoutSessionSchema, CheckoutFailureReasonEnum, VerifyCheckoutSchema } from './checkout.js';
+export {
+  BankProviderEnum,
+  BankAccountCreateSchema,
+  BankAccountUpdateSchema,
+  BankAccountQuerySchema,
+} from './bank-account.js';
+export {
+  ConnectionStatusEnum,
+  BankSyncModeEnum,
+  BasiqConnectInitSchema,
+  BasiqConnectFinaliseSchema,
+  PlaidConnectInitSchema,
+  PlaidConnectFinaliseSchema,
+  BankSyncRequestSchema,
+  BankSyncJobSchema,
+} from './banking.js';
+export {
+  ImportedTransactionStatusEnum,
+  ImportedTransactionQuerySchema,
+  ImportedTransactionBulkIgnoreSchema,
+} from './imported-transaction.js';
+export {
+  ReconciliationReferenceTypeEnum,
+  GstTreatmentEnum,
+  RuleDirectionEnum,
+  ReconciliationMatchSchema,
+  ReconciliationUnmatchSchema,
+  ReconciliationRuleCreateSchema,
+  ReconciliationRuleUpdateSchema,
+  ReconciliationRuleQuerySchema,
+  ruleMatches,
+  evaluateRules,
+} from './reconciliation.js';
 export {
   BlockSchema,
   BlockInputSchema,

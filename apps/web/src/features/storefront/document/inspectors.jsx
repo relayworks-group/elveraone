@@ -4,8 +4,18 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/cn';
-import { SECTION_ALLOWED_BLOCKS, THEME_PRESETS, SOCIAL_PLATFORMS, blockDefaults } from '@elvera/shared';
+import {
+  SECTION_ALLOWED_BLOCKS,
+  THEME_PRESETS,
+  SOCIAL_PLATFORMS,
+  blockDefaults,
+  COLUMN_BLOCK_TYPES,
+  VISIBILITY_DEVICES,
+  hasResponsiveOverrides,
+  hasVisibilityRules,
+} from '@elvera/shared';
 import { sectionMeta } from './registry';
+import { RichTextField } from './RichTextField';
 import {
   Field,
   PanelSection,
@@ -300,6 +310,49 @@ function SettingsFields({ section, patchSettings, products, categories, workspac
           </Field>
         </>
       );
+    case 'columns':
+      return (
+        <>
+          <HeadFields s={s} p={p} />
+          <Field label="Columns per screen size" hint="Wider screens can show more; phones usually one">
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { key: 'columns', icon: I.monitor, label: 'Desktop', min: 2, max: 4 },
+                { key: 'columnsTablet', icon: I.tablet, label: 'Tablet', min: 1, max: 4 },
+                { key: 'columnsMobile', icon: I.smartphone, label: 'Mobile', min: 1, max: 2 },
+              ].map((c) => (
+                <div key={c.key}>
+                  <p className="flex items-center gap-1 text-[10px] text-slate-500 mb-1">
+                    <c.icon size={10} /> {c.label}
+                  </p>
+                  <Stepper
+                    value={s[c.key] ?? c.min}
+                    onChange={(v) => p({ [c.key]: v })}
+                    min={c.min}
+                    max={c.max}
+                  />
+                </div>
+              ))}
+            </div>
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Gap">
+              <Slider value={s.gap ?? 24} onChange={(v) => p({ gap: v })} min={0} max={64} step={4} unit="px" />
+            </Field>
+            <Field label="Vertical align">
+              <Segmented
+                value={s.valign || 'top'}
+                onChange={(v) => p({ valign: v })}
+                options={[
+                  { value: 'top', label: 'Top' },
+                  { value: 'middle', label: 'Mid' },
+                  { value: 'bottom', label: 'End' },
+                ]}
+              />
+            </Field>
+          </div>
+        </>
+      );
     case 'product_grid':
       return (
         <>
@@ -311,10 +364,32 @@ function SettingsFields({ section, patchSettings, products, categories, workspac
               options={[
                 { value: 'all', label: 'All' },
                 { value: 'category', label: 'Category' },
+                { value: 'tag', label: 'Tag' },
                 { value: 'manual', label: 'Pick' },
               ]}
             />
           </Field>
+          {/* Tag binding (EPIC 13.14) — the grid tracks the catalogue
+              instead of freezing a hand-picked list. */}
+          {s.source === 'tag' && (
+            <Field label="Tag" hint="Products carrying this tag appear here — matched case-insensitively">
+              <Input
+                value={s.tag || ''}
+                placeholder="e.g. Bestseller"
+                list="sf-product-tags"
+                onChange={(e) => p({ tag: e.target.value })}
+              />
+              {/* Offer the tags already in the catalogue without forcing
+                  the merchant to pick only from them. */}
+              <datalist id="sf-product-tags">
+                {[...new Set((products || []).flatMap((x) => (Array.isArray(x.tags) ? x.tags : [])))]
+                  .sort()
+                  .map((t) => (
+                    <option key={t} value={t} />
+                  ))}
+              </datalist>
+            </Field>
+          )}
           {s.source === 'category' && (
             <Field label="Category">
               <select
@@ -358,17 +433,29 @@ function SettingsFields({ section, patchSettings, products, categories, workspac
             </Field>
           </div>
           {s.source !== 'manual' && (
-            <Field label="Sort">
-              <select
-                value={s.sort || 'newest'}
-                onChange={(e) => p({ sort: e.target.value })}
-                className="flex h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
+            <>
+              <Field label="Sort">
+                <select
+                  value={s.sort || 'newest'}
+                  onChange={(e) => p({ sort: e.target.value })}
+                  className="flex h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
+                >
+                  <option value="newest">Newest</option>
+                  <option value="price_asc">Price: low to high</option>
+                  <option value="price_desc">Price: high to low</option>
+                </select>
+              </Field>
+              <Field
+                label="If nothing matches"
+                hint="A live query can legitimately come up empty — visitors see this instead of a blank grid"
               >
-                <option value="newest">Newest</option>
-                <option value="price_asc">Price: low to high</option>
-                <option value="price_desc">Price: high to low</option>
-              </select>
-            </Field>
+                <Input
+                  value={s.emptyText || ''}
+                  placeholder="Nothing here just yet — check back soon."
+                  onChange={(e) => p({ emptyText: e.target.value })}
+                />
+              </Field>
+            </>
           )}
         </>
       );
@@ -576,8 +663,16 @@ function BlockFields({ block, onChange, workspaceId }) {
       );
     case 'text':
       return (
-        <Field label="Text">
-          <Textarea rows={4} value={block.text || ''} onChange={(e) => patch('text', e.target.value)} />
+        <Field label="Text" hint="Select text to format it, or use the toolbar">
+          <RichTextField
+            value={block.doc}
+            plain={block.text}
+            placeholder="Write something…"
+            // `doc` is the source of truth; `text` is kept as the plain
+            // mirror so AI prompts, SEO fallbacks and search keep working
+            // without understanding the node tree.
+            onChange={({ doc, text }) => onChange({ ...block, doc, text })}
+          />
         </Field>
       );
     case 'button':
@@ -826,6 +921,143 @@ function BlocksEditor({ section, onUpdate, selectedBlockId, onSelectBlock, works
   );
 }
 
+/**
+ * Blocks editor for a `columns` section (EPIC 13.5). Children live under
+ * settings.cols[].blocks rather than the flat section.blocks array, so
+ * this mirrors BlocksEditor one level down — add / remove / reorder
+ * within a column, and move a block between columns.
+ */
+function ColumnsBlocksEditor({ section, onUpdate, selectedBlockId, onSelectBlock, workspaceId }) {
+  const cols = section.settings?.cols || [];
+  const setCols = (next) => onUpdate({ ...section, settings: { ...section.settings, cols: next } });
+  const patchCol = (ci, blocks) => setCols(cols.map((c, i) => (i === ci ? { ...c, blocks } : c)));
+
+  const move = (ci, i, dir) => {
+    const blocks = cols[ci]?.blocks || [];
+    const j = i + dir;
+    if (j < 0 || j >= blocks.length) return;
+    const next = [...blocks];
+    [next[i], next[j]] = [next[j], next[i]];
+    patchCol(ci, next);
+  };
+
+  // Moving between columns keeps the block's identity, so its inspector
+  // stays open and undo treats it as one edit.
+  const shift = (ci, i, dir) => {
+    const target = ci + dir;
+    if (target < 0 || target >= cols.length) return;
+    const block = cols[ci].blocks[i];
+    setCols(
+      cols.map((c, idx) => {
+        if (idx === ci) return { ...c, blocks: c.blocks.filter((_, k) => k !== i) };
+        if (idx === target) return { ...c, blocks: [...(c.blocks || []), block] };
+        return c;
+      }),
+    );
+  };
+
+  return (
+    <PanelSection icon={I.columns} title="Column content">
+      <div className="space-y-3">
+        {cols.map((col, ci) => (
+          <div key={ci} className="rounded-lg border border-slate-200 overflow-hidden">
+            <div className="px-2.5 py-1.5 bg-slate-50 border-b border-slate-100 flex items-center gap-1">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex-1">
+                Column {ci + 1}
+              </p>
+              {cols.length > 2 ? (
+                <IconBtn onClick={() => setCols(cols.filter((_, i) => i !== ci))}>
+                  <I.trash size={11} />
+                </IconBtn>
+              ) : null}
+            </div>
+            <div className="p-2 space-y-1.5">
+              {(col.blocks || []).map((b, i) => {
+                const open = selectedBlockId === b.id;
+                return (
+                  <div
+                    key={b.id}
+                    className={cn(
+                      'rounded-lg border',
+                      open ? 'border-slate-300 bg-slate-50/40' : 'border-slate-200',
+                    )}
+                  >
+                    <div className="flex items-center gap-1 px-2 py-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onSelectBlock(open ? null : b.id)}
+                        className="flex-1 text-left text-xs font-medium text-slate-800 truncate"
+                      >
+                        {BLOCK_LABELS[b.type] || b.type}
+                        <span className="text-slate-400 font-normal ml-1.5 truncate">{b.text || ''}</span>
+                      </button>
+                      <IconBtn disabled={ci === 0} onClick={() => shift(ci, i, -1)}>
+                        <I.chevLeft size={11} />
+                      </IconBtn>
+                      <IconBtn disabled={ci === cols.length - 1} onClick={() => shift(ci, i, 1)}>
+                        <I.chevRight size={11} />
+                      </IconBtn>
+                      <IconBtn disabled={i === 0} onClick={() => move(ci, i, -1)}>
+                        <I.chevUp size={11} />
+                      </IconBtn>
+                      <IconBtn
+                        disabled={i === (col.blocks || []).length - 1}
+                        onClick={() => move(ci, i, 1)}
+                      >
+                        <I.chevDown size={11} />
+                      </IconBtn>
+                      <IconBtn onClick={() => patchCol(ci, col.blocks.filter((x) => x.id !== b.id))}>
+                        <I.trash size={11} />
+                      </IconBtn>
+                    </div>
+                    {open && (
+                      <div className="px-3 pb-3 pt-1 border-t border-slate-100">
+                        <BlockFields
+                          block={b}
+                          onChange={(next) =>
+                            patchCol(ci, col.blocks.map((x) => (x.id === b.id ? next : x)))
+                          }
+                          workspaceId={workspaceId}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {COLUMN_BLOCK_TYPES.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => {
+                      const nb = blockDefaults(t);
+                      patchCol(ci, [...(col.blocks || []), nb]);
+                      onSelectBlock(nb.id);
+                    }}
+                    className="px-2 h-6 rounded-md border border-dashed border-slate-300 text-[10px] text-slate-600 hover:border-slate-900 hover:text-slate-900 inline-flex items-center gap-1"
+                  >
+                    <I.plus size={9} /> {BLOCK_LABELS[t] || t}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      {cols.length < 4 ? (
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-full mt-2.5"
+          onClick={() => setCols([...cols, { blocks: [] }])}
+        >
+          <I.plus size={12} /> Add column
+        </Button>
+      ) : null}
+    </PanelSection>
+  );
+}
+
 function IconBtn({ onClick, disabled, children }) {
   return (
     <button
@@ -851,6 +1083,10 @@ export function SectionInspector({
   workspaceId,
   selectedBlockId,
   onSelectBlock,
+  // Which responsive layer the Design panel edits — follows the editor's
+  // device toggle, which used to only preview (EPIC 13.8).
+  viewport = 'desktop',
+  onSaveAsSection,
 }) {
   const meta = sectionMeta(section.type);
   const patchSettings = (delta) =>
@@ -863,6 +1099,15 @@ export function SectionInspector({
           <p className="text-sm font-bold text-slate-900 truncate">{meta.label}</p>
         </div>
         <div className="flex items-center gap-1">
+          {onSaveAsSection ? (
+            <button
+              onClick={onSaveAsSection}
+              title="Save as a reusable section"
+              className="w-7 h-7 rounded-md hover:bg-slate-200/60 text-slate-500 hover:text-slate-900 inline-flex items-center justify-center"
+            >
+              <I.bookmark size={12} />
+            </button>
+          ) : null}
           <button
             onClick={() => onUpdate({ ...section, hidden: !section.hidden })}
             title={section.hidden ? 'Show section' : 'Hide section'}
@@ -897,46 +1142,254 @@ export function SectionInspector({
         />
       </PanelSection>
 
-      <BlocksEditor
-        section={section}
-        onUpdate={onUpdate}
-        selectedBlockId={selectedBlockId}
-        onSelectBlock={onSelectBlock}
-        workspaceId={workspaceId}
-      />
+      {section.type === 'columns' ? (
+        <ColumnsBlocksEditor
+          section={section}
+          onUpdate={onUpdate}
+          selectedBlockId={selectedBlockId}
+          onSelectBlock={onSelectBlock}
+          workspaceId={workspaceId}
+        />
+      ) : (
+        <BlocksEditor
+          section={section}
+          onUpdate={onUpdate}
+          selectedBlockId={selectedBlockId}
+          onSelectBlock={onSelectBlock}
+          workspaceId={workspaceId}
+        />
+      )}
 
-      <PanelSection icon={I.palette} title="Design">
-        <Field label="Colour scheme">
-          <SchemePicker
-            theme={theme}
-            value={section.scheme || 's1'}
-            onChange={(v) => onUpdate({ ...section, scheme: v })}
+      <DesignPanel section={section} theme={theme} onUpdate={onUpdate} viewport={viewport} />
+      <VisibilityPanel section={section} onUpdate={onUpdate} />
+    </div>
+  );
+}
+
+/**
+ * Design panel with a per-breakpoint editing layer (EPIC 13.8).
+ *
+ * The breakpoint follows the editor's device toggle — the toggle used to
+ * only preview, now it also decides which layer you are editing, which is
+ * what the ticket asks for. Desktop writes the section's base values;
+ * tablet and mobile write into section.responsive[bp], and each field
+ * shows whether it is inheriting or overriding.
+ */
+function DesignPanel({ section, theme, onUpdate, viewport = 'desktop' }) {
+  const bp = viewport === 'desktop' ? null : viewport;
+  const layer = bp ? section.responsive?.[bp] || {} : null;
+
+  const setBase = (delta) => onUpdate({ ...section, ...delta });
+  const setLayer = (delta) => {
+    const next = { ...layer, ...delta };
+    // Dropping a key entirely (rather than storing undefined) is what
+    // makes "inherit from desktop" a real state the schema can express.
+    for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+    onUpdate({
+      ...section,
+      responsive: { ...(section.responsive || {}), [bp]: next },
+    });
+  };
+  const clearLayer = () => {
+    const responsive = { ...(section.responsive || {}) };
+    delete responsive[bp];
+    onUpdate({ ...section, responsive });
+  };
+
+  const overriding = bp ? hasResponsiveOverrides(section, bp) : false;
+  const label = { tablet: 'Tablet', mobile: 'Mobile' }[bp];
+
+  // Effective values: the layer where it overrides, the base where it doesn't.
+  const scheme = (bp ? layer.scheme : null) ?? section.scheme ?? 's1';
+  const padTop = (bp ? layer.padTop : undefined) ?? section.padTop;
+  const padBottom = (bp ? layer.padBottom : undefined) ?? section.padBottom;
+
+  return (
+    <PanelSection
+      icon={I.palette}
+      title={bp ? `Design — ${label}` : 'Design'}
+      actions={
+        overriding ? (
+          <button
+            type="button"
+            onClick={clearLayer}
+            className="text-[10px] font-medium text-slate-500 hover:text-rose-600"
+          >
+            Reset {label?.toLowerCase()}
+          </button>
+        ) : null
+      }
+    >
+      {bp ? (
+        <p className="mb-3 flex items-start gap-1.5 text-[11px] leading-relaxed text-slate-500 bg-slate-50 border border-slate-100 rounded-md px-2 py-1.5">
+          <I.info size={11} className="mt-0.5 shrink-0" />
+          <span>
+            Editing the <span className="font-semibold">{label?.toLowerCase()}</span> layer. Anything you
+            don&rsquo;t set here follows Desktop.
+          </span>
+        </p>
+      ) : null}
+
+      <Field
+        label="Colour scheme"
+        hint={bp && !layer.scheme ? 'Following Desktop' : undefined}
+      >
+        <SchemePicker
+          theme={theme}
+          value={scheme}
+          onChange={(v) => (bp ? setLayer({ scheme: v }) : setBase({ scheme: v }))}
+        />
+      </Field>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Top padding" hint={bp && layer.padTop === undefined ? 'Following Desktop' : undefined}>
+          <Slider
+            value={padTop}
+            onChange={(v) => (bp ? setLayer({ padTop: v }) : setBase({ padTop: v }))}
+            min={0}
+            max={160}
+            step={4}
+            unit="px"
           />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Top padding">
-            <Slider
-              value={section.padTop}
-              onChange={(v) => onUpdate({ ...section, padTop: v })}
-              min={0}
-              max={160}
-              step={4}
-              unit="px"
+        <Field
+          label="Bottom padding"
+          hint={bp && layer.padBottom === undefined ? 'Following Desktop' : undefined}
+        >
+          <Slider
+            value={padBottom}
+            onChange={(v) => (bp ? setLayer({ padBottom: v }) : setBase({ padBottom: v }))}
+            min={0}
+            max={160}
+            step={4}
+            unit="px"
+          />
+        </Field>
+      </div>
+
+      {bp ? (
+        <>
+          <Field label="Alignment" hint="Applies to this section's heading and copy">
+            <Segmented
+              value={layer.align || 'inherit'}
+              onChange={(v) => setLayer({ align: v === 'inherit' ? undefined : v })}
+              options={[
+                { value: 'inherit', label: 'Auto' },
+                { value: 'left', label: 'Left' },
+                { value: 'center', label: 'Center' },
+              ]}
             />
           </Field>
-          <Field label="Bottom padding">
-            <Slider
-              value={section.padBottom}
-              onChange={(v) => onUpdate({ ...section, padBottom: v })}
-              min={0}
-              max={160}
-              step={4}
-              unit="px"
+          <Field label={`Hide on ${label?.toLowerCase()}`}>
+            <Switch
+              checked={!!layer.hidden}
+              onCheckedChange={(v) => setLayer({ hidden: v || undefined })}
             />
           </Field>
+        </>
+      ) : null}
+    </PanelSection>
+  );
+}
+
+/**
+ * Display rules (EPIC 13.15) — device, date window and audience. Distinct
+ * from the eye toggle in the header, which is the merchant's manual
+ * on/off switch.
+ */
+function VisibilityPanel({ section, onUpdate }) {
+  const v = section.visibility || {};
+  const devices = v.devices?.length ? v.devices : VISIBILITY_DEVICES;
+  const patch = (delta) =>
+    onUpdate({ ...section, visibility: { ...v, devices, ...delta } });
+
+  const toggleDevice = (d) => {
+    const next = devices.includes(d) ? devices.filter((x) => x !== d) : [...devices, d];
+    // Zero devices would hide the section everywhere with no way back
+    // from this panel — the eye toggle is the control for that.
+    if (next.length === 0) return;
+    patch({ devices: next });
+  };
+
+  return (
+    <PanelSection
+      icon={I.eye}
+      title="Visibility"
+      actions={
+        hasVisibilityRules(section) ? (
+          <button
+            type="button"
+            onClick={() => onUpdate({ ...section, visibility: {} })}
+            className="text-[10px] font-medium text-slate-500 hover:text-rose-600"
+          >
+            Clear rules
+          </button>
+        ) : null
+      }
+    >
+      <Field label="Show on" hint="Evaluated against the rendered width, so the preview matches the live site">
+        <div className="grid grid-cols-3 gap-1.5">
+          {[
+            { id: 'desktop', icon: I.monitor, label: 'Desktop' },
+            { id: 'tablet', icon: I.tablet, label: 'Tablet' },
+            { id: 'mobile', icon: I.smartphone, label: 'Mobile' },
+          ].map((d) => {
+            const on = devices.includes(d.id);
+            return (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => toggleDevice(d.id)}
+                className={cn(
+                  'h-14 rounded-lg border text-[10px] font-medium inline-flex flex-col items-center justify-center gap-1',
+                  on
+                    ? 'border-slate-900 bg-slate-900 text-white'
+                    : 'border-slate-200 text-slate-500 hover:border-slate-300',
+                )}
+              >
+                <d.icon size={14} />
+                {d.label}
+              </button>
+            );
+          })}
         </div>
-      </PanelSection>
-    </div>
+      </Field>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Show from" hint="Leave blank for no start">
+          <Input
+            type="datetime-local"
+            value={toDatetimeLocal(v.start)}
+            onChange={(e) =>
+              patch({ start: e.target.value ? new Date(e.target.value).toISOString() : '' })
+            }
+          />
+        </Field>
+        <Field label="Show until" hint="Leave blank for no end">
+          <Input
+            type="datetime-local"
+            value={toDatetimeLocal(v.end)}
+            onChange={(e) => patch({ end: e.target.value ? new Date(e.target.value).toISOString() : '' })}
+          />
+        </Field>
+      </div>
+
+      <Field label="Audience">
+        <Segmented
+          value={v.audience || 'all'}
+          onChange={(val) => patch({ audience: val })}
+          options={[
+            { value: 'all', label: 'Everyone' },
+            { value: 'guest', label: 'Guests' },
+            { value: 'customer', label: 'Signed in' },
+          ]}
+        />
+      </Field>
+
+      <p className="text-[11px] leading-relaxed text-slate-400">
+        Scheduled sections stay in the page data — this controls what renders, not what is published.
+      </p>
+    </PanelSection>
   );
 }
 

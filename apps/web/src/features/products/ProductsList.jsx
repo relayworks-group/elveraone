@@ -13,7 +13,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { I } from '@/components/ui/icon';
 import { ProductSwatch } from './ProductSwatch';
 import { ProductImageCarousel } from './ProductImageCarousel';
-import { ConfirmModal } from './ConfirmModal';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { RowActionsMenu } from './RowActionsMenu';
 import { TagBadgeList } from './TagInput';
 import { ChannelChips } from './Channels';

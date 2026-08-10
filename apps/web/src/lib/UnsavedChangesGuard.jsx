@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ConfirmModal } from '@/features/products/ConfirmModal';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 
 /**
  * Drop-in guard for editors with unsaved changes.

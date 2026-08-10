@@ -16,4 +16,8 @@ module.exports = {
   globalSetup: '<rootDir>/test/global-setup.js',
   globalTeardown: '<rootDir>/test/global-teardown.js',
   testTimeout: 30000,
+  // Integration suites share one `elvera_test` database and reset it in
+  // beforeEach, so they must run serially — parallel workers would wipe each
+  // other's rows mid-test.
+  maxWorkers: 1,
 };

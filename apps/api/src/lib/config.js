@@ -26,7 +26,13 @@ const config = {
 
   cookieSecret: process.env.COOKIE_SECRET || 'dev-cookie-secret',
   corsAllowlist: (process.env.CORS_ALLOWLIST || 'http://localhost:5173').split(','),
+  // Column-level encryption (staff PII, bank tokens). Per-workspace keys are
+  // derived via HKDF from this master. `*_PREVIOUS` enables zero-downtime
+  // rotation: writes always use the current key, reads fall back to the
+  // previous one until the backfill completes. See lib/crypto.js and
+  // infra/runbooks/rotate-secrets.md.
   masterEncryptionKey: process.env.MASTER_ENCRYPTION_KEY || '',
+  previousMasterEncryptionKey: process.env.MASTER_ENCRYPTION_KEY_PREVIOUS || '',
 
   stripe: {
     secretKey: process.env.STRIPE_SECRET_KEY || '',
@@ -60,6 +66,28 @@ const config = {
   basiq: {
     apiKey: process.env.BASIQ_API_KEY || '',
     apiUrl: process.env.BASIQ_API_URL || 'https://au-api.basiq.io',
+    // Hosted Consent UI. Separate host from the API — the merchant is
+    // redirected here with a CLIENT_ACCESS token to authorise their bank.
+    consentUrl: process.env.BASIQ_CONSENT_URL || 'https://consent.basiq.io',
+  },
+
+  // Plaid (non-AU bank feeds) — off by default; the product is AU-first.
+  plaid: {
+    enabled: process.env.PLAID_ENABLED === 'true',
+    clientId: process.env.PLAID_CLIENT_ID || '',
+    secret: process.env.PLAID_SECRET || '',
+    env: process.env.PLAID_ENV || 'sandbox',
+    apiUrl: process.env.PLAID_API_URL || 'https://sandbox.plaid.com',
+  },
+
+  banking: {
+    // First sync pulls this many days; later syncs re-read the last few days on
+    // top of the watermark, because banks post settlement late and dedup by
+    // external_id makes the overlap free.
+    initialSyncDays: parseInt(process.env.BANK_INITIAL_SYNC_DAYS || '90', 10),
+    incrementalOverlapDays: parseInt(process.env.BANK_SYNC_OVERLAP_DAYS || '3', 10),
+    // Periodic sweep over active connections. 'off' disables it.
+    syncCron: process.env.BANK_SYNC_CRON || '0 */6 * * *',
   },
 
   email: {

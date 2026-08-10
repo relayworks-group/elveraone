@@ -43,6 +43,9 @@ const baseShape = {
   status: CustomerStatusEnum.optional().default('active'),
   tags: z.array(z.string().trim().min(1).max(48)).max(30).optional().default([]),
   source: CustomerSourceEnum.optional().nullable(),
+  // Marketing opt-in. Required for a customer to be included in email/SMS
+  // campaigns (AU Spam Act). The server records the consent timestamp/source.
+  marketing_consent: z.boolean().optional(),
   notes: z.string().trim().max(4000).optional().nullable().or(z.literal('')),
   last_contact_date: z
     .string()

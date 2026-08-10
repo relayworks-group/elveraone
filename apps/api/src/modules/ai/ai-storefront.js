@@ -27,7 +27,8 @@ A <section> is a friendly content spec:
 - heading/subheading: short, benefit-led copy (no lorem ipsum). Extra fields a
   section doesn't use are ignored.
 - items: for "multicolumn" use {title, body}; for "faq" use {question, answer};
-  for "testimonials" use {quote, author}.
+  for "testimonials" use {quote, author}; for "columns" use {title, body} —
+  each item becomes one column (2-4 of them).
 - Do NOT provide image URLs or product/category ids — leave those out; product,
   collection and gallery sections render sensible defaults.
 
@@ -102,6 +103,25 @@ function applyContent(section, c = {}) {
         name: String(it.author || it.name || '').slice(0, 120),
         role: String(it.role || '').slice(0, 120),
       }));
+    } else if (s.type === 'columns') {
+      // A columns section holds its children one level down; each item
+      // becomes one column with a heading + body stack. The schema
+      // requires 2-4 columns, so clamp rather than emit something that
+      // would be silently dropped by buildSection().
+      const cols = items.slice(0, 4);
+      while (cols.length < 2) cols.push({});
+      s.settings.cols = cols.map((it) => ({
+        blocks: [
+          {
+            id: generateId(),
+            type: 'heading',
+            text: String(it.title || it.heading || '').slice(0, 200),
+            size: 'sm',
+          },
+          { id: generateId(), type: 'text', text: String(it.body || it.text || '').slice(0, 1000) },
+        ],
+      }));
+      s.settings.columns = Math.min(Math.max(2, cols.length), 4);
     }
   }
   return s;
@@ -122,9 +142,13 @@ function buildSection(spec) {
  * and never produces an invalid section, so a malformed / out-of-allowlist
  * action changes nothing (Jira 10.2 acceptance).
  *
+ * `insertAt` is the editor's cursor position for add_section (EPIC 13.16).
+ * It is clamped rather than validated, so a stale index from an edit that
+ * raced the LLM call appends instead of throwing.
+ *
  * @returns {{ sections: Array, applied: string }}
  */
-export function computeStorefrontSections(currentSections, action) {
+export function computeStorefrontSections(currentSections, action, { insertAt } = {}) {
   if (!action || typeof action !== 'object' || !AI_STOREFRONT_ACTIONS.includes(action.action)) {
     throw new ValidationError('The assistant returned an unsupported action');
   }
@@ -143,7 +167,10 @@ export function computeStorefrontSections(currentSections, action) {
     case 'add_section': {
       const built = buildSection(action.section);
       if (!built) throw new ValidationError('The assistant proposed an invalid section');
-      return { sections: [...sections, built], applied: 'add_section' };
+      const next = [...sections];
+      const at = Number.isInteger(insertAt) ? Math.min(Math.max(0, insertAt), next.length) : next.length;
+      next.splice(at, 0, built);
+      return { sections: next, applied: 'add_section' };
     }
     case 'update_section': {
       const existing = action.section_id && byId(action.section_id);

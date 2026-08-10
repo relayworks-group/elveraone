@@ -29,6 +29,15 @@ export async function resetDb() {
     'invoices',
     'order_items',
     'orders',
+    // Banking (Jira 6.x) before the ledger: imported_transactions FKs journals
+    // and accounts, reconciliation_rules FKs accounts, and bank_accounts FKs
+    // accounts with ON DELETE RESTRICT — so a missing entry here surfaces as a
+    // foreign-key violation in an unrelated suite's `DELETE FROM accounts`.
+    'imported_transactions',
+    'reconciliation_rules',
+    'bank_accounts',
+    'basiq_connections',
+    'plaid_connections',
     'journal_entries',
     'journals',
     'accounts',

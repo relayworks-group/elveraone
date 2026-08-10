@@ -25,6 +25,7 @@ const STATUS_TONE = {
 
 const TRIGGER_LABEL = {
   manual: 'One-off',
+  all_customers: 'All users',
   new_customer: 'New customer',
   first_order: 'First order',
   order_confirmation: 'Order confirmation',
@@ -32,6 +33,9 @@ const TRIGGER_LABEL = {
   abandoned_cart: 'Abandoned cart',
   inactive: 'Win-back',
 };
+
+// One-off broadcasts (sent directly by the operator) vs. event automations.
+const isOneOff = (trigger) => trigger === 'manual' || trigger === 'all_customers';
 
 function StatCard({ label, value, sub, icon: Ic, tone = 'slate' }) {
   const tones = {
@@ -56,7 +60,7 @@ function StatCard({ label, value, sub, icon: Ic, tone = 'slate' }) {
 
 function CardMenu({ campaign, onEdit, onSend, onDuplicate, onDelete }) {
   const [open, setOpen] = useState(false);
-  const canSend = campaign.trigger === 'manual' && ['draft', 'failed'].includes(campaign.status);
+  const canSend = isOneOff(campaign.trigger) && ['draft', 'failed'].includes(campaign.status);
   return (
     <div className="relative">
       <button
@@ -137,7 +141,7 @@ function CampaignCard({ campaign: c, onEdit, onSend, onDuplicate, onDelete }) {
         <Badge tone="slate" size="xs">
           {isEmail ? 'Email' : 'SMS'}
         </Badge>
-        {c.trigger !== 'manual' && (
+        {!isOneOff(c.trigger) && (
           <Badge tone="blue" size="xs">
             Automation
           </Badge>
@@ -214,8 +218,8 @@ export function Campaigns() {
       all: rows.length,
       email: rows.filter((c) => c.channel === 'email').length,
       sms: rows.filter((c) => c.channel === 'sms').length,
-      automation: rows.filter((c) => c.trigger !== 'manual').length,
-      oneoff: rows.filter((c) => c.trigger === 'manual').length,
+      automation: rows.filter((c) => !isOneOff(c.trigger)).length,
+      oneoff: rows.filter((c) => isOneOff(c.trigger)).length,
       draft: rows.filter((c) => c.status === 'draft').length,
     }),
     [rows],
@@ -227,8 +231,8 @@ export function Campaigns() {
       if (q && !`${c.name} ${c.subject || ''}`.toLowerCase().includes(q)) return false;
       if (filter === 'email') return c.channel === 'email';
       if (filter === 'sms') return c.channel === 'sms';
-      if (filter === 'automation') return c.trigger !== 'manual';
-      if (filter === 'oneoff') return c.trigger === 'manual';
+      if (filter === 'automation') return !isOneOff(c.trigger);
+      if (filter === 'oneoff') return isOneOff(c.trigger);
       if (filter === 'draft') return c.status === 'draft';
       return true;
     });

@@ -31,7 +31,10 @@ export async function enqueueCampaignPrepare(payload, opts = {}) {
  */
 export async function enqueueCampaignDeliver(payload, opts = {}) {
   const data = CampaignDeliverJobSchema.parse(payload);
-  return campaignQueue.add('deliver', data, { attempts: 5, jobId: `deliver:${data.send_id}`, ...opts });
+  // Use '-' not ':' as the separator: BullMQ rejects a single-colon custom
+  // jobId ("Custom Id cannot contain :"), which would fail the deliver fan-out
+  // and strand the campaign in 'sending'.
+  return campaignQueue.add('deliver', data, { attempts: 5, jobId: `deliver-${data.send_id}`, ...opts });
 }
 
 export { campaignQueue };

@@ -20,7 +20,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { Modal } from '@/components/ui/modal';
 import { I } from '@/components/ui/icon';
 import { ProductImageCarousel } from './ProductImageCarousel';
-import { ConfirmModal } from './ConfirmModal';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 import { ProductImageGallery } from './ProductImageGallery';
 import { TagInput, TagBadgeList } from './TagInput';
 import { UnsavedChangesGuard } from '@/lib/UnsavedChangesGuard';

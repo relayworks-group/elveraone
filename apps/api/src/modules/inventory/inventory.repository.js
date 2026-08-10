@@ -26,11 +26,11 @@ export const inventoryRepository = {
     };
     const and = [];
 
-    // "Live" = visible on at least one channel. Replaces the legacy
-    // `is_active` flag with the new per-channel visibility model.
-    and.push({
-      [Op.or]: [{ visible_website: true }, { visible_pos: true }, { visible_wholesale: true }],
-    });
+    // NOTE: inventory intentionally does NOT filter on channel visibility —
+    // a product can be tracked for stock while hidden/unpublished (e.g. a draft
+    // or a line held back from the storefront). Gating on visibility here hid
+    // tracked-but-hidden products from the stock view. `track_inventory` is the
+    // correct scope for this list.
 
     if (q) {
       and.push({

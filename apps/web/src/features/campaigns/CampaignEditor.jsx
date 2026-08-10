@@ -19,7 +19,10 @@ const VARIABLES = [
   { token: '{{unsubscribe}}', label: 'Unsubscribe link' },
 ];
 
-const ONEOFF = [{ value: 'manual', label: 'One-off broadcast' }];
+const ONEOFF = [
+  { value: 'manual', label: 'One-off broadcast' },
+  { value: 'all_customers', label: 'Send to all users' },
+];
 const AUTOMATIONS = [
   { value: 'new_customer', label: 'When a customer signs up' },
   { value: 'first_order', label: 'After a first order' },
@@ -175,12 +178,19 @@ export function CampaignEditor({ workspaceId, campaign, onDone }) {
             <Field
               label="Trigger"
               hint={
-                form.trigger !== 'manual'
+                form.trigger !== 'manual' && form.trigger !== 'all_customers'
                   ? 'Automations are saved now and dispatch once event triggers are enabled.'
                   : undefined
               }
             >
-              <Select value={form.trigger} onChange={(e) => set({ trigger: e.target.value })}>
+              <Select
+                value={form.trigger}
+                onChange={(e) => {
+                  const trigger = e.target.value;
+                  // "Send to all users" targets everyone — clear any chosen segment.
+                  set(trigger === 'all_customers' ? { trigger, segment_id: '' } : { trigger });
+                }}
+              >
                 <optgroup label="One-off">
                   {ONEOFF.map((t) => (
                     <option key={t.value} value={t.value}>
@@ -197,16 +207,24 @@ export function CampaignEditor({ workspaceId, campaign, onDone }) {
                 </optgroup>
               </Select>
             </Field>
-            <Field label="Audience">
-              <Select value={form.segment_id} onChange={(e) => set({ segment_id: e.target.value })}>
-                <option value="">All consented customers</option>
-                {segments.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            {form.trigger === 'all_customers' ? (
+              <Field label="Audience" hint="This campaign sends to every consented customer.">
+                <div className="mt-1 flex items-center gap-1.5 h-9 px-3 rounded-md border border-slate-200 bg-slate-50 text-sm text-slate-600">
+                  <I.users size={14} /> All consented customers
+                </div>
+              </Field>
+            ) : (
+              <Field label="Audience">
+                <Select value={form.segment_id} onChange={(e) => set({ segment_id: e.target.value })}>
+                  <option value="">All consented customers</option>
+                  {segments.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
           </Card>
 
           <Card className="p-4">

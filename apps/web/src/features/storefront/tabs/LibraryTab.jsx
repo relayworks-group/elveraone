@@ -12,7 +12,7 @@ import {
   useDeleteMediaAsset,
   uploadToLibrary,
 } from '@/lib/queries/media';
-import { ConfirmModal } from '@/features/products/ConfirmModal';
+import { ConfirmModal } from '@/components/ui/confirm-modal';
 
 /**
  * Storefront → Library: the workspace media library. Upload images once,

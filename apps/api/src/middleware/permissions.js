@@ -162,6 +162,7 @@ export const PERMISSIONS = {
   // entry is belt-and-braces: if the mount point ever moves, the
   // route still bypasses auth instead of silently 401'ing Stripe.
   'POST /webhooks/stripe': { workspace_role: null, platform_role: null, public: true },
+  'POST /webhooks/twilio/sms': { workspace_role: null, platform_role: null, public: true },
 
   // ─── Storefront pages (CRUD on pages + on individual blocks) ───
   'GET /storefront/pages': { workspace_role: 'viewer' },
@@ -180,6 +181,16 @@ export const PERMISSIONS = {
   'PATCH /storefront/pages/:id/versions/:id': { workspace_role: 'member' },
   'POST /storefront/pages/:id/versions/:id/publish': { workspace_role: 'member' },
   'DELETE /storefront/pages/:id/versions/:id': { workspace_role: 'member' },
+
+  // ─── Saved / reusable storefront sections ───
+  // Explicit entries matter here: routes missing from this table fall back
+  // to "authenticated + viewer", which would let a viewer create and
+  // delete library entries.
+  'GET /storefront/sections': { workspace_role: 'viewer' },
+  'POST /storefront/sections': { workspace_role: 'member' },
+  'POST /storefront/sections/:id/instantiate': { workspace_role: 'member' },
+  'PATCH /storefront/sections/:id': { workspace_role: 'member' },
+  'DELETE /storefront/sections/:id': { workspace_role: 'admin' },
 
   // ─── Inventory ───
   'GET /inventory': { workspace_role: 'viewer' },
@@ -226,11 +237,47 @@ export const PERMISSIONS = {
   'POST /journals': { workspace_role: 'member' },
   'GET /journals/:id': { workspace_role: 'viewer' },
 
-  // ─── Banking ───
+  // ─── Banking — bank accounts (Jira 6.1) ───
+  // Connecting a feed and pointing it at a GL account is configuration, not
+  // data entry, so writes are admin-tier — matching /accounts.
+  'GET /bank-accounts': { workspace_role: 'viewer' },
+  'POST /bank-accounts': { workspace_role: 'admin' },
+  'GET /bank-accounts/:id': { workspace_role: 'viewer' },
+  'PATCH /bank-accounts/:id': { workspace_role: 'admin' },
+  'DELETE /bank-accounts/:id': { workspace_role: 'admin' },
+
+  // ─── Banking — provider connections (Jira 6.3 / 6.4 / 6.6) ───
+  // These hold OAuth-equivalent consent for the merchant's real bank account.
+  // Admin only, including the reads: the overview exposes institution names and
+  // consent expiry, which is not viewer-grade information.
   'GET /banking': { workspace_role: 'viewer' },
-  'POST /banking/basiq/connect': { workspace_role: 'admin' },
-  'POST /banking/plaid/connect': { workspace_role: 'admin' },
+  'GET /banking/connections': { workspace_role: 'admin' },
+  'POST /banking/basiq/connect-init': { workspace_role: 'admin' },
+  'POST /banking/basiq/connect-finalise': { workspace_role: 'admin' },
+  'POST /banking/plaid/connect-init': { workspace_role: 'admin' },
+  'POST /banking/plaid/connect-finalise': { workspace_role: 'admin' },
+  'POST /banking/sync': { workspace_role: 'admin' },
+  'DELETE /banking/connections/:id': { workspace_role: 'admin' },
+
+  // ─── Banking — imported transactions (Jira 6.7) ───
+  // Read-only feed data; ignoring a line posts nothing, so it's member-tier.
+  'GET /imported-transactions': { workspace_role: 'viewer' },
+  'GET /imported-transactions/:id': { workspace_role: 'viewer' },
+  'PATCH /imported-transactions/:id/ignore': { workspace_role: 'member' },
+  'PATCH /imported-transactions/:id/unignore': { workspace_role: 'member' },
+  'POST /imported-transactions/bulk-ignore': { workspace_role: 'member' },
+
+  // ─── Reconciliation (Jira 6.8 / 6.9) ───
+  // Matching posts a journal — the same authority as recording an expense.
+  // Deleting a rule is admin-tier because an auto-apply rule posts unattended.
   'POST /reconciliation/match': { workspace_role: 'member' },
+  'POST /reconciliation/unmatch': { workspace_role: 'member' },
+  'GET /reconciliation-rules': { workspace_role: 'viewer' },
+  'POST /reconciliation-rules': { workspace_role: 'member' },
+  'POST /reconciliation-rules/apply': { workspace_role: 'member' },
+  'GET /reconciliation-rules/:id': { workspace_role: 'viewer' },
+  'PATCH /reconciliation-rules/:id': { workspace_role: 'member' },
+  'DELETE /reconciliation-rules/:id': { workspace_role: 'admin' },
 
   // ─── CRM ───
   'GET /customers': { workspace_role: 'viewer' },
@@ -263,6 +310,9 @@ export const PERMISSIONS = {
   'PATCH /campaigns/:id': { workspace_role: 'member' },
   'DELETE /campaigns/:id': { workspace_role: 'admin' },
   'POST /campaigns/:id/send': { workspace_role: 'member' },
+
+  // ─── One-off SMS (single recipient — customer or ad-hoc number) ───
+  'POST /sms/send': { workspace_role: 'member' },
 
   // ─── POS ───
   'POST /pos/sales': { workspace_role: 'member' },

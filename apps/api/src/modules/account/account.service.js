@@ -171,6 +171,18 @@ export const accountService = {
       );
     }
 
+    // bank_accounts.chart_account_id is ON DELETE RESTRICT, but this is a soft
+    // delete — the database never sees a DELETE, so the FK cannot protect us.
+    // Guard here or a bank feed silently loses the account it posts into.
+    const feedCount = await db.BankAccount.count({
+      where: { workspace_id: workspaceId, chart_account_id: id },
+    });
+    if (feedCount > 0) {
+      throw new ValidationError(
+        `Cannot delete an account that backs ${feedCount} bank feed${feedCount === 1 ? '' : 's'} — remove the bank account first.`,
+      );
+    }
+
     await accountRepository.softDelete(id, workspaceId);
     return { id, deleted: true };
   },
