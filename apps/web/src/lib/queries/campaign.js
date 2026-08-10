@@ -14,6 +14,11 @@ function qs(params) {
 
 const key = (workspaceId) => ['campaigns', workspaceId];
 
+// A dispatch is handed to a background worker, so the status and delivery
+// counts keep changing after /send returns. Poll while anything is still in
+// flight and stop as soon as every campaign reaches a terminal state.
+const POLL_MS = 3000;
+
 export function useCampaigns(workspaceId, filters = {}) {
   return useInfiniteQuery({
     queryKey: [...key(workspaceId), filters],
@@ -24,6 +29,10 @@ export function useCampaigns(workspaceId, filters = {}) {
         headers: wsHeaders(workspaceId),
       }),
     getNextPageParam: (last) => last?.next_cursor ?? undefined,
+    refetchInterval: (query) => {
+      const rows = (query.state.data?.pages || []).flatMap((p) => p?.data || []);
+      return rows.some((c) => c.status === 'sending') ? POLL_MS : false;
+    },
   });
 }
 
